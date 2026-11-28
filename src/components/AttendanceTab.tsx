@@ -1,9 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
+  Calendar,
   CalendarDays,
   Check,
   CheckCheck,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
   FileText,
   Pencil,
@@ -44,7 +48,6 @@ import {
   computeDailyAttendanceSummary,
   computeStudentAttendanceSummary,
   getMonthCalendarDays,
-  getYearOptions,
 } from '../utils/calculations';
 import { toKhmerDigits } from '../utils/khmerCalendar';
 
@@ -124,8 +127,25 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   const [deletingCustomId, setDeletingCustomId] = useState<string | null>(null);
   const [customHolidayError, setCustomHolidayError] = useState<string | null>(null);
   const [showAnnualHolidays, setShowAnnualHolidays] = useState(false);
+  const [showMonthModal, setShowMonthModal] = useState(false);
+  const [draftMonthSelection, setDraftMonthSelection] = useState<{
+    month: number;
+    year: number;
+  }>({ month: activeMonth, year: activeYear });
+  const [draftYear, setDraftYear] = useState<number>(activeYear);
   const [editingLeaveStudentId, setEditingLeaveStudentId] = useState<string | null>(null);
   const dayScrollerRef = useRef<HTMLDivElement>(null);
+
+  const openMonthPickerModal = () => {
+    setDraftMonthSelection({ month: activeMonth, year: activeYear });
+    setDraftYear(activeYear);
+    setShowMonthModal(true);
+  };
+
+  const handleConfirmMonthModal = () => {
+    onChangeMonthYear(draftMonthSelection.month, draftMonthSelection.year);
+    setShowMonthModal(false);
+  };
 
   const scrollerDays = useMemo(() => {
     if (!isCurrentMonthYear) return calendarDays;
@@ -340,75 +360,94 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
 
   return (
     <div className="w-full min-w-0 space-y-4">
-      {/* Top Toolbar: Month Selector & View Mode */}
-      <div className="w-full min-w-0 flex flex-wrap items-center justify-between gap-3 surface-card rounded-2xl p-3.5">
-        <div className="flex items-center gap-2 flex-wrap max-w-full">
-          <select
-            aria-label="ជ្រើសរើសខែ"
-            value={activeMonth}
-            onChange={(e) => onChangeMonthYear(Number(e.target.value), activeYear)}
-            className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/90 text-sm font-semibold text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
-          >
-            {KHMER_MONTHS.map((m) => (
-              <option key={m.value} value={m.value}>
-                ខែ {m.label}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="ជ្រើសរើសឆ្នាំ"
-            value={activeYear}
-            onChange={(e) => onChangeMonthYear(activeMonth, Number(e.target.value))}
-            className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/90 text-sm font-semibold font-mono-num text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
-          >
-            {getYearOptions(activeYear).map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={() => setShowAnnualHolidays(true)}
-            className="btn-secondary min-h-[44px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <CalendarDays className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-            <span>ឈប់សម្រាក {activeYear}</span>
-            {monthHolidays.length > 0 && (
-              <span className="font-mono-num text-[11px] font-bold text-rose-700 dark:text-rose-400">
-                ({monthHolidays.length})
+      {/* Top Toolbar: Month & Holiday Triggers + Entry Mode Bar */}
+      <div className="w-full min-w-0 surface-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+        {/* 1. Month Picker & Annual Holidays Row */}
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+          <div className="space-y-1.5 min-w-0">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+              ជ្រើសរើសខែ
+            </div>
+            <button
+              type="button"
+              onClick={openMonthPickerModal}
+              aria-label="ជ្រើសរើសខែ"
+              className="w-full min-h-[46px] px-2.5 sm:px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/90 hover:border-blue-300 dark:hover:border-blue-600 transition-colors flex items-center justify-between gap-1.5 cursor-pointer"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Calendar className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                  ខែ{monthLabel}{' '}
+                  <span className="font-mono-num">{activeYear}</span>
+                </span>
               </span>
-            )}
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap max-w-full">
-          <div className="flex items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700 rounded-xl max-w-full">
-            <button
-              type="button"
-              onClick={() => setViewMode('mobile')}
-              className={`min-h-[38px] px-2.5 sm:px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-[0.98] whitespace-nowrap shrink-0 ${
-                viewMode === 'mobile'
-                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
-              <Smartphone className="w-3.5 h-3.5" />
-              <span>បញ្ចូលរហ័ស</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('sheet')}
-              className={`min-h-[38px] px-2.5 sm:px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-[0.98] whitespace-nowrap shrink-0 ${
-                viewMode === 'sheet'
-                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
-              <Table2 className="w-3.5 h-3.5" />
-              <span>តារាង Sheet</span>
+              <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
             </button>
           </div>
+
+          <div className="space-y-1.5 min-w-0">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+              ថ្ងៃឈប់សម្រាកប្រចាំឆ្នាំ
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAnnualHolidays(true)}
+              aria-label={`ថ្ងៃឈប់សម្រាកប្រចាំឆ្នាំ ${activeYear}`}
+              className="w-full min-h-[46px] px-2.5 sm:px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/90 hover:border-rose-300 dark:hover:border-rose-600 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <CalendarDays className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+              <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                ឈប់សម្រាក <span className="font-mono-num">{activeYear}</span>
+                {monthHolidays.length > 0 && (
+                  <span className="font-mono-num font-bold text-rose-600 dark:text-rose-400">
+                    {' '}
+                    ({monthHolidays.length})
+                  </span>
+                )}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* 2. Entry Mode Bar (2 Stacked Icon + Label Buttons) */}
+        <div
+          role="group"
+          aria-label="របៀបបញ្ចូលវត្តមាន"
+          className="grid grid-cols-2 gap-2.5 sm:gap-3"
+        >
+          <button
+            type="button"
+            onClick={() => setViewMode('mobile')}
+            className={`min-h-[58px] px-3 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer ${
+              viewMode === 'mobile'
+                ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-500 shadow-sm'
+                : 'bg-slate-50/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Smartphone className="w-4 h-4 shrink-0" />
+            <span className="text-xs sm:text-sm font-semibold whitespace-nowrap">
+              បញ្ចូលរហ័ស
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setViewMode('sheet')}
+            className={`min-h-[58px] px-3 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer ${
+              viewMode === 'sheet'
+                ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-500 shadow-sm'
+                : 'bg-slate-50/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Table2
+              className={`w-4 h-4 shrink-0 ${
+                viewMode === 'sheet' ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'
+              }`}
+            />
+            <span className="text-xs sm:text-sm font-semibold whitespace-nowrap">
+              តារាង Sheet
+            </span>
+          </button>
         </div>
       </div>
 
@@ -1044,6 +1083,95 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Month & Year Picker Bottom-Sheet Modal */}
+      {showMonthModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 backdrop-blur-xs p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="ជ្រើសរើសខែ"
+          onClick={() => setShowMonthModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-md bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden p-5 space-y-4"
+          >
+            <div className="sm:hidden w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto -mt-1" />
+
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                ជ្រើសរើសខែ និងឆ្នាំ
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowMonthModal(false)}
+                aria-label="បិទ"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 shrink-0"
+              >
+                <X className="w-4.5 h-4.5" />
+              </button>
+            </div>
+
+            {/* Year Stepper */}
+            <div className="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setDraftYear((y) => y - 1)}
+                aria-label="ឆ្នាំមុន"
+                className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-4.5 h-4.5" />
+              </button>
+              <div className="text-base font-bold font-mono-num text-slate-900 dark:text-slate-100">
+                {draftYear}
+              </div>
+              <button
+                type="button"
+                onClick={() => setDraftYear((y) => y + 1)}
+                aria-label="ឆ្នាំបន្ទាប់"
+                className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-4.5 h-4.5" />
+              </button>
+            </div>
+
+            {/* 3x4 Khmer Month Grid */}
+            <div className="grid grid-cols-3 gap-2">
+              {KHMER_MONTHS.map((m) => {
+                const isSelected =
+                  draftMonthSelection.month === m.value &&
+                  draftMonthSelection.year === draftYear;
+                return (
+                  <button
+                    key={m.value}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() =>
+                      setDraftMonthSelection({ month: m.value, year: draftYear })
+                    }
+                    className={`min-h-[44px] px-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all active:scale-95 cursor-pointer ${
+                      isSelected
+                        ? 'bg-blue-600 text-white border-blue-600 font-bold shadow-xs'
+                        : 'bg-white dark:bg-slate-800/90 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleConfirmMonthModal}
+              className="btn-primary w-full min-h-[46px] rounded-xl text-sm font-bold cursor-pointer"
+            >
+              យល់ព្រម
+            </button>
+          </div>
         </div>
       )}
 
