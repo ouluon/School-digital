@@ -37,7 +37,10 @@ import {
   CompetencyType,
   evaluateCompetencyRubric,
 } from '../constants/competencyRubrics';
-import { getCalendarYearForAcademicMonth } from '../utils/calculations';
+import {
+  getCalendarYearForAcademicMonth,
+  parseAcademicYear,
+} from '../utils/calculations';
 import { toKhmerDigits } from '../utils/khmerCalendar';
 import { MonthlyScoresTab } from './MonthlyScoresTab';
 import { SemesterResultsTab } from './SemesterResultsTab';
@@ -167,7 +170,10 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
 
   // Month Picker Modal State
   const [showMonthModal, setShowMonthModal] = useState(false);
-  const [draftMonth, setDraftMonth] = useState<number>(1);
+  const [draftMonthlySelection, setDraftMonthlySelection] = useState<{
+    month: number;
+    year: number;
+  }>({ month: 1, year: new Date().getFullYear() });
   const [draftYear, setDraftYear] = useState<number>(new Date().getFullYear());
   const [draftSemesterMonths, setDraftSemesterMonths] = useState<number[]>([]);
 
@@ -484,18 +490,29 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
   // Open Month Picker modal
   const openMonthPickerModal = () => {
     if (scopeMode === 'monthly') {
-      setDraftMonth(activeMonthlyMonth);
+      setDraftMonthlySelection({
+        month: activeMonthlyMonth,
+        year: activeMonthlyYear,
+      });
       setDraftYear(activeMonthlyYear);
     } else {
       setDraftSemesterMonths([...selectedSemesterMonths]);
-      setDraftYear(settings.year);
+      const initialSemYear =
+        selectedSemesterMonths.length > 0
+          ? getCalendarYearForAcademicMonth(
+              settings.academicYear,
+              selectedSemesterMonths[0],
+              settings.year
+            )
+          : parseAcademicYear(settings.academicYear, settings.year).startYear;
+      setDraftYear(initialSemYear);
     }
     setShowMonthModal(true);
   };
 
   const handleConfirmMonthModal = () => {
     if (scopeMode === 'monthly') {
-      onChangeMonthYear(draftMonth, draftYear);
+      onChangeMonthYear(draftMonthlySelection.month, draftMonthlySelection.year);
     } else {
       const targetMonths = draftSemesterMonths.length > 0 ? draftSemesterMonths : selectedSemesterMonths;
       const currentSet = new Set(selectedSemesterMonths);
@@ -935,10 +952,17 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
             {/* 3x4 Khmer Month Grid */}
             <div className="grid grid-cols-3 gap-2">
               {KHMER_MONTHS.map((m) => {
+                const semesterMonthCalYear = getCalendarYearForAcademicMonth(
+                  settings.academicYear,
+                  m.value,
+                  settings.year
+                );
                 const isSelected =
                   scopeMode === 'monthly'
-                    ? draftMonth === m.value
-                    : draftSemesterMonths.includes(m.value);
+                    ? draftMonthlySelection.month === m.value &&
+                      draftMonthlySelection.year === draftYear
+                    : draftSemesterMonths.includes(m.value) &&
+                      semesterMonthCalYear === draftYear;
                 return (
                   <button
                     key={m.value}
@@ -946,7 +970,7 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
                     aria-pressed={isSelected}
                     onClick={() => {
                       if (scopeMode === 'monthly') {
-                        setDraftMonth(m.value);
+                        setDraftMonthlySelection({ month: m.value, year: draftYear });
                       } else {
                         setDraftSemesterMonths((prev) => {
                           const exists = prev.includes(m.value);
@@ -958,6 +982,9 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
                           }
                           return [...prev, m.value];
                         });
+                        if (semesterMonthCalYear !== draftYear) {
+                          setDraftYear(semesterMonthCalYear);
+                        }
                       }
                     }}
                     className={`min-h-[44px] px-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all active:scale-95 cursor-pointer ${
