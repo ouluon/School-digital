@@ -81,6 +81,12 @@ interface SemesterResultsTabProps {
   onClearSemesterSubjectColumn: (subjectKey: string) => void;
   onChangeHiddenAnnualCompetencies: (nextHiddenKeys: string[]) => void;
   onClearAnnualSubjectColumn: (subjectKey: string) => void;
+  embedded?: boolean;
+  controlledEntryMode?: 'bySubject' | 'byStudent' | 'sheet';
+  controlledSubKey?: string;
+  onSelectSubKey?: (subKey: string) => void;
+  openManageColumnsRequest?: number;
+  openEditLabelsRequest?: number;
 }
 
 const DOMAIN_OPTIONS = ['', 'A', 'B', 'C', 'D', 'E', 'F'];
@@ -113,9 +119,22 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
   onClearSemesterSubjectColumn,
   onChangeHiddenAnnualCompetencies,
   onClearAnnualSubjectColumn,
+  embedded = false,
+  controlledEntryMode,
+  controlledSubKey,
+  onSelectSubKey,
+  openManageColumnsRequest = 0,
+  openEditLabelsRequest = 0,
 }) => {
-  const [entryMode, setEntryMode] = useState<'bySubject' | 'byStudent' | 'sheet'>('bySubject');
-  const [selectedSubKey, setSelectedSubKey] = useState<string>(SEMESTER_EXAM_SUBJECTS[0].key);
+  const [internalEntryMode, setInternalEntryMode] = useState<'bySubject' | 'byStudent' | 'sheet'>('bySubject');
+  const [internalSubKey, setInternalSubKey] = useState<string>(SEMESTER_EXAM_SUBJECTS[0].key);
+  const entryMode = controlledEntryMode ?? internalEntryMode;
+  const setEntryMode = setInternalEntryMode;
+  const selectedSubKey = controlledSubKey ?? internalSubKey;
+  const setSelectedSubKey = (key: string) => {
+    setInternalSubKey(key);
+    onSelectSubKey?.(key);
+  };
   const [searchQuery, setSearchQuery] = useState('');
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
   const [rubricModalState, setRubricModalState] = useState<{
@@ -251,6 +270,26 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
       setSelectedSubKey(allVisibleSubjects[0].key);
     }
   }, [isSem2, allVisibleSubjects, visibleAnnualCompSubjects, selectedSubKey]);
+
+  useEffect(() => {
+    if (openManageColumnsRequest > 0) {
+      setManageGroupKey('all');
+      setColumnActionNotice(null);
+      setConfirmClearColumnKey(null);
+      setShowManageColumnsModal(true);
+    }
+  }, [openManageColumnsRequest]);
+
+  useEffect(() => {
+    if (openEditLabelsRequest > 0) {
+      const initialDraft: Record<string, string> = {};
+      for (const sub of resolvedSubjects) {
+        initialDraft[sub.key] = sub.label;
+      }
+      setDraftLabels(initialDraft);
+      setShowEditLabelsModal(true);
+    }
+  }, [openEditLabelsRequest]);
 
   const defaultSubjectLabelMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -612,150 +651,153 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
   return (
     <div className="w-full min-w-0 space-y-4">
       {/* Top Semester Selector, Month Configuration & Entry Mode Bar */}
-      <div className="w-full min-w-0 surface-card rounded-2xl p-3.5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 flex-wrap max-w-full">
-            {/* Semester 1 / Semester 2 Segmented Selector */}
-            <div
-              role="group"
-              aria-label="ជ្រើសរើសឆមាស"
-              className="flex items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700 rounded-xl"
-            >
-              <button
-                type="button"
-                onClick={() => onChangeSemester(1)}
-                className={`min-h-[40px] px-4 rounded-lg text-xs font-bold transition-all active:scale-95 whitespace-nowrap shrink-0 ${
-                  settings.semester === 1
-                    ? 'btn-primary'
-                    : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700/70 hover:text-slate-900 dark:hover:text-slate-100'
-                }`}
+      {!embedded && (
+        <div className="w-full min-w-0 surface-card rounded-2xl p-3.5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 flex-wrap max-w-full">
+              {/* Semester 1 / Semester 2 Segmented Selector */}
+              <div
+                role="group"
+                aria-label="ជ្រើសរើសឆមាស"
+                className="flex items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700 rounded-xl"
               >
-                ឆមាសទី ១
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeSemester(2)}
-                className={`min-h-[40px] px-4 rounded-lg text-xs font-bold transition-all active:scale-95 whitespace-nowrap shrink-0 ${
-                  settings.semester === 2
-                    ? 'btn-primary'
-                    : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700/70 hover:text-slate-900 dark:hover:text-slate-100'
-                }`}
-              >
-                ឆមាសទី ២
-              </button>
-            </div>
-
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              <span>
-                {visibleExamSubjects.length} មុខវិជ្ជាប្រឡង
-                {visibleCompSubjects.length > 0 ? ' + សម្បទាទាំង៣' : ''}
-              </span>
-              {activeMonthsCount > 0 && (
-                <>
-                  <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
-                  <span>
-                    មានពិន្ទុ{' '}
-                    <span className="font-mono-num font-semibold text-slate-700 dark:text-slate-200">
-                      {activeMonthsCount}/{selectedMonths.length}
-                    </span>{' '}
-                    ខែ
-                  </span>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap max-w-full">
-            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700 rounded-xl max-w-full">
-              <button
-                type="button"
-                onClick={() => setEntryMode('bySubject')}
-                className={`min-h-[38px] px-2.5 sm:px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-[0.98] whitespace-nowrap shrink-0 ${
-                  entryMode === 'bySubject'
-                    ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
-                }`}
-              >
-                <Smartphone className="w-3.5 h-3.5" />
-                <span>តាមមុខវិជ្ជា</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setEntryMode('byStudent')}
-                className={`min-h-[38px] px-2.5 sm:px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-[0.98] whitespace-nowrap shrink-0 ${
-                  entryMode === 'byStudent'
-                    ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
-                }`}
-              >
-                <UserCheck className="w-3.5 h-3.5" />
-                <span>តាមសិស្ស</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setEntryMode('sheet')}
-                className={`min-h-[38px] px-2.5 sm:px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-[0.98] whitespace-nowrap shrink-0 ${
-                  entryMode === 'sheet'
-                    ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
-                }`}
-              >
-                <Table2 className="w-3.5 h-3.5" />
-                <span>តារាង Sheet</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* User-Configurable Months for Monthly Average Calculation */}
-        <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-slate-700 dark:text-slate-200">
-              ខែដែលត្រូវគិតមធ្យមសម្រាប់{semesterLabel}
-            </span>
-            <span className="text-slate-500 dark:text-slate-400">
-              {selectedMonths.length > 0
-                ? `បានជ្រើស៖ ${selectedMonthNames}`
-                : 'សូមជ្រើសរើសយ៉ាងតិច ១ ខែ'}
-            </span>
-          </div>
-          <HorizontalScrollStrip className="pb-0.5" ariaLabel={`ខែដែលត្រូវគិតមធ្យមសម្រាប់${semesterLabel}`}>
-            {KHMER_MONTHS.map((m) => {
-              const isSelected = selectedMonths.includes(m.value);
-              const calYear = getCalendarYearForAcademicMonth(
-                settings.academicYear,
-                m.value,
-                settings.year
-              );
-              return (
                 <button
-                  key={m.value}
                   type="button"
-                  onClick={() => onToggleSemesterMonth(settings.semester, m.value)}
-                  aria-pressed={isSelected}
-                  className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold border transition-all duration-150 active:scale-95 whitespace-nowrap shrink-0 ${
-                    isSelected
-                      ? 'btn-primary border-blue-600'
-                      : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:bg-blue-50/40 dark:hover:bg-blue-950/40'
+                  onClick={() => onChangeSemester(1)}
+                  className={`min-h-[40px] px-4 rounded-lg text-xs font-bold transition-all active:scale-95 whitespace-nowrap shrink-0 ${
+                    settings.semester === 1
+                      ? 'btn-primary'
+                      : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700/70 hover:text-slate-900 dark:hover:text-slate-100'
                   }`}
                 >
-                  {m.label}{' '}
-                  <span
-                    className={`font-mono-num text-[10px] ${
-                      isSelected ? 'text-blue-100' : 'text-slate-400 dark:text-slate-500'
+                  ឆមាសទី ១
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeSemester(2)}
+                  className={`min-h-[40px] px-4 rounded-lg text-xs font-bold transition-all active:scale-95 whitespace-nowrap shrink-0 ${
+                    settings.semester === 2
+                      ? 'btn-primary'
+                      : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700/70 hover:text-slate-900 dark:hover:text-slate-100'
+                  }`}
+                >
+                  ឆមាសទី ២
+                </button>
+              </div>
+
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                <span>
+                  {visibleExamSubjects.length} មុខវិជ្ជាប្រឡង
+                  {visibleCompSubjects.length > 0 ? ' + សម្បទាទាំង៣' : ''}
+                </span>
+                {activeMonthsCount > 0 && (
+                  <>
+                    <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
+                    <span>
+                      មានពិន្ទុ{' '}
+                      <span className="font-mono-num font-semibold text-slate-700 dark:text-slate-200">
+                        {activeMonthsCount}/{selectedMonths.length}
+                      </span>{' '}
+                      ខែ
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap max-w-full">
+              <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700 rounded-xl max-w-full">
+                <button
+                  type="button"
+                  onClick={() => setEntryMode('bySubject')}
+                  className={`min-h-[38px] px-2.5 sm:px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-[0.98] whitespace-nowrap shrink-0 ${
+                    entryMode === 'bySubject'
+                      ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                  }`}
+                >
+                  <Smartphone className="w-3.5 h-3.5" />
+                  <span>តាមមុខវិជ្ជា</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEntryMode('byStudent')}
+                  className={`min-h-[38px] px-2.5 sm:px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-[0.98] whitespace-nowrap shrink-0 ${
+                    entryMode === 'byStudent'
+                      ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                  }`}
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>តាមសិស្ស</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEntryMode('sheet')}
+                  className={`min-h-[38px] px-2.5 sm:px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-[0.98] whitespace-nowrap shrink-0 ${
+                    entryMode === 'sheet'
+                      ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                  }`}
+                >
+                  <Table2 className="w-3.5 h-3.5" />
+                  <span>តារាង Sheet</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* User-Configurable Months for Monthly Average Calculation */}
+          <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-slate-700 dark:text-slate-200">
+                ខែដែលត្រូវគិតមធ្យមសម្រាប់{semesterLabel}
+              </span>
+              <span className="text-slate-500 dark:text-slate-400">
+                {selectedMonths.length > 0
+                  ? `បានជ្រើស៖ ${selectedMonthNames}`
+                  : 'សូមជ្រើសរើសយ៉ាងតិច ១ ខែ'}
+              </span>
+            </div>
+            <HorizontalScrollStrip className="pb-0.5" ariaLabel={`ខែដែលត្រូវគិតមធ្យមសម្រាប់${semesterLabel}`}>
+              {KHMER_MONTHS.map((m) => {
+                const isSelected = selectedMonths.includes(m.value);
+                const calYear = getCalendarYearForAcademicMonth(
+                  settings.academicYear,
+                  m.value,
+                  settings.year
+                );
+                return (
+                  <button
+                    key={m.value}
+                    type="button"
+                    onClick={() => onToggleSemesterMonth(settings.semester, m.value)}
+                    aria-pressed={isSelected}
+                    className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold border transition-all duration-150 active:scale-95 whitespace-nowrap shrink-0 ${
+                      isSelected
+                        ? 'btn-primary border-blue-600'
+                        : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:bg-blue-50/40 dark:hover:bg-blue-950/40'
                     }`}
                   >
-                    {calYear}
-                  </span>
-                </button>
-              );
-            })}
-          </HorizontalScrollStrip>
+                    {m.label}{' '}
+                    <span
+                      className={`font-mono-num text-[10px] ${
+                        isSelected ? 'text-blue-100' : 'text-slate-400 dark:text-slate-500'
+                      }`}
+                    >
+                      {calYear}
+                    </span>
+                  </button>
+                );
+              })}
+            </HorizontalScrollStrip>
+          </div>
         </div>
-      </div>
+      )}
 
       {entryMode === 'bySubject' && (
         <>
+          {!embedded && (
           <div className="w-full min-w-0 surface-card rounded-2xl p-3.5 space-y-3">
             <div>
               <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
@@ -889,6 +931,7 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
               </div>
             )}
           </div>
+          )}
 
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -907,7 +950,7 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                 គ្មានទិន្នន័យសិស្ស
               </div>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                សូមចូលគណនី ឬចូលទៅផ្ទាំង «គ្រូ/សិស្ស» ដើម្បីបន្ថែមសិស្ស។
+                សូមចូលគណនី ឬចូលទៅផ្ទាំង «ព័ត៌មានសិស្ស» ដើម្បីបន្ថែមសិស្ស។
               </p>
             </div>
           ) : (
@@ -1111,7 +1154,7 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                 គ្មានទិន្នន័យសិស្ស
               </div>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                សូមចូលគណនី ឬចូលទៅផ្ទាំង «គ្រូ/សិស្ស» ដើម្បីបន្ថែមសិស្ស។
+                សូមចូលគណនី ឬចូលទៅផ្ទាំង «ព័ត៌មានសិស្ស» ដើម្បីបន្ថែមសិស្ស។
               </p>
             </div>
           ) : (

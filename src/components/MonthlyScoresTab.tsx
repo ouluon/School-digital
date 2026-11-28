@@ -54,6 +54,14 @@ interface MonthlyScoresTabProps {
   onChangeCustomSubjectLabels: (nextLabels: Record<string, string>) => void;
   onChangeHiddenMonthlySubjects: (nextHiddenKeys: string[]) => void;
   onClearMonthlySubjectColumn: (subjectKey: string) => void;
+  embedded?: boolean;
+  controlledEntryMode?: 'bySubject' | 'byStudent' | 'sheet';
+  controlledGroupKey?: string;
+  controlledSubjectKey?: string;
+  onSelectGroupKey?: (groupKey: string) => void;
+  onSelectSubjectKey?: (subjectKey: string) => void;
+  openManageColumnsRequest?: number;
+  openEditLabelsRequest?: number;
 }
 
 export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
@@ -70,12 +78,32 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
   onChangeCustomSubjectLabels,
   onChangeHiddenMonthlySubjects,
   onClearMonthlySubjectColumn,
+  embedded = false,
+  controlledEntryMode,
+  controlledGroupKey,
+  controlledSubjectKey,
+  onSelectGroupKey,
+  onSelectSubjectKey,
+  openManageColumnsRequest = 0,
+  openEditLabelsRequest = 0,
 }) => {
-  const [entryMode, setEntryMode] = useState<'bySubject' | 'byStudent' | 'sheet'>('bySubject');
-  const [selectedGroupKey, setSelectedGroupKey] = useState<string>(MONTHLY_SUBJECT_GROUPS[0].key);
-  const [selectedSubjectKey, setSelectedSubjectKey] = useState<string>(
+  const [internalEntryMode, setInternalEntryMode] = useState<'bySubject' | 'byStudent' | 'sheet'>('bySubject');
+  const [internalGroupKey, setInternalGroupKey] = useState<string>(MONTHLY_SUBJECT_GROUPS[0].key);
+  const [internalSubjectKey, setInternalSubjectKey] = useState<string>(
     MONTHLY_SUBJECT_GROUPS[0].subjects[0].key
   );
+  const entryMode = controlledEntryMode ?? internalEntryMode;
+  const setEntryMode = setInternalEntryMode;
+  const selectedGroupKey = controlledGroupKey ?? internalGroupKey;
+  const selectedSubjectKey = controlledSubjectKey ?? internalSubjectKey;
+  const setSelectedGroupKey = (key: string) => {
+    setInternalGroupKey(key);
+    onSelectGroupKey?.(key);
+  };
+  const setSelectedSubjectKey = (key: string) => {
+    setInternalSubjectKey(key);
+    onSelectSubjectKey?.(key);
+  };
   const [searchQuery, setSearchQuery] = useState('');
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
   const [rubricModalState, setRubricModalState] = useState<{
@@ -190,6 +218,33 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
     selectedGroup.subjects.find((s) => s.key === selectedSubjectKey) ||
     selectedGroup.subjects[0] ||
     visibleSubjects[0];
+
+  useEffect(() => {
+    if (openManageColumnsRequest > 0) {
+      setManageGroupKey('all');
+      setColumnActionNotice(null);
+      setConfirmClearColumnKey(null);
+      setShowManageColumnsModal(true);
+    }
+  }, [openManageColumnsRequest]);
+
+  useEffect(() => {
+    if (openEditLabelsRequest > 0) {
+      const targetKey =
+        selectedGroup?.key && editableGroups.some((g) => g.key === selectedGroup.key)
+          ? selectedGroup.key
+          : editableGroups[0]?.key || MONTHLY_SUBJECT_GROUPS[0].key;
+      const initialDraft: Record<string, string> = {};
+      for (const grp of editableGroups) {
+        for (const sub of grp.subjects) {
+          initialDraft[sub.key] = sub.label;
+        }
+      }
+      setEditingGroupKey(targetKey);
+      setDraftLabels(initialDraft);
+      setShowEditLabelsModal(true);
+    }
+  }, [openEditLabelsRequest]);
 
   const handleSelectGroup = (groupKey: string) => {
     setSelectedGroupKey(groupKey);
@@ -412,87 +467,90 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
   return (
     <div className="w-full min-w-0 space-y-4">
       {/* Top Mode & Month/Year Selector Bar */}
-      <div className="w-full min-w-0 surface-card rounded-2xl p-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 flex-wrap max-w-full">
-            <select
-              aria-label="ជ្រើសរើសខែបញ្ចូលពិន្ទុ"
-              value={activeMonth}
-              onChange={(e) => onChangeMonthYear(Number(e.target.value), activeYear)}
-              className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/90 text-sm font-semibold text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
-            >
-              {KHMER_MONTHS.map((m) => (
-                <option key={m.value} value={m.value}>
-                  ខែ{m.label}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="ជ្រើសរើសឆ្នាំ"
-              value={activeYear}
-              onChange={(e) => onChangeMonthYear(activeMonth, Number(e.target.value))}
-              className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/90 text-sm font-semibold font-mono-num text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
-            >
-              {getYearOptions(activeYear).map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-            <span className="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">
-              ពិន្ទុអតិបរមា{' '}
-              <span className="font-mono-num font-bold text-blue-700 dark:text-blue-400">
-                {settings.maxScore}
+      {!embedded && (
+        <div className="w-full min-w-0 surface-card rounded-2xl p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 flex-wrap max-w-full">
+              <select
+                aria-label="ជ្រើសរើសខែបញ្ចូលពិន្ទុ"
+                value={activeMonth}
+                onChange={(e) => onChangeMonthYear(Number(e.target.value), activeYear)}
+                className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/90 text-sm font-semibold text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                {KHMER_MONTHS.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    ខែ{m.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="ជ្រើសរើសឆ្នាំ"
+                value={activeYear}
+                onChange={(e) => onChangeMonthYear(activeMonth, Number(e.target.value))}
+                className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/90 text-sm font-semibold font-mono-num text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                {getYearOptions(activeYear).map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+              <span className="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">
+                ពិន្ទុអតិបរមា{' '}
+                <span className="font-mono-num font-bold text-blue-700 dark:text-blue-400">
+                  {settings.maxScore}
+                </span>
               </span>
-            </span>
-          </div>
+            </div>
 
-          <div className="flex items-center gap-2 flex-wrap max-w-full">
-            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700 rounded-xl max-w-full">
-              <button
-                type="button"
-                onClick={() => setEntryMode('bySubject')}
-                className={`min-h-[38px] px-2.5 sm:px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-[0.98] whitespace-nowrap shrink-0 ${
-                  entryMode === 'bySubject'
-                    ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
-                }`}
-              >
-                <Smartphone className="w-3.5 h-3.5" />
-                <span>តាមមុខវិជ្ជា</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setEntryMode('byStudent')}
-                className={`min-h-[38px] px-2.5 sm:px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-[0.98] whitespace-nowrap shrink-0 ${
-                  entryMode === 'byStudent'
-                    ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
-                }`}
-              >
-                <UserCheck className="w-3.5 h-3.5" />
-                <span>តាមសិស្ស</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setEntryMode('sheet')}
-                className={`min-h-[38px] px-2.5 sm:px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-[0.98] whitespace-nowrap shrink-0 ${
-                  entryMode === 'sheet'
-                    ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
-                }`}
-              >
-                <Table2 className="w-3.5 h-3.5" />
-                <span>តារាង Sheet</span>
-              </button>
+            <div className="flex items-center gap-2 flex-wrap max-w-full">
+              <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700 rounded-xl max-w-full">
+                <button
+                  type="button"
+                  onClick={() => setEntryMode('bySubject')}
+                  className={`min-h-[38px] px-2.5 sm:px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-[0.98] whitespace-nowrap shrink-0 ${
+                    entryMode === 'bySubject'
+                      ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                  }`}
+                >
+                  <Smartphone className="w-3.5 h-3.5" />
+                  <span>តាមមុខវិជ្ជា</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEntryMode('byStudent')}
+                  className={`min-h-[38px] px-2.5 sm:px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-[0.98] whitespace-nowrap shrink-0 ${
+                    entryMode === 'byStudent'
+                      ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                  }`}
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>តាមសិស្ស</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEntryMode('sheet')}
+                  className={`min-h-[38px] px-2.5 sm:px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-[0.98] whitespace-nowrap shrink-0 ${
+                    entryMode === 'sheet'
+                      ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                  }`}
+                >
+                  <Table2 className="w-3.5 h-3.5" />
+                  <span>តារាង Sheet</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
 
       {entryMode === 'bySubject' && (
         <>
           {/* Subject Group & Sub-skill Selector */}
+          {!embedded && (
           <div className="w-full min-w-0 surface-card rounded-2xl p-3.5 space-y-3">
             <div>
               <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
@@ -568,6 +626,7 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
               </div>
             )}
           </div>
+          )}
 
           {/* Search */}
           <div className="relative">
@@ -588,7 +647,7 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
                 គ្មានទិន្នន័យសិស្ស
               </div>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                សូមចូលគណនី ឬចូលទៅផ្ទាំង «គ្រូ/សិស្ស» ដើម្បីបន្ថែមសិស្ស។
+                សូមចូលគណនី ឬចូលទៅផ្ទាំង «ព័ត៌មានសិស្ស» ដើម្បីបន្ថែមសិស្ស។
               </p>
             </div>
           ) : (
@@ -766,7 +825,7 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
                 គ្មានទិន្នន័យសិស្ស
               </div>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                សូមចូលគណនី ឬចូលទៅផ្ទាំង «គ្រូ/សិស្ស» ដើម្បីបន្ថែមសិស្ស។
+                សូមចូលគណនី ឬចូលទៅផ្ទាំង «ព័ត៌មានសិស្ស» ដើម្បីបន្ថែមសិស្ស។
               </p>
             </div>
           ) : (

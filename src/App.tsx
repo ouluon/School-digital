@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   AlertCircle,
-  Award,
   CalendarCheck,
   CheckCircle2,
   ClipboardList,
@@ -103,8 +102,7 @@ import {
 } from './utils/calculations';
 import { DashboardTab } from './components/DashboardTab';
 import { AttendanceTab } from './components/AttendanceTab';
-import { MonthlyScoresTab } from './components/MonthlyScoresTab';
-import { SemesterResultsTab } from './components/SemesterResultsTab';
+import { ScoresTab, ScoreScopeMode } from './components/ScoresTab';
 import { RosterAndSheetTab } from './components/RosterAndSheetTab';
 import { AuthModal, AuthModalMode } from './components/AuthModal';
 import { AccountProfileModal } from './components/AccountProfileModal';
@@ -128,7 +126,7 @@ import {
   saveThemeMode,
 } from './utils/theme';
 
-type TabKey = 'dashboard' | 'attendance' | 'monthly' | 'semester' | 'roster';
+type TabKey = 'dashboard' | 'attendance' | 'scores' | 'roster';
 
 const DRAFT_STORAGE_KEY_V2 = 'khmer_classbook_draft_v2';
 const DRAFT_STORAGE_KEY_V1 = 'khmer_classbook_draft_v1';
@@ -342,6 +340,7 @@ export default function App() {
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => getInitialThemeMode());
 
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
+  const [scoreScope, setScoreScope] = useState<ScoreScopeMode>('monthly');
   const [settings, setSettings] = useState<ClassSettings>(initialDraft.settings);
   const [students, setStudents] = useState<Student[]>(initialDraft.students);
   const [attendanceByMonth, setAttendanceByMonth] = useState<AttendanceByMonth>(
@@ -2514,19 +2513,12 @@ export default function App() {
           iconClass:
             'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border-blue-200/80 dark:border-blue-800/60',
         };
-      case 'monthly':
+      case 'scores':
         return {
-          title: 'ពិន្ទុប្រឡងប្រចាំខែ',
+          title: 'ស្រង់ពិន្ទុ',
           Icon: ClipboardList,
           iconClass:
             'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-800/60',
-        };
-      case 'semester':
-        return {
-          title: 'ពិន្ទុប្រឡងឆមាស/ប្រចាំឆ្នាំ',
-          Icon: Award,
-          iconClass:
-            'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-200/80 dark:border-amber-800/60',
         };
       case 'roster':
       default:
@@ -2592,25 +2584,14 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('monthly')}
+              onClick={() => setActiveTab('scores')}
               className={`px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all ${
-                activeTab === 'monthly'
+                activeTab === 'scores'
                   ? 'bg-blue-50/90 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-semibold shadow-[inset_0_0_0_1px_rgba(59,130,246,0.18)] dark:shadow-[inset_0_0_0_1px_rgba(96,165,250,0.3)]'
                   : 'hover:bg-slate-100/80 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >
-              ពិន្ទុប្រចាំខែ
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('semester')}
-              className={`px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all ${
-                activeTab === 'semester'
-                  ? 'bg-blue-50/90 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-semibold shadow-[inset_0_0_0_1px_rgba(59,130,246,0.18)] dark:shadow-[inset_0_0_0_1px_rgba(96,165,250,0.3)]'
-                  : 'hover:bg-slate-100/80 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
-              លទ្ធផលឆមាស
+              ស្រង់ពិន្ទុ
             </button>
             <button
               type="button"
@@ -2737,9 +2718,7 @@ export default function App() {
             </h1>
           </div>
 
-          {(activeTab === 'attendance' ||
-            activeTab === 'monthly' ||
-            activeTab === 'semester') && (
+          {(activeTab === 'attendance' || activeTab === 'scores') && (
             <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
               <span className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
                 ឆ្នាំសិក្សា{' '}
@@ -2749,7 +2728,11 @@ export default function App() {
               </span>
               <button
                 type="button"
-                onClick={() => void handleShareTelegram(activeTab)}
+                onClick={() =>
+                  void handleShareTelegram(
+                    activeTab === 'attendance' ? 'attendance' : scoreScope
+                  )
+                }
                 disabled={isPreparingShare}
                 aria-label="ទាញយក ឬផ្ញើទៅ Telegram"
                 title="ទាញយក"
@@ -2920,7 +2903,17 @@ export default function App() {
             students={students}
             attendanceByMonth={attendanceByMonth}
             monthlyScoresByMonth={monthlyScoresByMonth}
-            onNavigateTab={(tab) => setActiveTab(tab)}
+            onNavigateTab={(tab) => {
+              if (tab === 'monthly') {
+                setScoreScope('monthly');
+                setActiveTab('scores');
+              } else if (tab === 'semester') {
+                setScoreScope('semester');
+                setActiveTab('scores');
+              } else {
+                setActiveTab(tab);
+              }
+            }}
             onEditProfile={() => setIsProfileModalOpen(true)}
             onSignIn={() => setAuthModal({ open: true, mode: 'signin' })}
           />
@@ -2973,18 +2966,27 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'monthly' && (
-          <MonthlyScoresTab
+        {activeTab === 'scores' && (
+          <ScoresTab
             key={user?.uid || 'guest'}
+            scopeMode={scoreScope}
+            onChangeScopeMode={setScoreScope}
             settings={settings}
             students={students}
             monthlyScores={currentMonthlyScores}
+            monthlyScoresByMonth={monthlyScoresByMonth}
             competencyRubrics={currentCompetencyRubrics}
+            semesterScores={currentSemesterScores}
+            semesterCompetencyRubrics={currentSemesterCompetencyRubrics}
+            domainGrades={currentDomainGrades}
+            semester1Scores={semesterScoresByTerm['1'] || {}}
+            annualScores={semesterScoresByTerm['annual'] || {}}
+            annualCompetencyRubrics={competencyRubricsByTerm['annual'] || {}}
+            annualDomainGrades={domainGradesByTerm['annual'] || {}}
             remarks={remarks}
-            onChangeScore={handleChangeMonthlyScore}
-            onToggleAllKnowledge={handleToggleAllKnowledge}
-            onSaveCompetencyRubric={handleSaveCompetencyRubric}
-            onChangeRemark={handleChangeRemark}
+            onChangeMonthlyScore={handleChangeMonthlyScore}
+            onToggleAllMonthlyKnowledge={handleToggleAllKnowledge}
+            onSaveMonthlyCompetencyRubric={handleSaveCompetencyRubric}
             onChangeMonthYear={(month, year) => {
               setSettings((prev) => {
                 const curMon = getMonthlyScoresMonthYear(prev);
@@ -3039,23 +3041,6 @@ export default function App() {
               markDataEdited(true);
             }}
             onClearMonthlySubjectColumn={handleClearMonthlySubjectColumn}
-          />
-        )}
-
-        {activeTab === 'semester' && (
-          <SemesterResultsTab
-            key={user?.uid || 'guest'}
-            settings={settings}
-            students={students}
-            monthlyScoresByMonth={monthlyScoresByMonth}
-            semesterScores={currentSemesterScores}
-            competencyRubrics={currentSemesterCompetencyRubrics}
-            domainGrades={currentDomainGrades}
-            semester1Scores={semesterScoresByTerm['1'] || {}}
-            annualScores={semesterScoresByTerm['annual'] || {}}
-            annualCompetencyRubrics={competencyRubricsByTerm['annual'] || {}}
-            annualDomainGrades={domainGradesByTerm['annual'] || {}}
-            remarks={remarks}
             onChangeSemester={(semester) => {
               setSettings((prev) => ({ ...prev, semester }));
               markDataEdited(false);
@@ -3204,12 +3189,12 @@ export default function App() {
       {/* Mobile Bottom Navigation Bar (64px height, Thumb Zone) */}
       <nav
         aria-label="ម៉ឺនុយចម្បង"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_-4px_20px_-6px_rgba(0,0,0,0.45)] grid grid-cols-5 items-center px-0.5"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_-4px_20px_-6px_rgba(0,0,0,0.45)] grid grid-cols-4 items-center px-1"
       >
         <button
           type="button"
           onClick={() => setActiveTab('dashboard')}
-          className={`h-12 mx-0.5 px-0.5 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
+          className={`h-12 mx-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
             activeTab === 'dashboard'
               ? 'text-indigo-700 dark:text-indigo-300 bg-indigo-50/90 dark:bg-indigo-950/60 shadow-[inset_0_0_0_1px_rgba(99,102,241,0.2)] dark:shadow-[inset_0_0_0_1px_rgba(129,140,248,0.3)]'
               : 'text-slate-600 dark:text-slate-400'
@@ -3222,7 +3207,7 @@ export default function App() {
                 : 'text-indigo-500 dark:text-indigo-400'
             }`}
           />
-          <span className="text-[9.5px] min-[400px]:text-[10.5px] font-semibold leading-none whitespace-nowrap">
+          <span className="text-[10px] min-[400px]:text-[11px] font-semibold leading-none whitespace-nowrap">
             ផ្ទាំងគ្រប់គ្រង
           </span>
         </button>
@@ -3230,7 +3215,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => setActiveTab('attendance')}
-          className={`h-12 mx-0.5 px-0.5 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
+          className={`h-12 mx-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
             activeTab === 'attendance'
               ? 'text-blue-700 dark:text-blue-300 bg-blue-50/90 dark:bg-blue-950/60 shadow-[inset_0_0_0_1px_rgba(59,130,246,0.18)] dark:shadow-[inset_0_0_0_1px_rgba(96,165,250,0.3)]'
               : 'text-slate-600 dark:text-slate-400'
@@ -3243,57 +3228,36 @@ export default function App() {
                 : 'text-blue-500 dark:text-blue-400'
             }`}
           />
-          <span className="text-[9.5px] min-[400px]:text-[10.5px] font-semibold leading-none whitespace-nowrap">
+          <span className="text-[10px] min-[400px]:text-[11px] font-semibold leading-none whitespace-nowrap">
             វត្តមាន
           </span>
         </button>
 
         <button
           type="button"
-          onClick={() => setActiveTab('monthly')}
-          className={`h-12 mx-0.5 px-0.5 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
-            activeTab === 'monthly'
+          onClick={() => setActiveTab('scores')}
+          className={`h-12 mx-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
+            activeTab === 'scores'
               ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/60 shadow-[inset_0_0_0_1px_rgba(16,185,129,0.2)] dark:shadow-[inset_0_0_0_1px_rgba(52,211,153,0.3)]'
               : 'text-slate-600 dark:text-slate-400'
           }`}
         >
           <ClipboardList
             className={`w-5 h-5 ${
-              activeTab === 'monthly'
+              activeTab === 'scores'
                 ? 'text-emerald-600 dark:text-emerald-300'
                 : 'text-emerald-500 dark:text-emerald-400'
             }`}
           />
-          <span className="text-[9.5px] min-[400px]:text-[10.5px] font-semibold leading-none whitespace-nowrap">
-            ពិន្ទុខែ
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('semester')}
-          className={`h-12 mx-0.5 px-0.5 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
-            activeTab === 'semester'
-              ? 'text-amber-700 dark:text-amber-300 bg-amber-50/90 dark:bg-amber-950/60 shadow-[inset_0_0_0_1px_rgba(245,158,11,0.22)] dark:shadow-[inset_0_0_0_1px_rgba(251,191,36,0.3)]'
-              : 'text-slate-600 dark:text-slate-400'
-          }`}
-        >
-          <Award
-            className={`w-5 h-5 ${
-              activeTab === 'semester'
-                ? 'text-amber-600 dark:text-amber-300'
-                : 'text-amber-500 dark:text-amber-400'
-            }`}
-          />
-          <span className="text-[9px] min-[400px]:text-[10px] font-semibold leading-none whitespace-nowrap">
-            ឆមាស/ប្រចាំឆ្នាំ
+          <span className="text-[10px] min-[400px]:text-[11px] font-semibold leading-none whitespace-nowrap">
+            ស្រង់ពិន្ទុ
           </span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('roster')}
-          className={`h-12 mx-0.5 px-0.5 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
+          className={`h-12 mx-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
             activeTab === 'roster'
               ? 'text-violet-700 dark:text-violet-300 bg-violet-50/90 dark:bg-violet-950/60 shadow-[inset_0_0_0_1px_rgba(139,92,246,0.2)] dark:shadow-[inset_0_0_0_1px_rgba(167,139,250,0.3)]'
               : 'text-slate-600 dark:text-slate-400'
@@ -3306,7 +3270,7 @@ export default function App() {
                 : 'text-violet-500 dark:text-violet-400'
             }`}
           />
-          <span className="text-[9.5px] min-[400px]:text-[10.5px] font-semibold leading-none whitespace-nowrap">
+          <span className="text-[10px] min-[400px]:text-[11px] font-semibold leading-none whitespace-nowrap">
             ព័ត៌មានសិស្ស
           </span>
         </button>
