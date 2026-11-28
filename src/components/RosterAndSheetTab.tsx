@@ -4,6 +4,7 @@ import {
   FileSpreadsheet,
   LogIn,
   Pencil,
+  Search,
   Trash2,
   Upload,
   UserPlus,
@@ -91,6 +92,18 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
   const excelInputRef = useRef<HTMLInputElement | null>(null);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
   const [isImportingExcel, setIsImportingExcel] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filteredStudents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return students;
+    return students.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        (s.latinName && s.latinName.toLowerCase().includes(q)) ||
+        s.studentCode.toLowerCase().includes(q)
+    );
+  }, [students, searchQuery]);
 
   // Preview, Add & Edit student modals (aligned with Excel bio template)
   const [previewStudentId, setPreviewStudentId] = useState<string | null>(null);
@@ -381,16 +394,56 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
             )}
           </div>
         ) : (
-          <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 max-h-[520px] overflow-y-auto">
-            {students.map((stu, idx) => (
-              <div
-                key={stu.id}
-                className="px-3 py-2 flex items-center justify-between gap-2 hover:bg-slate-50 dark:hover:bg-slate-800/70"
-              >
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold font-mono-num flex items-center justify-center shrink-0">
-                    {idx + 1}
-                  </span>
+          <>
+            {/* Student Search Bar */}
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="ស្វែងរកឈ្មោះសិស្ស ឬអត្តលេខ..."
+                aria-label="ស្វែងរកឈ្មោះសិស្ស ឬអត្តលេខ"
+                className="w-full min-h-[44px] pl-10 pr-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/80 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="សម្អាតការស្វែងរក"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {filteredStudents.length === 0 ? (
+              <div className="border border-slate-200 dark:border-slate-700 rounded-xl py-8 px-4 text-center space-y-2">
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                  រកមិនឃើញសិស្សដែលត្រូវនឹង «{searchQuery.trim()}» ទេ
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                >
+                  បង្ហាញបញ្ជីសិស្សទាំងអស់
+                </button>
+              </div>
+            ) : (
+              <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 max-h-[520px] overflow-y-auto">
+                {filteredStudents.map((stu) => {
+                  const idx = students.findIndex((s) => s.id === stu.id);
+                  return (
+                    <div
+                      key={stu.id}
+                      className="px-3 py-2 flex items-center justify-between gap-2 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold font-mono-num flex items-center justify-center shrink-0">
+                          {idx + 1}
+                        </span>
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                       {stu.name}
@@ -434,10 +487,13 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
-                </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            ))}
-          </div>
+            )}
+          </>
         )}
       </section>
 
