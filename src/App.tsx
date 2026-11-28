@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ClipboardList,
   CloudUpload,
+  Download,
   ExternalLink,
   LayoutDashboard,
   Loader2,
@@ -2723,16 +2724,45 @@ export default function App() {
       {/* Main Content Container */}
       <main className="w-full min-w-0 max-w-7xl mx-auto px-3.5 sm:px-6 pt-4 space-y-4">
         {/* Dynamic Page Heading */}
-        <div className="flex items-center gap-3 px-1 min-w-0">
-          <div
-            className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center shrink-0 ${activeTabHeader.iconClass}`}
-            aria-hidden="true"
-          >
-            <ActiveTabIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+        <div className="flex items-center justify-between gap-2.5 sm:gap-3 px-1 min-w-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div
+              className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center shrink-0 ${activeTabHeader.iconClass}`}
+              aria-hidden="true"
+            >
+              <ActiveTabIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+            </div>
+            <h1 className="text-lg sm:text-2xl md:text-[26px] font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-snug text-balance min-w-0">
+              {activeTabHeader.title}
+            </h1>
           </div>
-          <h1 className="text-xl sm:text-2xl md:text-[26px] font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-snug text-balance">
-            {activeTabHeader.title}
-          </h1>
+
+          {(activeTab === 'attendance' ||
+            activeTab === 'monthly' ||
+            activeTab === 'semester') && (
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+              <span className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                ឆ្នាំសិក្សា{' '}
+                <span className="font-mono-num font-bold text-slate-900 dark:text-white">
+                  {settings.academicYear}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleShareTelegram(activeTab)}
+                disabled={isPreparingShare}
+                aria-label="ទាញយក ឬផ្ញើទៅ Telegram"
+                title="ទាញយក"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl btn-primary flex items-center justify-center shrink-0 disabled:opacity-60 cursor-pointer"
+              >
+                {isPreparingShare ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Download className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Account Auto-Reload Progress Indicator */}
@@ -2906,7 +2936,6 @@ export default function App() {
             attendance={currentAttendance}
             attendanceReasons={currentAttendanceReasons}
             remarks={remarks}
-            isPreparingShare={isPreparingShare}
             onSignIn={() => setAuthModal({ open: true, mode: 'signup' })}
             onChangeMark={handleChangeAttendanceMark}
             onChangeLeaveReason={handleChangeLeaveReason}
@@ -2941,7 +2970,6 @@ export default function App() {
               });
               markDataEdited(false);
             }}
-            onShareTelegram={() => handleShareTelegram('attendance')}
           />
         )}
 
@@ -2953,7 +2981,6 @@ export default function App() {
             monthlyScores={currentMonthlyScores}
             competencyRubrics={currentCompetencyRubrics}
             remarks={remarks}
-            isPreparingShare={isPreparingShare}
             onChangeScore={handleChangeMonthlyScore}
             onToggleAllKnowledge={handleToggleAllKnowledge}
             onSaveCompetencyRubric={handleSaveCompetencyRubric}
@@ -3012,7 +3039,6 @@ export default function App() {
               markDataEdited(true);
             }}
             onClearMonthlySubjectColumn={handleClearMonthlySubjectColumn}
-            onShareTelegram={() => handleShareTelegram('monthly')}
           />
         )}
 
@@ -3030,7 +3056,6 @@ export default function App() {
             annualCompetencyRubrics={competencyRubricsByTerm['annual'] || {}}
             annualDomainGrades={domainGradesByTerm['annual'] || {}}
             remarks={remarks}
-            isPreparingShare={isPreparingShare}
             onChangeSemester={(semester) => {
               setSettings((prev) => ({ ...prev, semester }));
               markDataEdited(false);
@@ -3097,7 +3122,6 @@ export default function App() {
               markDataEdited(true);
             }}
             onClearAnnualSubjectColumn={handleClearAnnualSubjectColumn}
-            onShareTelegram={() => handleShareTelegram('semester')}
           />
         )}
 

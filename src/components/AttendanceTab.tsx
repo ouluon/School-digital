@@ -15,7 +15,6 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { TelegramButton } from './TelegramButton';
 import { AnnualHolidaysModal } from './AnnualHolidaysModal';
 import { HorizontalScrollStrip } from './HorizontalScrollStrip';
 import {
@@ -74,13 +73,11 @@ interface AttendanceTabProps {
   attendance: AttendanceMap;
   attendanceReasons: AttendanceReasonMap;
   remarks: RemarksMap;
-  isPreparingShare?: boolean;
   onSignIn: () => void;
   onChangeMark: (studentId: string, day: number, mark: AttendanceMark) => void;
   onChangeLeaveReason: (studentId: string, day: number, reason: string) => void;
   onClearDayAllPresent: (day: number) => void;
   onChangeMonthYear: (month: number, year: number) => void;
-  onShareTelegram: () => void;
 }
 
 export const AttendanceTab: React.FC<AttendanceTabProps> = ({
@@ -91,13 +88,11 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   attendance,
   attendanceReasons,
   remarks,
-  isPreparingShare = false,
   onSignIn,
   onChangeMark,
   onChangeLeaveReason,
   onClearDayAllPresent,
   onChangeMonthYear,
-  onShareTelegram,
 }) => {
   const { month: activeMonth, year: activeYear } = getAttendanceMonthYear(settings);
 
@@ -414,11 +409,6 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
               <span>តារាង Sheet</span>
             </button>
           </div>
-
-          <TelegramButton
-            onClick={onShareTelegram}
-            isLoading={isPreparingShare}
-          />
         </div>
       </div>
 

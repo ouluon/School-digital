@@ -13,7 +13,6 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import { TelegramButton } from './TelegramButton';
 import { CompetencyRubricModal } from './CompetencyRubricModal';
 import { HorizontalScrollStrip } from './HorizontalScrollStrip';
 import {
@@ -58,7 +57,6 @@ interface SemesterResultsTabProps {
   annualCompetencyRubrics: CompetencyRubricMap;
   annualDomainGrades: DomainGradeMap;
   remarks: RemarksMap;
-  isPreparingShare?: boolean;
   onChangeSemester: (semester: 1 | 2) => void;
   onToggleSemesterMonth: (semester: 1 | 2, month: number) => void;
   onChangeSemesterScore: (studentId: string, subjectKey: string, value: number | undefined) => void;
@@ -83,7 +81,6 @@ interface SemesterResultsTabProps {
   onClearSemesterSubjectColumn: (subjectKey: string) => void;
   onChangeHiddenAnnualCompetencies: (nextHiddenKeys: string[]) => void;
   onClearAnnualSubjectColumn: (subjectKey: string) => void;
-  onShareTelegram: () => void;
 }
 
 const DOMAIN_OPTIONS = ['', 'A', 'B', 'C', 'D', 'E', 'F'];
@@ -100,7 +97,6 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
   annualCompetencyRubrics,
   annualDomainGrades,
   remarks,
-  isPreparingShare = false,
   onChangeSemester,
   onToggleSemesterMonth,
   onChangeSemesterScore,
@@ -117,7 +113,6 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
   onClearSemesterSubjectColumn,
   onChangeHiddenAnnualCompetencies,
   onClearAnnualSubjectColumn,
-  onShareTelegram,
 }) => {
   const [entryMode, setEntryMode] = useState<'bySubject' | 'byStudent' | 'sheet'>('bySubject');
   const [selectedSubKey, setSelectedSubKey] = useState<string>(SEMESTER_EXAM_SUBJECTS[0].key);
@@ -650,13 +645,6 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
               </button>
             </div>
 
-            <div className="min-h-[44px] px-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/90 flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
-              <span>ឆ្នាំសិក្សា</span>
-              <span className="font-mono-num font-bold text-slate-900 dark:text-slate-100">
-                {settings.academicYear}
-              </span>
-            </div>
-
             <div className="text-xs text-slate-500 dark:text-slate-400">
               <span>
                 {visibleExamSubjects.length} មុខវិជ្ជាប្រឡង
@@ -716,11 +704,6 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                 <span>តារាង Sheet</span>
               </button>
             </div>
-
-            <TelegramButton
-              onClick={onShareTelegram}
-              isLoading={isPreparingShare}
-            />
           </div>
         </div>
 

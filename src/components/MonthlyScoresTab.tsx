@@ -13,7 +13,6 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import { TelegramButton } from './TelegramButton';
 import { CompetencyRubricModal } from './CompetencyRubricModal';
 import { HorizontalScrollStrip } from './HorizontalScrollStrip';
 import {
@@ -43,7 +42,6 @@ interface MonthlyScoresTabProps {
   monthlyScores: ScoreMap;
   competencyRubrics: CompetencyRubricMap;
   remarks: RemarksMap;
-  isPreparingShare?: boolean;
   onChangeScore: (studentId: string, subjectKey: string, value: number | undefined) => void;
   onToggleAllKnowledge: (enable: boolean) => void;
   onSaveCompetencyRubric: (
@@ -56,7 +54,6 @@ interface MonthlyScoresTabProps {
   onChangeCustomSubjectLabels: (nextLabels: Record<string, string>) => void;
   onChangeHiddenMonthlySubjects: (nextHiddenKeys: string[]) => void;
   onClearMonthlySubjectColumn: (subjectKey: string) => void;
-  onShareTelegram: () => void;
 }
 
 export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
@@ -65,7 +62,6 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
   monthlyScores,
   competencyRubrics,
   remarks,
-  isPreparingShare = false,
   onChangeScore,
   onToggleAllKnowledge,
   onSaveCompetencyRubric,
@@ -74,7 +70,6 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
   onChangeCustomSubjectLabels,
   onChangeHiddenMonthlySubjects,
   onClearMonthlySubjectColumn,
-  onShareTelegram,
 }) => {
   const [entryMode, setEntryMode] = useState<'bySubject' | 'byStudent' | 'sheet'>('bySubject');
   const [selectedGroupKey, setSelectedGroupKey] = useState<string>(MONTHLY_SUBJECT_GROUPS[0].key);
@@ -444,12 +439,6 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
                 </option>
               ))}
             </select>
-            <div className="min-h-[44px] px-3 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/90 flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
-              <span>ឆ្នាំសិក្សា</span>
-              <span className="font-mono-num font-bold text-slate-900 dark:text-slate-100">
-                {settings.academicYear}
-              </span>
-            </div>
             <span className="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">
               ពិន្ទុអតិបរមា{' '}
               <span className="font-mono-num font-bold text-blue-700 dark:text-blue-400">
@@ -497,11 +486,6 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
                 <span>តារាង Sheet</span>
               </button>
             </div>
-
-            <TelegramButton
-              onClick={onShareTelegram}
-              isLoading={isPreparingShare}
-            />
           </div>
         </div>
       </div>
