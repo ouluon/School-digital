@@ -16,7 +16,6 @@ import {
 import { TelegramButton } from './TelegramButton';
 import { CompetencyRubricModal } from './CompetencyRubricModal';
 import { HorizontalScrollStrip } from './HorizontalScrollStrip';
-import { ScoreSummaryTable, buildScoreSummaryEntry } from './ScoreSummaryTable';
 import {
   COMPETENCY_STATUS_LABELS,
   CompetencyType,
@@ -320,21 +319,6 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
   const monthLabel =
     KHMER_MONTHS.find((m) => m.value === activeMonth)?.label || '';
 
-  const summaryEntries = useMemo(
-    () => [
-      buildScoreSummaryEntry('monthly', `ខែ${monthLabel}`, students, (stu) => {
-        const res = results[stu.id];
-        const hasScore = (res?.enteredCount ?? 0) > 0 || (res?.average ?? 0) > 0;
-        return {
-          average: res?.average ?? 0,
-          grade: res?.grade ?? 'F',
-          hasScore,
-        };
-      }),
-    ],
-    [monthLabel, students, results]
-  );
-
   const isKnowledgeSubject = selectedSubject.key === 'comp_knowledge';
   const isSkillsSubject = selectedSubject.key === 'comp_skills';
   const isAttitudeSubject = selectedSubject.key === 'comp_attitude';
@@ -524,12 +508,6 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
 
       {entryMode === 'bySubject' && (
         <>
-          <ScoreSummaryTable
-            subtitle={`ខែ${monthLabel} ${activeYear}`}
-            maxScore={settings.maxScore}
-            entries={summaryEntries}
-          />
-
           {/* Subject Group & Sub-skill Selector */}
           <div className="w-full min-w-0 surface-card rounded-2xl p-3.5 space-y-3">
             <div>
@@ -787,12 +765,6 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
 
       {entryMode === 'byStudent' && (
         <>
-          <ScoreSummaryTable
-            subtitle={`ខែ${monthLabel} ${activeYear}`}
-            maxScore={settings.maxScore}
-            entries={summaryEntries}
-          />
-
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
