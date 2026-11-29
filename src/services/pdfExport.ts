@@ -1,0 +1,1163 @@
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
+import {
+  AttendanceMap,
+  ClassSettings,
+  CompetencyRubricMap,
+  CompetencyRubricsByMonth,
+  CompetencyRubricsByTerm,
+  DOMAIN_GRADES,
+  DomainGradeMap,
+  DomainGradesByTerm,
+  KHMER_MONTHS,
+  MonthlyScoresByMonth,
+  RemarksMap,
+  ScoreMap,
+  SemesterScoresByTerm,
+  Student,
+  getAttendanceMonthYear,
+  getMonthKey,
+  getMonthlyScoresMonthYear,
+  getVisibleAnnualCompetencySubjects,
+  getVisibleMonthlySubjectGroups,
+  getVisibleSemesterSubjects,
+} from '../types/gradebook';
+import {
+  computeAnnualResults,
+  computeCombinedMonthlyResults,
+  computeDailyAttendanceSummary,
+  computeMonthlyAttendanceReportStats,
+  computeMonthlyResults,
+  computeSemesterResults,
+  computeStudentAttendanceSummary,
+  getMonthCalendarDays,
+} from '../utils/calculations';
+import { formatKhmerOfficialDate, toKhmerDigits } from '../utils/khmerCalendar';
+import {
+  fetchCambodiaHolidays,
+  getHolidaysInMonth,
+  getInitialCambodiaHolidays,
+  loadCachedCustomHolidays,
+  mergeWithCustomHolidays,
+} from './cambodiaHolidays';
+import {
+  ShareScope,
+  buildShareFilename,
+  triggerExcelDownload,
+} from './excelExport';
+
+export interface GeneratePdfParams {
+  scope: ShareScope;
+  settings: ClassSettings;
+  students: Student[];
+  attendance: AttendanceMap;
+  monthlyScores: ScoreMap;
+  monthlyScoresByMonth: MonthlyScoresByMonth;
+  semesterScores: ScoreMap;
+  domainGrades: DomainGradeMap;
+  remarks: RemarksMap;
+  userId?: string | null;
+  semesterScoresByTerm?: SemesterScoresByTerm;
+  domainGradesByTerm?: DomainGradesByTerm;
+  competencyRubricsByMonth?: CompetencyRubricsByMonth;
+  competencyRubricsByTerm?: CompetencyRubricsByTerm;
+  googleSheetTitle?: string;
+}
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+function buildAttendanceReportHtml(
+  settings: ClassSettings,
+  students: Student[],
+  attendance: AttendanceMap,
+  remarks: RemarksMap,
+  holidayDays: Set<number>
+): { html: string; widthPx: number } {
+  const { month: attMonth, year: attYear } = getAttendanceMonthYear(settings);
+  const monthLabel =
+    KHMER_MONTHS.find((m) => m.value === attMonth)?.label || `${attMonth}`;
+  const days = getMonthCalendarDays(attYear, attMonth);
+  const daysCount = days.length;
+  const maleCount = students.filter((s) => s.gender === 'ប្រុស').length;
+  const femaleCount = students.filter((s) => s.gender === 'ស្រី').length;
+
+  const districtAdminLine =
+    settings.districtAdmin?.trim() || 'រដ្ឋបាលស្រុក/ក្រុង/ខណ្ឌ ........................';
+  const educationOfficeLine =
+    settings.educationOffice?.trim() ||
+    'ការិយាល័យអប់រំ យុវជន និងកីឡា ........................';
+  const schoolHeaderLine =
+    settings.schoolName?.trim() || 'សាលាបឋមសិក្សា ........................';
+
+  const rawClassName = settings.className?.trim() || '';
+  const classHeaderDisplay = rawClassName
+    ? rawClassName.startsWith('ថ្នាក់')
+      ? toKhmerDigits(rawClassName)
+      : `ថ្នាក់ទី ${toKhmerDigits(rawClassName)}`
+    : 'ថ្នាក់ទី ........';
+
+  const reportStats = computeMonthlyAttendanceReportStats(
+    students,
+    attendance,
+    days,
+    holidayDays
+  );
+  const khmerDate = formatKhmerOfficialDate(new Date());
+  const locationSolarLine = settings.schoolName?.trim()
+    ? `${settings.schoolName.trim()} ,${khmerDate.solarLine}`
+    : khmerDate.solarLine;
+
+  const dayHeadersHtml = days
+    .map((d) => {
+      const isHoliday = holidayDays.has(d.day);
+      const bg = d.isSunday
+        ? '#dc2626'
+        : isHoliday
+        ? '#ffe4e6'
+        : '#f1f5f9';
+      const color = d.isSunday
+        ? '#ffffff'
+        : isHoliday
+        ? '#be123c'
+        : '#0f172a';
+      return `<th style="background:${bg};color:${color};border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:10px;font-weight:700;min-width:22px;">${d.day}</th>`;
+    })
+    .join('');
+
+  const weekdayHeadersHtml = days
+    .map((d) => {
+      const isHoliday = holidayDays.has(d.day);
+      const bg = d.isSunday
+        ? '#dc2626'
+        : isHoliday
+        ? '#fff1f2'
+        : '#f8fafc';
+      const color = d.isSunday
+        ? '#ffffff'
+        : isHoliday
+        ? '#be123c'
+        : '#334155';
+      return `<th style="background:${bg};color:${color};border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:9px;font-weight:700;">${escapeHtml(
+        d.khmerDay
+      )}</th>`;
+    })
+    .join('');
+
+  const rowsHtml = students
+    .map((stu, idx) => {
+      const stuAtt = attendance[stu.id] || {};
+      const summary = computeStudentAttendanceSummary(stu.id, attendance, daysCount);
+
+      const dayCells = days
+        .map((d) => {
+          const isHoliday = holidayDays.has(d.day);
+          const mark = stuAtt[d.day] || '';
+          const bg = d.isSunday
+            ? '#dc2626'
+            : isHoliday
+            ? '#fff1f2'
+            : '#ffffff';
+          const color = d.isSunday
+            ? '#ffffff'
+            : mark === 'អច្ប'
+            ? '#be123c'
+            : mark === 'ច្ប' || mark === 'ឈ'
+            ? '#b45309'
+            : '#0f172a';
+          const fw = d.isSunday || mark ? '700' : '400';
+          return `<td style="background:${bg};color:${color};font-weight:${fw};border:1px solid #cbd5e1;padding:3px 1px;text-align:center;font-size:9px;">${escapeHtml(
+            mark
+          )}</td>`;
+        })
+        .join('');
+
+      return `<tr>
+        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:10px;">${idx + 1}</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9.5px;white-space:nowrap;">${escapeHtml(
+          stu.studentCode || ''
+        )}</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:left;font-size:10px;white-space:nowrap;">${escapeHtml(
+          stu.name
+        )}</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:10px;">${escapeHtml(
+          stu.gender
+        )}</td>
+        ${dayCells}
+        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:10px;font-weight:700;color:#b45309;background:#fffbeb;">${
+          summary.excused
+        }</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:10px;font-weight:700;color:#be123c;background:#fff1f2;">${
+          summary.unexcused
+        }</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:10px;font-weight:700;color:#0f172a;background:#f8fafc;">${
+          summary.totalAbsent
+        }</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:left;font-size:9px;min-width:95px;">${escapeHtml(
+          remarks[stu.id] || ''
+        )}</td>
+      </tr>`;
+    })
+    .join('');
+
+  const dailySummaryCells = days
+    .map((d) => {
+      const daily = computeDailyAttendanceSummary(students, attendance, d.day);
+      const isHoliday = holidayDays.has(d.day);
+      const bg = d.isSunday
+        ? '#dc2626'
+        : isHoliday
+        ? '#ffe4e6'
+        : '#f8fafc';
+      const color = d.isSunday
+        ? '#ffffff'
+        : isHoliday
+        ? '#be123c'
+        : '#0f172a';
+      return `<td style="background:${bg};color:${color};border:1px solid #94a3b8;padding:3px 1px;text-align:center;font-size:9.5px;font-weight:700;">${daily.present}</td>`;
+    })
+    .join('');
+
+  const html = `
+    <div style="background:#ffffff;color:#0f172a;padding:18px 22px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
+      <div style="text-align:center;margin-bottom:8px;">
+        <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:15px;line-height:1.6;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+        <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14px;line-height:1.6;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+        <div style="font-size:11px;color:#475569;letter-spacing:1px;margin-top:2px;">────────── ❖ ──────────</div>
+      </div>
+
+      <div style="text-align:left;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11.5px;line-height:1.75;margin-bottom:6px;">
+        <div>${escapeHtml(districtAdminLine)}</div>
+        <div>${escapeHtml(educationOfficeLine)}</div>
+        <div>${escapeHtml(schoolHeaderLine)}</div>
+      </div>
+
+      <div style="text-align:center;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:16px;margin:4px 0 8px 0;">
+        បញ្ជីហៅឈ្មោះសិស្សប្រចាំខែ ${escapeHtml(monthLabel)}
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:700;margin-bottom:8px;gap:16px;">
+        <div>${escapeHtml(classHeaderDisplay)} &nbsp;&nbsp; ប្រចាំខែ ${escapeHtml(
+          monthLabel
+        )} &nbsp;&nbsp; ឆ្នាំសិក្សា ${escapeHtml(toKhmerDigits(settings.academicYear))}</div>
+        <div>សិស្សសរុប ${escapeHtml(toKhmerDigits(pad2(students.length)))} នាក់ &nbsp;&nbsp; ប្រុស ${escapeHtml(
+          toKhmerDigits(pad2(maleCount))
+        )} នាក់ &nbsp;&nbsp; ស្រី ${escapeHtml(toKhmerDigits(pad2(femaleCount)))} នាក់</div>
+      </div>
+
+      <table style="width:100%;border-collapse:collapse;table-layout:auto;">
+        <thead>
+          <tr>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:10px;font-weight:700;">ល.រ</th>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 6px;text-align:center;font-size:10px;font-weight:700;">អត្តលេខ</th>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 8px;text-align:left;font-size:10px;font-weight:700;min-width:140px;">គោត្តនាម និងនាម</th>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:10px;font-weight:700;">ភេទ</th>
+            ${dayHeadersHtml}
+            <th colspan="3" style="background:#f1f5f9;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:10px;font-weight:700;">ចំនួនអវត្តមាន</th>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 6px;text-align:center;font-size:10px;font-weight:700;">ផ្សេងៗ</th>
+          </tr>
+          <tr>
+            ${weekdayHeadersHtml}
+            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;color:#b45309;">ច្ប</th>
+            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;color:#be123c;">អច្ប</th>
+            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;">សរុប</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+          <tr>
+            <td colspan="4" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 8px;text-align:center;font-size:10px;font-weight:700;">ចំនួនសិស្សមករៀនប្រចាំថ្ងៃ</td>
+            ${dailySummaryCells}
+            <td colspan="4" style="background:#f8fafc;border:1px solid #94a3b8;"></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="pdf-keep-together" style="margin-top:12px;font-size:11px;line-height:1.7;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;font-style:italic;">
+          <span>-ចំនួនសិស្សក្នុងបញ្ជី ${reportStats.totalStudents} នាក់ &nbsp; ស្រី ${pad2(
+            reportStats.femaleStudents
+          )} នាក់</span>
+          <span>-ចំនួនពេលសិស្សត្រូវមករៀន &nbsp; ${reportStats.requiredSessions}</span>
+          <span>-ចំនួនពេលអវត្តមាន &nbsp; ${pad2(reportStats.totalAbsences)} ដង</span>
+          <span>-ពេលសិស្សមករៀនពិតប្រាកដ &nbsp; ${reportStats.actualSessions} ពេល</span>
+          <span style="display:inline-flex;align-items:center;gap:6px;">
+            <span>-ភាគរយអវត្តមាន</span>
+            <span style="display:inline-flex;flex-direction:column;align-items:center;line-height:1.15;font-size:10px;font-weight:700;">
+              <span style="border-bottom:1px solid #0f172a;padding:0 4px 1px 4px;">${pad2(
+                reportStats.totalAbsences
+              )} × 100</span>
+              <span style="padding-top:1px;">${reportStats.requiredSessions}</span>
+            </span>
+            <span style="font-weight:700;">= ${reportStats.absencePercent.toFixed(2)}%</span>
+          </span>
+        </div>
+        <div style="font-style:italic;margin-top:2px;">
+          -បញ្ឈប់បញ្ជីក្នុងខែនេះនូវចំនួន &nbsp;&nbsp; ${reportStats.schoolDaysCount} ពេល
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:14px;padding:0 36px;">
+          <div style="text-align:center;min-width:220px;padding-top:18px;">
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11.5px;">បានឃើញ និងឯកភាព</div>
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11.5px;margin-top:2px;">នាយកសាលា</div>
+          </div>
+          <div style="text-align:center;min-width:280px;">
+            <div style="font-style:italic;font-size:11px;">${escapeHtml(khmerDate.lunarLine)}</div>
+            <div style="font-style:italic;font-size:11px;margin-top:2px;">${escapeHtml(
+              locationSolarLine
+            )}</div>
+            <div style="font-weight:700;font-size:11.5px;margin-top:3px;">គ្រូបន្ទុកថ្នាក់</div>
+            ${
+              settings.teacherName?.trim()
+                ? `<div style="font-weight:700;font-size:11.5px;margin-top:38px;">${escapeHtml(
+                    settings.teacherName.trim()
+                  )}</div>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  return { html, widthPx: 1280 };
+}
+
+function buildMonthlyReportHtml(
+  settings: ClassSettings,
+  students: Student[],
+  monthlyScores: ScoreMap,
+  remarks: RemarksMap,
+  competencyRubrics?: CompetencyRubricMap
+): { html: string; widthPx: number } {
+  const { month: monMonth, year: monYear } = getMonthlyScoresMonthYear(settings);
+  const monthLabel =
+    KHMER_MONTHS.find((m) => m.value === monMonth)?.label || `${monMonth}`;
+  const visibleGroups = getVisibleMonthlySubjectGroups(
+    settings,
+    monthlyScores,
+    students,
+    competencyRubrics
+  );
+  const visibleSubjects = visibleGroups.flatMap((g) => g.subjects);
+  const results = computeMonthlyResults(students, monthlyScores, settings.maxScore);
+  const khmerDate = formatKhmerOfficialDate(new Date());
+  const schoolHeaderLine =
+    settings.schoolName?.trim() || 'សាលាបឋមសិក្សា ........................';
+
+  const groupHeadersHtml = visibleGroups
+    .map((grp) => {
+      if (grp.standalone) {
+        const label = grp.subjects[0]?.label || grp.label;
+        return `<th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 3px;text-align:center;font-size:9px;font-weight:700;max-width:46px;line-height:1.25;">${escapeHtml(
+          label
+        )}</th>`;
+      }
+      return `<th colspan="${grp.subjects.length}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:9.5px;font-weight:700;">${escapeHtml(
+        grp.label
+      )}</th>`;
+    })
+    .join('');
+
+  const subHeadersHtml = visibleGroups
+    .filter((grp) => !grp.standalone)
+    .flatMap((grp) =>
+      grp.subjects.map(
+        (sub) =>
+          `<th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 3px;text-align:center;font-size:8.5px;font-weight:700;line-height:1.2;min-width:34px;">${escapeHtml(
+            sub.label
+          )}</th>`
+      )
+    )
+    .join('');
+
+  const rowsHtml = students
+    .map((stu, idx) => {
+      const stuScores = monthlyScores[stu.id] || {};
+      const res = results[stu.id];
+      const subCells = visibleSubjects
+        .map((sub) => {
+          const val = stuScores[sub.key];
+          let display = '';
+          if (sub.key === 'comp_knowledge') {
+            display = val === 80 ? '80%' : '';
+          } else if (sub.key === 'comp_skills' || sub.key === 'comp_attitude') {
+            display =
+              typeof val === 'number' && !Number.isNaN(val) ? val.toFixed(2) : '';
+          } else {
+            display =
+              typeof val === 'number' && !Number.isNaN(val) ? String(val) : '';
+          }
+          return `<td style="border:1px solid #cbd5e1;padding:3px 3px;text-align:center;font-size:9.5px;">${escapeHtml(
+            display
+          )}</td>`;
+        })
+        .join('');
+
+      const gradeColor = res.grade === 'F' ? '#dc2626' : '#047857';
+
+      return `<tr>
+        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9.5px;">${idx + 1}</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9px;white-space:nowrap;">${escapeHtml(
+          stu.studentCode || ''
+        )}</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:left;font-size:9.5px;white-space:nowrap;">${escapeHtml(
+          stu.name
+        )}</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9.5px;">${escapeHtml(
+          stu.gender
+        )}</td>
+        ${subCells}
+        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;">${res.total.toFixed(
+          1
+        )}</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;color:#1d4ed8;">${res.average.toFixed(
+          2
+        )}</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;">${
+          res.rank
+        }</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;color:${gradeColor};">${escapeHtml(
+          res.grade
+        )}</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:left;font-size:9px;min-width:80px;">${escapeHtml(
+          remarks[stu.id] || ''
+        )}</td>
+      </tr>`;
+    })
+    .join('');
+
+  const widthPx = Math.max(1220, 420 + visibleSubjects.length * 42);
+
+  const html = `
+    <div style="background:#ffffff;color:#0f172a;padding:18px 20px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
+      <div style="text-align:center;font-size:15px;font-weight:700;margin-bottom:4px;">
+        ${escapeHtml(schoolHeaderLine)} · ${escapeHtml(
+          settings.className || ''
+        )} — តារាងពិន្ទុប្រចាំខែ${escapeHtml(monthLabel)} ឆ្នាំ ${monYear} (ពិន្ទុអតិបរមា ${
+          settings.maxScore
+        })
+      </div>
+      <div style="text-align:center;font-size:11px;color:#475569;margin-bottom:10px;">
+        ឆ្នាំសិក្សា ${escapeHtml(settings.academicYear)} · សិស្សសរុប ${students.length} នាក់
+      </div>
+
+      <table style="width:100%;border-collapse:collapse;table-layout:auto;">
+        <thead>
+          <tr>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:9.5px;font-weight:700;">ល.រ</th>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 5px;text-align:center;font-size:9.5px;font-weight:700;">អត្តលេខ</th>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 8px;text-align:left;font-size:9.5px;font-weight:700;min-width:130px;">គោត្តនាម និងនាម</th>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:9.5px;font-weight:700;">ភេទ</th>
+            ${groupHeadersHtml}
+            <th colspan="4" style="background:#eff6ff;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:9.5px;font-weight:700;">លទ្ធផលប្រចាំខែ</th>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 5px;text-align:center;font-size:9.5px;font-weight:700;">សេចក្តីផ្សេងៗ</th>
+          </tr>
+          <tr>
+            ${subHeadersHtml}
+            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 3px;text-align:center;font-size:8.5px;font-weight:700;">ពិន្ទុសរុប</th>
+            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 3px;text-align:center;font-size:8.5px;font-weight:700;">មធ្យមភាគ</th>
+            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 3px;text-align:center;font-size:8.5px;font-weight:700;">ចំណាត់ថ្នាក់</th>
+            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 3px;text-align:center;font-size:8.5px;font-weight:700;color:#dc2626;">និទ្ទេស</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+      </table>
+
+      <div class="pdf-keep-together" style="display:flex;justify-content:flex-end;margin-top:16px;padding-right:36px;">
+        <div style="text-align:center;min-width:260px;font-size:11px;">
+          <div style="font-style:italic;">${escapeHtml(khmerDate.lunarLine)}</div>
+          <div style="font-style:italic;margin-top:2px;">${escapeHtml(
+            settings.schoolName?.trim()
+              ? `${settings.schoolName.trim()} ,${khmerDate.solarLine}`
+              : khmerDate.solarLine
+          )}</div>
+          <div style="font-weight:700;margin-top:4px;">គ្រូបន្ទុកថ្នាក់</div>
+          ${
+            settings.teacherName?.trim()
+              ? `<div style="font-weight:700;margin-top:34px;">${escapeHtml(
+                  settings.teacherName.trim()
+                )}</div>`
+              : ''
+          }
+        </div>
+      </div>
+    </div>
+  `;
+
+  return { html, widthPx };
+}
+
+function buildSemesterReportHtml(
+  settings: ClassSettings,
+  students: Student[],
+  monthlyScoresByMonth: MonthlyScoresByMonth,
+  semesterScores: ScoreMap,
+  domainGrades: DomainGradeMap,
+  remarks: RemarksMap,
+  semesterScoresByTerm?: SemesterScoresByTerm,
+  domainGradesByTerm?: DomainGradesByTerm,
+  competencyRubrics?: CompetencyRubricMap,
+  annualCompetencyRubrics?: CompetencyRubricMap
+): { html: string; widthPx: number } {
+  const isSem2 = settings.semester === 2;
+  const semText = isSem2 ? '២' : '១';
+  const schoolHeaderLine =
+    settings.schoolName?.trim() || 'សាលាបឋមសិក្សា ........................';
+
+  const { examSubjects, competencySubjects } = getVisibleSemesterSubjects(
+    settings,
+    semesterScores,
+    students,
+    competencyRubrics
+  );
+
+  const annualScoresMap = semesterScoresByTerm?.['annual'] || {};
+  const annualDomainsMap = domainGradesByTerm?.['annual'] || {};
+  const visibleAnnualCompetencies = isSem2
+    ? getVisibleAnnualCompetencySubjects(
+        settings,
+        annualScoresMap,
+        students,
+        annualCompetencyRubrics
+      )
+    : [];
+
+  const selectedMonths = isSem2 ? settings.semester2Months : settings.semester1Months;
+  const { results: combinedMonthly } = computeCombinedMonthlyResults(
+    students,
+    monthlyScoresByMonth,
+    settings.academicYear,
+    settings.year,
+    selectedMonths,
+    settings.maxScore
+  );
+  const semesterResults = computeSemesterResults(
+    students,
+    semesterScores,
+    combinedMonthly,
+    settings.maxScore
+  );
+
+  const { results: sem1CombinedMonthly } = computeCombinedMonthlyResults(
+    students,
+    monthlyScoresByMonth,
+    settings.academicYear,
+    settings.year,
+    settings.semester1Months,
+    settings.maxScore
+  );
+  const sem1Results = computeSemesterResults(
+    students,
+    semesterScoresByTerm?.['1'] || {},
+    sem1CombinedMonthly,
+    settings.maxScore
+  );
+  const annualResults = computeAnnualResults(
+    students,
+    sem1Results,
+    semesterResults,
+    annualScoresMap,
+    settings.maxScore
+  );
+
+  const khmerDate = formatKhmerOfficialDate(new Date());
+
+  const semColsSpan =
+    examSubjects.length + competencySubjects.length + 5 + DOMAIN_GRADES.length;
+  const annualColsSpan = isSem2
+    ? visibleAnnualCompetencies.length + 3 + DOMAIN_GRADES.length
+    : 0;
+
+  const baseHeaderRowSpan = isSem2 ? 3 : 2;
+
+  const examLeafHeaders = examSubjects
+    .map(
+      (sub) =>
+        `<th style="background:${
+          sub.highlight ? '#f3e8ff' : '#f8fafc'
+        };border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;line-height:1.2;min-width:34px;">${escapeHtml(
+          sub.label
+        )}</th>`
+    )
+    .join('');
+
+  const compLeafHeaders = competencySubjects
+    .map(
+      (sub) =>
+        `<th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;line-height:1.2;min-width:34px;">${escapeHtml(
+          sub.label
+        )}</th>`
+    )
+    .join('');
+
+  const domLeafHeaders = DOMAIN_GRADES.map(
+    (dom) =>
+      `<th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;line-height:1.2;min-width:32px;">${escapeHtml(
+        dom.label
+      )}</th>`
+  ).join('');
+
+  const annualCompLeafHeaders = visibleAnnualCompetencies
+    .map(
+      (sub) =>
+        `<th style="background:#ffffff;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;color:#1d4ed8;line-height:1.2;min-width:34px;">${escapeHtml(
+          sub.label
+        )}</th>`
+    )
+    .join('');
+
+  const theadHtml = isSem2
+    ? `
+      <tr>
+        <th rowspan="${baseHeaderRowSpan}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:9.5px;font-weight:700;">ល.រ</th>
+        <th rowspan="${baseHeaderRowSpan}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 5px;text-align:center;font-size:9.5px;font-weight:700;">អត្តលេខ</th>
+        <th rowspan="${baseHeaderRowSpan}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 8px;text-align:left;font-size:9.5px;font-weight:700;min-width:125px;">គោត្តនាម និងនាម</th>
+        <th rowspan="${baseHeaderRowSpan}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:9.5px;font-weight:700;">ភេទ</th>
+        <th colspan="${semColsSpan}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:10px;font-weight:700;">ឆមាសទី ២</th>
+        <th colspan="${annualColsSpan}" style="background:#eff6ff;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:10px;font-weight:700;">ប្រចាំឆ្នាំ</th>
+        <th rowspan="${baseHeaderRowSpan}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 5px;text-align:center;font-size:9.5px;font-weight:700;">សេចក្តីផ្សេងៗ</th>
+      </tr>
+      <tr>
+        ${
+          examSubjects.length > 0
+            ? `<th colspan="${examSubjects.length}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9px;font-weight:700;">មុខវិជ្ជាប្រឡងឆមាស</th>`
+            : ''
+        }
+        ${
+          competencySubjects.length > 0
+            ? `<th colspan="${competencySubjects.length}" style="background:#eff6ff;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9px;font-weight:700;">សម្បទាទាំង៣</th>`
+            : ''
+        }
+        <th colspan="5" style="background:#eff6ff;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9px;font-weight:700;">លទ្ធផលប្រចាំឆមាស</th>
+        <th colspan="${DOMAIN_GRADES.length}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9px;font-weight:700;">និទ្ទេសតាមផ្នែក</th>
+        ${
+          visibleAnnualCompetencies.length > 0
+            ? `<th colspan="${visibleAnnualCompetencies.length}" style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9px;font-weight:700;">សម្បទាទាំង៣</th>`
+            : ''
+        }
+        <th colspan="3" style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9px;font-weight:700;">លទ្ធផល</th>
+        <th colspan="${DOMAIN_GRADES.length}" style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9px;font-weight:700;">និទ្ទេសតាមផ្នែក</th>
+      </tr>
+      <tr>
+        ${examLeafHeaders}
+        ${compLeafHeaders}
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;">ម. ប្រឡង</th>
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;">ម. ខែ</th>
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;">ម. ឆមាស</th>
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;">ចំណាត់ថ្នាក់</th>
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;color:#dc2626;">និទ្ទេស</th>
+        ${domLeafHeaders}
+        ${annualCompLeafHeaders}
+        <th style="background:#ffffff;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;color:#1d4ed8;">មធ្យមភាគ</th>
+        <th style="background:#ffffff;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;color:#1d4ed8;">ចំណាត់ថ្នាក់</th>
+        <th style="background:#ffffff;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;color:#1d4ed8;">និទ្ទេស</th>
+        ${domLeafHeaders}
+      </tr>
+    `
+    : `
+      <tr>
+        <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:9.5px;font-weight:700;">ល.រ</th>
+        <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 5px;text-align:center;font-size:9.5px;font-weight:700;">អត្តលេខ</th>
+        <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 8px;text-align:left;font-size:9.5px;font-weight:700;min-width:130px;">គោត្តនាម និងនាម</th>
+        <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:9.5px;font-weight:700;">ភេទ</th>
+        ${
+          examSubjects.length > 0
+            ? `<th colspan="${examSubjects.length}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;">មុខវិជ្ជាប្រឡងឆមាស</th>`
+            : ''
+        }
+        ${
+          competencySubjects.length > 0
+            ? `<th colspan="${competencySubjects.length}" style="background:#eff6ff;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;">សម្បទាទាំង៣</th>`
+            : ''
+        }
+        <th colspan="5" style="background:#eff6ff;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;">លទ្ធផលប្រចាំឆមាស</th>
+        <th colspan="${DOMAIN_GRADES.length}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;">និទ្ទេសតាមផ្នែក</th>
+        <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 5px;text-align:center;font-size:9.5px;font-weight:700;">សេចក្តីផ្សេងៗ</th>
+      </tr>
+      <tr>
+        ${examLeafHeaders}
+        ${compLeafHeaders}
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;">ម. ប្រឡងឆមាស</th>
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;">ម. ប្រចាំខែ</th>
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;">ម. ប្រចាំឆមាស</th>
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;">ចំណាត់ថ្នាក់</th>
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;color:#dc2626;">និទ្ទេស</th>
+        ${domLeafHeaders}
+      </tr>
+    `;
+
+  const rowsHtml = students
+    .map((stu, idx) => {
+      const stuScores = semesterScores[stu.id] || {};
+      const semRes = semesterResults[stu.id];
+      const stuDomains = domainGrades[stu.id] || {};
+
+      const examCells = examSubjects
+        .map((sub) => {
+          const val = stuScores[sub.key];
+          const display =
+            typeof val === 'number' && !Number.isNaN(val) ? String(val) : '';
+          return `<td style="background:${
+            sub.highlight ? '#faf5ff' : '#ffffff'
+          };border:1px solid #cbd5e1;padding:3px 2px;text-align:center;font-size:9px;">${escapeHtml(
+            display
+          )}</td>`;
+        })
+        .join('');
+
+      const compCells = competencySubjects
+        .map((sub) => {
+          const val = stuScores[sub.key];
+          let display = '';
+          if (sub.key === 'comp_knowledge') {
+            display = val === 80 ? '80%' : '';
+          } else if (typeof val === 'number' && !Number.isNaN(val)) {
+            display = val.toFixed(2);
+          }
+          return `<td style="border:1px solid #cbd5e1;padding:3px 2px;text-align:center;font-size:9px;">${escapeHtml(
+            display
+          )}</td>`;
+        })
+        .join('');
+
+      const domCells = DOMAIN_GRADES.map(
+        (dom) =>
+          `<td style="border:1px solid #cbd5e1;padding:3px 2px;text-align:center;font-size:9px;font-weight:700;">${escapeHtml(
+            stuDomains[dom.key] || ''
+          )}</td>`
+      ).join('');
+
+      let annualCellsHtml = '';
+      if (isSem2) {
+        const stuAnnScores = annualScoresMap[stu.id] || {};
+        const annRes = annualResults[stu.id];
+        const stuAnnDomains = annualDomainsMap[stu.id] || {};
+
+        const annCompCells = visibleAnnualCompetencies
+          .map((sub) => {
+            const val = stuAnnScores[sub.key];
+            let display = '';
+            if (sub.key === 'comp_knowledge') {
+              display = val === 80 ? '80%' : '';
+            } else if (typeof val === 'number' && !Number.isNaN(val)) {
+              display = val.toFixed(2);
+            }
+            return `<td style="border:1px solid #cbd5e1;padding:3px 2px;text-align:center;font-size:9px;">${escapeHtml(
+              display
+            )}</td>`;
+          })
+          .join('');
+
+        const annDomCells = DOMAIN_GRADES.map(
+          (dom) =>
+            `<td style="border:1px solid #cbd5e1;padding:3px 2px;text-align:center;font-size:9px;font-weight:700;">${escapeHtml(
+              stuAnnDomains[dom.key] || ''
+            )}</td>`
+        ).join('');
+
+        annualCellsHtml = `
+          ${annCompCells}
+          <td style="border:1px solid #cbd5e1;padding:3px 3px;text-align:center;font-size:9px;font-weight:700;color:#dc2626;">${annRes.annualAverage.toFixed(
+            2
+          )}</td>
+          <td style="border:1px solid #cbd5e1;padding:3px 3px;text-align:center;font-size:9px;font-weight:700;color:#dc2626;">${
+            annRes.rank
+          }</td>
+          <td style="border:1px solid #cbd5e1;padding:3px 3px;text-align:center;font-size:9px;font-weight:700;color:#dc2626;">${escapeHtml(
+            annRes.grade
+          )}</td>
+          ${annDomCells}
+        `;
+      }
+
+      const semGradeColor = semRes.grade === 'F' ? '#dc2626' : '#047857';
+
+      return `<tr>
+        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9px;">${idx + 1}</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:8.5px;white-space:nowrap;">${escapeHtml(
+          stu.studentCode || ''
+        )}</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:left;font-size:9px;white-space:nowrap;">${escapeHtml(
+          stu.name
+        )}</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9px;">${escapeHtml(
+          stu.gender
+        )}</td>
+        ${examCells}
+        ${compCells}
+        <td style="border:1px solid #cbd5e1;padding:3px 3px;text-align:center;font-size:9px;font-weight:700;">${semRes.examAverage.toFixed(
+          2
+        )}</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 3px;text-align:center;font-size:9px;font-weight:700;">${semRes.monthlyAverage.toFixed(
+          2
+        )}</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 3px;text-align:center;font-size:9px;font-weight:700;color:#1d4ed8;">${semRes.semesterAverage.toFixed(
+          2
+        )}</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 3px;text-align:center;font-size:9px;font-weight:700;">${
+          semRes.rank
+        }</td>
+        <td style="border:1px solid #cbd5e1;padding:3px 3px;text-align:center;font-size:9px;font-weight:700;color:${semGradeColor};">${escapeHtml(
+          semRes.grade
+        )}</td>
+        ${domCells}
+        ${annualCellsHtml}
+        <td style="border:1px solid #cbd5e1;padding:3px 5px;text-align:left;font-size:8.5px;min-width:75px;">${escapeHtml(
+          remarks[stu.id] || ''
+        )}</td>
+      </tr>`;
+    })
+    .join('');
+
+  const totalColumns = 4 + semColsSpan + annualColsSpan + 1;
+  const widthPx = Math.max(1240, 380 + totalColumns * 36);
+
+  const titleText = isSem2
+    ? `${schoolHeaderLine} · ${
+        settings.className || ''
+      } — តារាងលទ្ធផលប្រចាំឆមាសទី ២ និងប្រចាំឆ្នាំ ឆ្នាំសិក្សា ${settings.academicYear}`
+    : `${schoolHeaderLine} · ${
+        settings.className || ''
+      } — តារាងលទ្ធផលប្រចាំឆមាសទី ${semText} ឆ្នាំសិក្សា ${settings.academicYear}`;
+
+  const html = `
+    <div style="background:#ffffff;color:#0f172a;padding:18px 20px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
+      <div style="text-align:center;font-size:15px;font-weight:700;margin-bottom:4px;">
+        ${escapeHtml(titleText)}
+      </div>
+      <div style="text-align:center;font-size:11px;color:#475569;margin-bottom:10px;">
+        សិស្សសរុប ${students.length} នាក់ · ពិន្ទុអតិបរមា ${settings.maxScore}
+      </div>
+
+      <table style="width:100%;border-collapse:collapse;table-layout:auto;">
+        <thead>${theadHtml}</thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+
+      <div class="pdf-keep-together" style="display:flex;justify-content:flex-end;margin-top:16px;padding-right:36px;">
+        <div style="text-align:center;min-width:260px;font-size:11px;">
+          <div style="font-style:italic;">${escapeHtml(khmerDate.lunarLine)}</div>
+          <div style="font-style:italic;margin-top:2px;">${escapeHtml(
+            settings.schoolName?.trim()
+              ? `${settings.schoolName.trim()} ,${khmerDate.solarLine}`
+              : khmerDate.solarLine
+          )}</div>
+          <div style="font-weight:700;margin-top:4px;">គ្រូបន្ទុកថ្នាក់</div>
+          ${
+            settings.teacherName?.trim()
+              ? `<div style="font-weight:700;margin-top:34px;">${escapeHtml(
+                  settings.teacherName.trim()
+                )}</div>`
+              : ''
+          }
+        </div>
+      </div>
+    </div>
+  `;
+
+  return { html, widthPx };
+}
+
+function computePageBreakOffsetsPx(
+  containerEl: HTMLElement,
+  maxPageHeightPx: number
+): number[] {
+  const totalHeight = Math.ceil(containerEl.scrollHeight);
+  if (totalHeight <= maxPageHeightPx) {
+    return [0, totalHeight];
+  }
+
+  const rootRect = containerEl.getBoundingClientRect();
+  const breakCandidates: { top: number; bottom: number }[] = [];
+
+  containerEl
+    .querySelectorAll('tbody > tr, .pdf-keep-together')
+    .forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      const top = Math.max(0, rect.top - rootRect.top);
+      const bottom = Math.max(top, rect.bottom - rootRect.top);
+      if (bottom > top) {
+        breakCandidates.push({ top, bottom });
+      }
+    });
+
+  breakCandidates.sort((a, b) => a.top - b.top);
+
+  const offsets: number[] = [0];
+  let pageStart = 0;
+
+  while (pageStart + maxPageHeightPx < totalHeight - 4) {
+    const pageLimit = pageStart + maxPageHeightPx;
+    let cutY = pageLimit;
+
+    // Find the first row/block that straddles pageLimit and cut right before its top
+    for (const item of breakCandidates) {
+      if (item.top > pageStart + 40 && item.top < pageLimit && item.bottom > pageLimit) {
+        cutY = Math.floor(item.top);
+        break;
+      }
+    }
+
+    if (cutY <= pageStart + 40) {
+      cutY = Math.floor(pageLimit);
+    }
+
+    offsets.push(cutY);
+    pageStart = cutY;
+  }
+
+  offsets.push(totalHeight);
+  return offsets;
+}
+
+async function renderHtmlToPdfBlob(html: string, widthPx: number): Promise<Blob> {
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('sandbox', 'allow-same-origin');
+  iframe.style.position = 'fixed';
+  iframe.style.left = '-99999px';
+  iframe.style.top = '0';
+  iframe.style.width = `${widthPx}px`;
+  iframe.style.height = '2400px';
+  iframe.style.border = '0';
+  iframe.style.opacity = '0';
+  iframe.style.pointerEvents = 'none';
+
+  document.body.appendChild(iframe);
+
+  try {
+    const iframeDoc = iframe.contentDocument;
+    if (!iframeDoc) {
+      throw new Error('មិនអាចរៀបចំទំព័រ PDF បានទេ។');
+    }
+
+    iframeDoc.open();
+    iframeDoc.write(`<!doctype html>
+<html lang="km">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Hanuman:wght@400;700&family=Moul&display=swap" rel="stylesheet" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        background: #ffffff;
+        color: #0f172a;
+        -webkit-font-smoothing: antialiased;
+      }
+      table { border-collapse: collapse; }
+    </style>
+  </head>
+  <body>
+    <div id="pdf-root" style="width:${widthPx}px;background:#ffffff;color:#0f172a;">${html}</div>
+  </body>
+</html>`);
+    iframeDoc.close();
+
+    // Wait briefly for web fonts (Hanuman & Moul) with a safe timeout so offline usage still succeeds
+    await Promise.race([
+      (iframeDoc as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready ??
+        Promise.resolve(),
+      new Promise((resolve) => setTimeout(resolve, 1600)),
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    const rootEl = iframeDoc.getElementById('pdf-root');
+    if (!rootEl) {
+      throw new Error('រកមិនឃើញខ្លឹមសារ PDF ទេ។');
+    }
+
+    const renderedHeight = Math.max(400, Math.ceil(rootEl.scrollHeight) + 20);
+    iframe.style.height = `${renderedHeight}px`;
+
+    const pdf = new jsPDF({
+      orientation: 'landscape',
+      unit: 'mm',
+      format: 'a4',
+      compress: true,
+    });
+
+    const pageWidthMm = pdf.internal.pageSize.getWidth(); // 297mm
+    const pageHeightMm = pdf.internal.pageSize.getHeight(); // 210mm
+    const marginMm = 7;
+    const printableWidthMm = pageWidthMm - marginMm * 2; // 283mm
+    const printableHeightMm = pageHeightMm - marginMm * 2; // 196mm
+
+    const maxPageHeightPx = widthPx * (printableHeightMm / printableWidthMm);
+    const pageBreaks = computePageBreakOffsetsPx(rootEl, maxPageHeightPx);
+
+    const captureScale = widthPx > 1500 ? 1.6 : 2;
+    const fullCanvas = await html2canvas(rootEl, {
+      scale: captureScale,
+      backgroundColor: '#ffffff',
+      useCORS: true,
+      logging: false,
+      width: widthPx,
+      height: rootEl.scrollHeight,
+      windowWidth: widthPx,
+      windowHeight: renderedHeight,
+    });
+
+    for (let i = 0; i < pageBreaks.length - 1; i++) {
+      const startCssY = pageBreaks[i];
+      const endCssY = pageBreaks[i + 1];
+      const sliceCssH = Math.max(1, endCssY - startCssY);
+
+      const srcY = Math.round(startCssY * captureScale);
+      const srcH = Math.min(
+        fullCanvas.height - srcY,
+        Math.max(1, Math.round(sliceCssH * captureScale))
+      );
+      if (srcH <= 0) continue;
+
+      const sliceCanvas = document.createElement('canvas');
+      sliceCanvas.width = fullCanvas.width;
+      sliceCanvas.height = srcH;
+      const ctx = sliceCanvas.getContext('2d');
+      if (!ctx) continue;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+      ctx.drawImage(
+        fullCanvas,
+        0,
+        srcY,
+        fullCanvas.width,
+        srcH,
+        0,
+        0,
+        fullCanvas.width,
+        srcH
+      );
+
+      if (i > 0) {
+        pdf.addPage('a4', 'landscape');
+      }
+
+      const imgWidthMm = printableWidthMm;
+      const imgHeightMm = (srcH * imgWidthMm) / sliceCanvas.width;
+      const clampedHeightMm = Math.min(printableHeightMm, imgHeightMm);
+      const finalWidthMm =
+        imgHeightMm > printableHeightMm
+          ? (sliceCanvas.width * clampedHeightMm) / srcH
+          : imgWidthMm;
+      const xOffset = marginMm + (printableWidthMm - finalWidthMm) / 2;
+
+      pdf.addImage(
+        sliceCanvas.toDataURL('image/png'),
+        'PNG',
+        xOffset,
+        marginMm,
+        finalWidthMm,
+        clampedHeightMm,
+        undefined,
+        'FAST'
+      );
+    }
+
+    return pdf.output('blob');
+  } finally {
+    if (iframe.parentNode) {
+      iframe.parentNode.removeChild(iframe);
+    }
+  }
+}
+
+export async function generatePdfBlob(params: GeneratePdfParams): Promise<Blob> {
+  const {
+    scope,
+    settings,
+    students,
+    attendance,
+    monthlyScores,
+    monthlyScoresByMonth,
+    semesterScores,
+    domainGrades,
+    remarks,
+    userId,
+    semesterScoresByTerm,
+    domainGradesByTerm,
+    competencyRubricsByMonth,
+    competencyRubricsByTerm,
+  } = params;
+
+  let rendered: { html: string; widthPx: number };
+
+  if (scope === 'attendance') {
+    const { month: attMonth, year: attYear } = getAttendanceMonthYear(settings);
+    const officialHolidays = await fetchCambodiaHolidays(attYear).catch(() =>
+      getInitialCambodiaHolidays(attYear)
+    );
+    const customEntries = userId ? loadCachedCustomHolidays(userId) : [];
+    const mergedHolidays = mergeWithCustomHolidays(
+      officialHolidays,
+      customEntries,
+      attYear
+    );
+    const monthHolidays = getHolidaysInMonth(mergedHolidays, attYear, attMonth);
+    const holidayDays = new Set(monthHolidays.map((h) => h.day));
+
+    rendered = buildAttendanceReportHtml(
+      settings,
+      students,
+      attendance,
+      remarks,
+      holidayDays
+    );
+  } else if (scope === 'monthly') {
+    const monPeriod = getMonthlyScoresMonthYear(settings);
+    const monKey = getMonthKey(monPeriod.year, monPeriod.month);
+    rendered = buildMonthlyReportHtml(
+      settings,
+      students,
+      monthlyScores,
+      remarks,
+      competencyRubricsByMonth?.[monKey]
+    );
+  } else {
+    const termKey = String(settings.semester);
+    rendered = buildSemesterReportHtml(
+      settings,
+      students,
+      monthlyScoresByMonth,
+      semesterScores,
+      domainGrades,
+      remarks,
+      semesterScoresByTerm,
+      domainGradesByTerm,
+      competencyRubricsByTerm?.[termKey],
+      competencyRubricsByTerm?.['annual']
+    );
+  }
+
+  return renderHtmlToPdfBlob(rendered.html, rendered.widthPx);
+}
+
+export async function generateAndDownloadPdf(
+  params: GeneratePdfParams
+): Promise<string> {
+  const pdfBlob = await generatePdfBlob(params);
+  const excelName = buildShareFilename(
+    params.scope,
+    params.settings,
+    params.googleSheetTitle
+  );
+  const pdfFilename = excelName.replace(/\.xlsx$/i, '.pdf');
+  triggerExcelDownload(pdfBlob, pdfFilename);
+  return pdfFilename;
+}

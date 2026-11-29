@@ -375,6 +375,23 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
     ? `${settings.schoolName.trim()} ,${officialFooterDate.solarLine}`
     : officialFooterDate.solarLine;
 
+  const maleStudentsCount = useMemo(
+    () => students.filter((s) => s.gender === 'ប្រុស').length,
+    [students]
+  );
+  const districtAdminLine =
+    settings.districtAdmin?.trim() || 'រដ្ឋបាលស្រុក/ក្រុង/ខណ្ឌ ........................';
+  const educationOfficeLine =
+    settings.educationOffice?.trim() || 'ការិយាល័យអប់រំ យុវជន និងកីឡា ........................';
+  const schoolHeaderLine =
+    settings.schoolName?.trim() || 'សាលាបឋមសិក្សា ........................';
+  const rawClassName = settings.className?.trim() || '';
+  const classHeaderDisplay = rawClassName
+    ? rawClassName.startsWith('ថ្នាក់')
+      ? toKhmerDigits(rawClassName)
+      : `ថ្នាក់ទី ${toKhmerDigits(rawClassName)}`
+    : 'ថ្នាក់ទី ........';
+
   const filteredStudents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return students;
@@ -824,6 +841,56 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
               ទម្រង់តារាង Google Sheet: អវត្តមានប្រចាំខែ ({monthLabel} {activeYear})
             </span>
             <span>ចុចលើប្រអប់ដើម្បីប្តូរ (ទទេ → ច្ប → ឈ → អច្ប)</span>
+          </div>
+          {/* Official Khmer Attendance Sheet Header */}
+          <div className="px-4 py-4 sm:px-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 space-y-2.5 text-slate-900 dark:text-slate-100">
+            <div className="text-center space-y-0.5">
+              <div className="text-sm sm:text-base font-bold tracking-wide">
+                ព្រះរាជាណាចក្រកម្ពុជា
+              </div>
+              <div className="text-xs sm:text-sm font-bold">
+                ជាតិ សាសនា ព្រះមហាក្សត្រ
+              </div>
+              <div
+                aria-hidden="true"
+                className="flex items-center justify-center gap-2 pt-1 text-[10px] text-slate-500 dark:text-slate-400"
+              >
+                <span className="h-px w-12 sm:w-16 bg-slate-400 dark:bg-slate-600" />
+                <span>❖</span>
+                <span className="h-px w-12 sm:w-16 bg-slate-400 dark:bg-slate-600" />
+              </div>
+            </div>
+
+            <div className="text-xs sm:text-[13px] font-bold space-y-0.5 leading-relaxed">
+              <div>{districtAdminLine}</div>
+              <div>{educationOfficeLine}</div>
+              <div>{schoolHeaderLine}</div>
+            </div>
+
+            <div className="text-center pt-1">
+              <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100">
+                បញ្ជីហៅឈ្មោះសិស្សប្រចាំខែ {monthLabel}
+              </h3>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs sm:text-[13px] font-bold pt-0.5">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>{classHeaderDisplay}</span>
+                <span>ប្រចាំខែ {monthLabel}</span>
+                <span>ឆ្នាំសិក្សា {toKhmerDigits(settings.academicYear)}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>
+                  សិស្សសរុប {toKhmerDigits(pad2Stat(reportStats.totalStudents))} នាក់
+                </span>
+                <span>
+                  ប្រុស {toKhmerDigits(pad2Stat(maleStudentsCount))} នាក់
+                </span>
+                <span>
+                  ស្រី {toKhmerDigits(pad2Stat(reportStats.femaleStudents))} នាក់
+                </span>
+              </div>
+            </div>
           </div>
           <div className="w-full overflow-x-auto">
             <table className="w-full border-collapse text-xs text-slate-900 dark:text-slate-100">

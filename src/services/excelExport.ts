@@ -37,7 +37,7 @@ import {
   computeStudentAttendanceSummary,
   getMonthCalendarDays,
 } from '../utils/calculations';
-import { formatKhmerOfficialDate } from '../utils/khmerCalendar';
+import { formatKhmerOfficialDate, toKhmerDigits } from '../utils/khmerCalendar';
 import {
   fetchCambodiaHolidays,
   getHolidaysInMonth,
@@ -191,7 +191,7 @@ function appendAttendanceWorksheet(
     sanitizeSheetName(getAttendanceTabName(attMonth))
   );
 
-  // Column A (col 1) and Rows 1..6 remain blank; Title on Row 7, Row 8 blank, Table headers on Rows 9..10
+  // Column A (col 1) remains blank; Official Header on Rows 1..8, Row 9 spacer, Table headers on Rows 10..11
   const baseColStart = 2; // Column B
   const dayColStart = baseColStart + 4; // Column F
   const spacerCol = dayColStart + daysCount;
@@ -200,15 +200,81 @@ function appendAttendanceWorksheet(
   const totalAbsentCol = spacerCol + 3;
   const remarkCol = spacerCol + 4;
 
-  // Row 7: Title Row (Columns B..remarkCol)
+  const pad2Header = (n: number) => String(n).padStart(2, '0');
+  const maleCount = students.filter((s) => s.gender === 'ប្រុស').length;
+  const femaleCount = students.filter((s) => s.gender === 'ស្រី').length;
+  const districtAdminLine =
+    settings.districtAdmin?.trim() || 'រដ្ឋបាលស្រុក/ក្រុង/ខណ្ឌ ........................';
+  const educationOfficeLine =
+    settings.educationOffice?.trim() || 'ការិយាល័យអប់រំ យុវជន និងកីឡា ........................';
+  const schoolHeaderLine =
+    settings.schoolName?.trim() || 'សាលាបឋមសិក្សា ........................';
+  const rawClassName = settings.className?.trim() || '';
+  const classHeaderDisplay = rawClassName
+    ? rawClassName.startsWith('ថ្នាក់')
+      ? toKhmerDigits(rawClassName)
+      : `ថ្នាក់ទី ${toKhmerDigits(rawClassName)}`
+    : 'ថ្នាក់ទី ........';
+
+  // Row 1 & 2: National Motto
+  ws.mergeCells(1, baseColStart, 1, remarkCol);
+  const motto1Cell = ws.getCell(1, baseColStart);
+  motto1Cell.value = 'ព្រះរាជាណាចក្រកម្ពុជា';
+  motto1Cell.font = { name: 'Khmer OS Muol Light', size: 12, color: { argb: 'FF0F172A' } };
+  motto1Cell.alignment = { vertical: 'middle', horizontal: 'center' };
+  ws.getRow(1).height = 24;
+
+  ws.mergeCells(2, baseColStart, 2, remarkCol);
+  const motto2Cell = ws.getCell(2, baseColStart);
+  motto2Cell.value = 'ជាតិ សាសនា ព្រះមហាក្សត្រ';
+  motto2Cell.font = { name: 'Khmer OS Muol Light', size: 11, color: { argb: 'FF0F172A' } };
+  motto2Cell.alignment = { vertical: 'middle', horizontal: 'center' };
+  ws.getRow(2).height = 22;
+
+  // Row 3: Decorative Divider
+  ws.mergeCells(3, baseColStart, 3, remarkCol);
+  const dividerCell = ws.getCell(3, baseColStart);
+  dividerCell.value = '────────── ❖ ──────────';
+  dividerCell.font = { name: 'Arial', size: 9, color: { argb: 'FF475569' } };
+  dividerCell.alignment = { vertical: 'middle', horizontal: 'center' };
+  ws.getRow(3).height = 16;
+
+  // Rows 4..6: Administrative Hierarchy (Left-aligned)
+  const metaHeaderEndCol = Math.min(remarkCol, 14);
+  [districtAdminLine, educationOfficeLine, schoolHeaderLine].forEach((line, idx) => {
+    const rowIdx = 4 + idx;
+    ws.mergeCells(rowIdx, baseColStart, rowIdx, metaHeaderEndCol);
+    const cell = ws.getCell(rowIdx, baseColStart);
+    cell.value = line;
+    cell.font = { name: 'Khmer OS Muol Light', size: 10, color: { argb: 'FF0F172A' } };
+    cell.alignment = { vertical: 'middle', horizontal: 'left' };
+    ws.getRow(rowIdx).height = 20;
+  });
+
+  // Row 7: Main Document Title
   ws.mergeCells(7, baseColStart, 7, remarkCol);
   const titleCell = ws.getCell(7, baseColStart);
-  titleCell.value = `${settings.schoolName} · ${settings.className} — បញ្ជីអវត្តមានប្រចាំខែ${monthLabel} ឆ្នាំ ${attYear} (ឆ្នាំសិក្សា ${settings.academicYear})`;
-  titleCell.font = { name: 'Khmer OS Siemreap', size: 12, bold: true, color: { argb: 'FF0F172A' } };
+  titleCell.value = `បញ្ជីហៅឈ្មោះសិស្សប្រចាំខែ ${monthLabel}`;
+  titleCell.font = { name: 'Khmer OS Muol Light', size: 14, color: { argb: 'FF0F172A' } };
   titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
   ws.getRow(7).height = 28;
 
-  // Row 8 remains blank; Header Rows on Row 9 & Row 10
+  // Row 8: Class & Period (Left) + Student Totals (Right)
+  const splitCol = 20;
+  ws.mergeCells(8, baseColStart, 8, splitCol);
+  const leftMetaCell = ws.getCell(8, baseColStart);
+  leftMetaCell.value = `${classHeaderDisplay}   ប្រចាំខែ ${monthLabel}   ឆ្នាំសិក្សា ${toKhmerDigits(settings.academicYear)}`;
+  leftMetaCell.font = { name: 'Khmer OS Siemreap', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+  leftMetaCell.alignment = { vertical: 'middle', horizontal: 'left' };
+
+  ws.mergeCells(8, splitCol + 1, 8, remarkCol);
+  const rightMetaCell = ws.getCell(8, splitCol + 1);
+  rightMetaCell.value = `សិស្សសរុប ${toKhmerDigits(pad2Header(students.length))} នាក់   ប្រុស ${toKhmerDigits(pad2Header(maleCount))} នាក់   ស្រី ${toKhmerDigits(pad2Header(femaleCount))} នាក់`;
+  rightMetaCell.font = { name: 'Khmer OS Siemreap', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+  rightMetaCell.alignment = { vertical: 'middle', horizontal: 'right' };
+  ws.getRow(8).height = 22;
+
+  // Table Header Rows directly on Row 9 & Row 10 (no blank Row 9)
   const headerRow1 = 9;
   const headerRow2 = 10;
 
@@ -520,13 +586,13 @@ function appendAttendanceWorksheet(
   ws.mergeCells(sigRow2, leftSigStart, sigRow2, leftSigEnd);
   const dirSeenCell = ws.getCell(sigRow2, leftSigStart);
   dirSeenCell.value = 'បានឃើញ និងឯកភាព';
-  dirSeenCell.font = { name: 'Khmer OS Muol Light', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+  dirSeenCell.font = { name: 'Khmer OS Muol Light', size: 10, color: { argb: 'FF0F172A' } };
   dirSeenCell.alignment = { vertical: 'middle', horizontal: 'center' };
 
   ws.mergeCells(sigRow3, leftSigStart, sigRow3, leftSigEnd);
   const dirRoleCell = ws.getCell(sigRow3, leftSigStart);
   dirRoleCell.value = 'នាយកសាលា';
-  dirRoleCell.font = { name: 'Khmer OS Muol Light', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+  dirRoleCell.font = { name: 'Khmer OS Muol Light', size: 10, color: { argb: 'FF0F172A' } };
   dirRoleCell.alignment = { vertical: 'middle', horizontal: 'center' };
 
   ws.mergeCells(sigRow1, rightSigStart, sigRow1, rightSigEnd);
@@ -1753,14 +1819,14 @@ export async function generateStudentRosterTemplateExcelBlob(params: {
   ws.mergeCells(1, firstCol, 1, lastCol);
   const r1 = ws.getCell(1, firstCol);
   r1.value = 'ព្រះរាជាណាចក្រកម្ពុជា';
-  r1.font = { name: 'Khmer OS Muol Light', size: 12, bold: true, color: { argb: 'FF0F172A' } };
+  r1.font = { name: 'Khmer OS Muol Light', size: 12, color: { argb: 'FF0F172A' } };
   r1.alignment = { vertical: 'middle', horizontal: 'center' };
   ws.getRow(1).height = 24;
 
   ws.mergeCells(2, firstCol, 2, lastCol);
   const r2 = ws.getCell(2, firstCol);
   r2.value = 'ជាតិ សាសនា ព្រះមហាក្សត្រ';
-  r2.font = { name: 'Khmer OS Muol Light', size: 11, bold: true, color: { argb: 'FF0F172A' } };
+  r2.font = { name: 'Khmer OS Muol Light', size: 11, color: { argb: 'FF0F172A' } };
   r2.alignment = { vertical: 'middle', horizontal: 'center' };
   ws.getRow(2).height = 22;
 
@@ -1770,9 +1836,7 @@ export async function generateStudentRosterTemplateExcelBlob(params: {
   const metaLines = [
     settings.districtAdmin?.trim() || 'រដ្ឋបាលស្រុក/ក្រុង/ខណ្ឌ ........................',
     settings.educationOffice?.trim() || 'ការិយាល័យអប់រំ យុវជន និងកីឡា ........................',
-    settings.schoolCluster?.trim()
-      ? `${settings.schoolCluster.trim()} · ${settings.schoolName || 'សាលាបឋមសិក្សា'}`
-      : settings.schoolName || 'សាលាបឋមសិក្សា ........................',
+    settings.schoolName?.trim() || 'សាលាបឋមសិក្សា ........................',
     `${settings.className || 'ថ្នាក់ទី ........'} (ឆ្នាំសិក្សា ${settings.academicYear})`,
   ];
   metaLines.forEach((line, idx) => {
@@ -1789,7 +1853,7 @@ export async function generateStudentRosterTemplateExcelBlob(params: {
   ws.mergeCells(8, firstCol, 8, lastCol);
   const titleCell = ws.getCell(8, firstCol);
   titleCell.value = 'ជីវប្រវត្តិសង្ខេបរបស់សិស្ស';
-  titleCell.font = { name: 'Khmer OS Muol Light', size: 13, bold: true, color: { argb: 'FF0F172A' } };
+  titleCell.font = { name: 'Khmer OS Muol Light', size: 13, color: { argb: 'FF0F172A' } };
   titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
   ws.getRow(8).height = 28;
 

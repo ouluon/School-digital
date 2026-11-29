@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   CheckCircle2,
   Download,
   ExternalLink,
   FileSpreadsheet,
+  FileText,
+  Loader2,
   RefreshCw,
   X,
 } from 'lucide-react';
@@ -23,6 +26,7 @@ interface ShareExcelModalProps {
   canUseGoogleDriveExport: boolean;
   isSwitchingSource: boolean;
   onSwitchToGoogleDriveExport?: () => void;
+  onDownloadPdf?: () => Promise<void>;
   onClose: () => void;
 }
 
@@ -37,14 +41,21 @@ export const ShareExcelModal: React.FC<ShareExcelModalProps> = ({
   canUseGoogleDriveExport,
   isSwitchingSource,
   onSwitchToGoogleDriveExport,
+  onDownloadPdf,
   onClose,
 }) => {
   const [shareFallbackNotice, setShareFallbackNotice] = useState<string | null>(null);
   const [downloaded, setDownloaded] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [pdfDownloaded, setPdfDownloaded] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
 
   useEffect(() => {
     setShareFallbackNotice(null);
     setDownloaded(false);
+    setIsDownloadingPdf(false);
+    setPdfDownloaded(false);
+    setPdfError(null);
   }, [open, file]);
 
   if (!open || !file) return null;
@@ -61,6 +72,26 @@ export const ShareExcelModal: React.FC<ShareExcelModalProps> = ({
     setShareFallbackNotice(null);
     triggerExcelDownload(file, file.name);
     setDownloaded(true);
+  };
+
+  const handleDownloadPdfClick = async () => {
+    if (!onDownloadPdf || isDownloadingPdf) return;
+    setShareFallbackNotice(null);
+    setPdfError(null);
+    setPdfDownloaded(false);
+    setIsDownloadingPdf(true);
+    try {
+      await onDownloadPdf();
+      setPdfDownloaded(true);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'មានបញ្ហាក្នុងការបង្កើតឯកសារ PDF។';
+      setPdfError(msg);
+    } finally {
+      setIsDownloadingPdf(false);
+    }
   };
 
   const handleSendToTelegram = async () => {
@@ -209,16 +240,48 @@ export const ShareExcelModal: React.FC<ShareExcelModalProps> = ({
           </div>
         )}
 
-        {/* 2 Action Options */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={handleDownload}
-            className="w-full min-h-[48px] px-4 rounded-xl btn-primary text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Download className="w-4 h-4 shrink-0" />
-            <span>ទាញយក File Excel</span>
-          </button>
+        {pdfDownloaded && (
+          <div className="text-xs text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 rounded-xl p-3 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+            <span>បានទាញយកឯកសារ PDF រួចរាល់!</span>
+          </div>
+        )}
+
+        {pdfError && (
+          <div className="text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 rounded-xl p-3 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+            <span>{pdfError}</span>
+          </div>
+        )}
+
+        {/* Action Options: Left column stacks Download Excel + Download PDF below it; Right column is Send to Telegram */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-start">
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={handleDownload}
+              className="w-full min-h-[48px] px-4 rounded-xl btn-primary text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Download className="w-4 h-4 shrink-0" />
+              <span>ទាញយក File Excel</span>
+            </button>
+
+            {onDownloadPdf && (
+              <button
+                type="button"
+                onClick={handleDownloadPdfClick}
+                disabled={isDownloadingPdf}
+                className="w-full min-h-[48px] px-4 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/80 text-sm font-semibold active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+              >
+                {isDownloadingPdf ? (
+                  <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
+                ) : (
+                  <FileText className="w-4 h-4 shrink-0" />
+                )}
+                <span>{isDownloadingPdf ? 'កំពុងបង្កើត PDF...' : 'ទាញយក PDF'}</span>
+              </button>
+            )}
+          </div>
 
           <button
             type="button"

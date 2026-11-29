@@ -83,6 +83,7 @@ import {
   exportGoogleSheetAsExcelBlob,
   generateLocalShareBlobs,
 } from './services/excelExport';
+import { generateAndDownloadPdf } from './services/pdfExport';
 import {
   loadUserGradebookFromCloud,
   saveUserGradebookToCloud,
@@ -2498,6 +2499,26 @@ export default function App() {
     }
   };
 
+  const handleDownloadPdf = async (scope: ShareScope) => {
+    await generateAndDownloadPdf({
+      scope,
+      settings,
+      students,
+      attendance: currentAttendance,
+      monthlyScores: currentMonthlyScores,
+      monthlyScoresByMonth,
+      semesterScores: currentSemesterScores,
+      domainGrades: currentDomainGrades,
+      semesterScoresByTerm,
+      domainGradesByTerm,
+      competencyRubricsByMonth,
+      competencyRubricsByTerm,
+      remarks,
+      userId: user?.uid,
+      googleSheetTitle: activeSheet?.title,
+    });
+  };
+
   const activeTabHeader = useMemo(() => {
     switch (activeTab) {
       case 'dashboard':
@@ -3300,6 +3321,7 @@ export default function App() {
         onSwitchToGoogleDriveExport={() =>
           handleShareTelegram(shareModal.scope, true)
         }
+        onDownloadPdf={() => handleDownloadPdf(shareModal.scope)}
         onClose={() =>
           setShareModal((prev) => ({
             ...prev,
