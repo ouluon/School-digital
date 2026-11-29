@@ -147,21 +147,16 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
     setShowMonthModal(false);
   };
 
-  const scrollerDays = useMemo(() => {
-    if (!isCurrentMonthYear) return calendarDays;
-    const todayIndex = calendarDays.findIndex((d) => d.day === todayDate);
-    if (todayIndex <= 0) return calendarDays;
-    return [
-      ...calendarDays.slice(todayIndex),
-      ...calendarDays.slice(0, todayIndex),
-    ];
-  }, [calendarDays, isCurrentMonthYear, todayDate]);
+  const scrollerDays = calendarDays;
+  const shouldAlignDayLeftRef = useRef(true);
+  const pendingSelectDayRef = useRef<number | null>(null);
 
   useEffect(() => {
-    setSelectedDay(isCurrentMonthYear ? todayDate : 1);
-    if (dayScrollerRef.current) {
-      dayScrollerRef.current.scrollLeft = 0;
-    }
+    shouldAlignDayLeftRef.current = true;
+    const targetDay =
+      pendingSelectDayRef.current ?? (isCurrentMonthYear ? todayDate : 1);
+    pendingSelectDayRef.current = null;
+    setSelectedDay(targetDay);
   }, [activeMonth, activeYear, isCurrentMonthYear, todayDate]);
 
   useEffect(() => {
@@ -308,6 +303,13 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
     const btnRect = btn.getBoundingClientRect();
     const btnLeft = btnRect.left - containerRect.left + container.scrollLeft;
     const btnRight = btnLeft + btnRect.width;
+
+    if (shouldAlignDayLeftRef.current) {
+      shouldAlignDayLeftRef.current = false;
+      container.scrollLeft = btnLeft;
+      return;
+    }
+
     const viewLeft = container.scrollLeft;
     const viewRight = viewLeft + container.clientWidth;
     if (btnLeft < viewLeft) {
@@ -318,7 +320,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
         behavior: 'smooth',
       });
     }
-  }, [activeDay, viewMode]);
+  }, [activeDay, viewMode, activeMonth, activeYear]);
 
   const activeDayInfo = calendarDays[activeDay - 1] || calendarDays[0];
   const activeWeekdayFull =
@@ -1194,8 +1196,12 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
         onAddCustomHoliday={handleAddCustomHoliday}
         onDeleteCustomHoliday={handleDeleteCustomHoliday}
         onSelectHolidayDate={(month, day) => {
-          onChangeMonthYear(month, activeYear);
-          setSelectedDay(day);
+          if (month !== activeMonth) {
+            pendingSelectDayRef.current = day;
+            onChangeMonthYear(month, activeYear);
+          } else {
+            setSelectedDay(day);
+          }
         }}
         onClose={() => setShowAnnualHolidays(false)}
       />
