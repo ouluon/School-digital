@@ -131,7 +131,7 @@ function buildAttendanceReportHtml(
         : isHoliday
         ? '#be123c'
         : '#0f172a';
-      return `<th style="background:${bg};color:${color};border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:10px;font-weight:700;min-width:22px;">${d.day}</th>`;
+      return `<th style="background:${bg};color:${color};border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.3;font-size:10px;font-weight:700;min-width:22px;">${d.day}</th>`;
     })
     .join('');
 
@@ -148,7 +148,7 @@ function buildAttendanceReportHtml(
         : isHoliday
         ? '#be123c'
         : '#334155';
-      return `<th style="background:${bg};color:${color};border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:9px;font-weight:700;">${escapeHtml(
+      return `<th style="background:${bg};color:${color};border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.3;font-size:9px;font-weight:700;">${escapeHtml(
         d.khmerDay
       )}</th>`;
     })
@@ -176,34 +176,34 @@ function buildAttendanceReportHtml(
             ? '#b45309'
             : '#0f172a';
           const fw = d.isSunday || mark ? '700' : '400';
-          return `<td style="background:${bg};color:${color};font-weight:${fw};border:1px solid #cbd5e1;padding:3px 1px;text-align:center;font-size:9px;">${escapeHtml(
+          return `<td style="background:${bg};color:${color};font-weight:${fw};border:1px solid #cbd5e1;padding:4px 1px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9px;">${escapeHtml(
             mark
           )}</td>`;
         })
         .join('');
 
       return `<tr>
-        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:10px;">${idx + 1}</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9.5px;white-space:nowrap;">${escapeHtml(
+        <td style="border:1px solid #cbd5e1;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:10px;">${idx + 1}</td>
+        <td style="border:1px solid #cbd5e1;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;white-space:nowrap;">${escapeHtml(
           stu.studentCode || ''
         )}</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:left;font-size:10px;white-space:nowrap;">${escapeHtml(
+        <td style="border:1px solid #cbd5e1;padding:4px 6px;text-align:left;vertical-align:middle;line-height:1.35;font-size:10px;white-space:nowrap;">${escapeHtml(
           stu.name
         )}</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:10px;">${escapeHtml(
+        <td style="border:1px solid #cbd5e1;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:10px;">${escapeHtml(
           stu.gender
         )}</td>
         ${dayCells}
-        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:10px;font-weight:700;color:#b45309;background:#fffbeb;">${
+        <td style="border:1px solid #cbd5e1;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:10px;font-weight:700;color:#b45309;background:#fffbeb;">${
           summary.excused
         }</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:10px;font-weight:700;color:#be123c;background:#fff1f2;">${
+        <td style="border:1px solid #cbd5e1;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:10px;font-weight:700;color:#be123c;background:#fff1f2;">${
           summary.unexcused
         }</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:10px;font-weight:700;color:#0f172a;background:#f8fafc;">${
+        <td style="border:1px solid #cbd5e1;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:10px;font-weight:700;color:#0f172a;background:#f8fafc;">${
           summary.totalAbsent
         }</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:left;font-size:9px;min-width:95px;">${escapeHtml(
+        <td style="border:1px solid #cbd5e1;padding:4px 6px;text-align:left;vertical-align:middle;line-height:1.35;font-size:9px;min-width:95px;">${escapeHtml(
           remarks[stu.id] || ''
         )}</td>
       </tr>`;
@@ -224,7 +224,7 @@ function buildAttendanceReportHtml(
         : isHoliday
         ? '#be123c'
         : '#0f172a';
-      return `<td style="background:${bg};color:${color};border:1px solid #94a3b8;padding:3px 1px;text-align:center;font-size:9.5px;font-weight:700;">${daily.present}</td>`;
+      return `<td style="background:${bg};color:${color};border:1px solid #94a3b8;padding:4px 1px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;">${daily.present}</td>`;
     })
     .join('');
 
@@ -258,27 +258,27 @@ function buildAttendanceReportHtml(
       <table style="width:100%;border-collapse:collapse;table-layout:auto;">
         <thead>
           <tr>
-            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:10px;font-weight:700;">ល.រ</th>
-            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 6px;text-align:center;font-size:10px;font-weight:700;">អត្តលេខ</th>
-            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 8px;text-align:left;font-size:10px;font-weight:700;min-width:140px;">គោត្តនាម និងនាម</th>
-            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:10px;font-weight:700;">ភេទ</th>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:10px;font-weight:700;">ល.រ</th>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 6px;text-align:center;vertical-align:middle;line-height:1.35;font-size:10px;font-weight:700;">អត្តលេខ</th>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 8px;text-align:center;vertical-align:middle;line-height:1.35;font-size:10px;font-weight:700;min-width:140px;">គោត្តនាម និងនាម</th>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:10px;font-weight:700;">ភេទ</th>
             ${dayHeadersHtml}
-            <th colspan="3" style="background:#f1f5f9;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:10px;font-weight:700;">ចំនួនអវត្តមាន</th>
-            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 6px;text-align:center;font-size:10px;font-weight:700;">ផ្សេងៗ</th>
+            <th colspan="3" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:10px;font-weight:700;">ចំនួនអវត្តមាន</th>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 6px;text-align:center;vertical-align:middle;line-height:1.35;font-size:10px;font-weight:700;">ផ្សេងៗ</th>
           </tr>
           <tr>
             ${weekdayHeadersHtml}
-            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;color:#b45309;">ច្ប</th>
-            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;color:#be123c;">អច្ប</th>
-            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;">សរុប</th>
+            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:9.5px;font-weight:700;color:#b45309;">ច្ប</th>
+            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:9.5px;font-weight:700;color:#be123c;">អច្ប</th>
+            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:9.5px;font-weight:700;">សរុប</th>
           </tr>
         </thead>
         <tbody>
           ${rowsHtml}
           <tr>
-            <td colspan="4" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 8px;text-align:center;font-size:10px;font-weight:700;">ចំនួនសិស្សមករៀនប្រចាំថ្ងៃ</td>
+            <td colspan="4" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 8px;text-align:center;vertical-align:middle;line-height:1.35;font-size:10px;font-weight:700;">ចំនួនសិស្សមករៀនប្រចាំថ្ងៃ</td>
             ${dailySummaryCells}
-            <td colspan="4" style="background:#f8fafc;border:1px solid #94a3b8;"></td>
+            <td colspan="4" style="background:#f8fafc;border:1px solid #94a3b8;vertical-align:middle;"></td>
           </tr>
         </tbody>
       </table>
@@ -359,11 +359,11 @@ function buildMonthlyReportHtml(
     .map((grp) => {
       if (grp.standalone) {
         const label = grp.subjects[0]?.label || grp.label;
-        return `<th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 3px;text-align:center;font-size:9px;font-weight:700;max-width:46px;line-height:1.25;">${escapeHtml(
+        return `<th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 3px;text-align:center;vertical-align:middle;font-size:9px;font-weight:700;max-width:46px;line-height:1.25;">${escapeHtml(
           label
         )}</th>`;
       }
-      return `<th colspan="${grp.subjects.length}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:9.5px;font-weight:700;">${escapeHtml(
+      return `<th colspan="${grp.subjects.length}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:9.5px;font-weight:700;">${escapeHtml(
         grp.label
       )}</th>`;
     })
@@ -374,7 +374,7 @@ function buildMonthlyReportHtml(
     .flatMap((grp) =>
       grp.subjects.map(
         (sub) =>
-          `<th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 3px;text-align:center;font-size:8.5px;font-weight:700;line-height:1.2;min-width:34px;">${escapeHtml(
+          `<th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 3px;text-align:center;vertical-align:middle;font-size:8.5px;font-weight:700;line-height:1.25;min-width:34px;">${escapeHtml(
             sub.label
           )}</th>`
       )
@@ -398,7 +398,7 @@ function buildMonthlyReportHtml(
             display =
               typeof val === 'number' && !Number.isNaN(val) ? String(val) : '';
           }
-          return `<td style="border:1px solid #cbd5e1;padding:3px 3px;text-align:center;font-size:9.5px;">${escapeHtml(
+          return `<td style="border:1px solid #cbd5e1;padding:4px 3px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;">${escapeHtml(
             display
           )}</td>`;
         })
@@ -407,30 +407,30 @@ function buildMonthlyReportHtml(
       const gradeColor = res.grade === 'F' ? '#dc2626' : '#047857';
 
       return `<tr>
-        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9.5px;">${idx + 1}</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9px;white-space:nowrap;">${escapeHtml(
+        <td style="border:1px solid #cbd5e1;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;">${idx + 1}</td>
+        <td style="border:1px solid #cbd5e1;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9px;white-space:nowrap;">${escapeHtml(
           stu.studentCode || ''
         )}</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:left;font-size:9.5px;white-space:nowrap;">${escapeHtml(
+        <td style="border:1px solid #cbd5e1;padding:4px 6px;text-align:left;vertical-align:middle;line-height:1.35;font-size:9.5px;white-space:nowrap;">${escapeHtml(
           stu.name
         )}</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9.5px;">${escapeHtml(
+        <td style="border:1px solid #cbd5e1;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;">${escapeHtml(
           stu.gender
         )}</td>
         ${subCells}
-        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;">${res.total.toFixed(
+        <td style="border:1px solid #cbd5e1;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;">${res.total.toFixed(
           1
         )}</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;color:#1d4ed8;">${res.average.toFixed(
+        <td style="border:1px solid #cbd5e1;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;color:#1d4ed8;">${res.average.toFixed(
           2
         )}</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;">${
+        <td style="border:1px solid #cbd5e1;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;">${
           res.rank
         }</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;color:${gradeColor};">${escapeHtml(
+        <td style="border:1px solid #cbd5e1;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;color:${gradeColor};">${escapeHtml(
           res.grade
         )}</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:left;font-size:9px;min-width:80px;">${escapeHtml(
+        <td style="border:1px solid #cbd5e1;padding:4px 6px;text-align:left;vertical-align:middle;line-height:1.35;font-size:9px;min-width:80px;">${escapeHtml(
           remarks[stu.id] || ''
         )}</td>
       </tr>`;
@@ -455,20 +455,20 @@ function buildMonthlyReportHtml(
       <table style="width:100%;border-collapse:collapse;table-layout:auto;">
         <thead>
           <tr>
-            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:9.5px;font-weight:700;">ល.រ</th>
-            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 5px;text-align:center;font-size:9.5px;font-weight:700;">អត្តលេខ</th>
-            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 8px;text-align:left;font-size:9.5px;font-weight:700;min-width:130px;">គោត្តនាម និងនាម</th>
-            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:9.5px;font-weight:700;">ភេទ</th>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;">ល.រ</th>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 5px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;">អត្តលេខ</th>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 8px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;min-width:130px;">គោត្តនាម និងនាម</th>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;">ភេទ</th>
             ${groupHeadersHtml}
-            <th colspan="4" style="background:#eff6ff;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:9.5px;font-weight:700;">លទ្ធផលប្រចាំខែ</th>
-            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 5px;text-align:center;font-size:9.5px;font-weight:700;">សេចក្តីផ្សេងៗ</th>
+            <th colspan="4" style="background:#eff6ff;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:9.5px;font-weight:700;">លទ្ធផលប្រចាំខែ</th>
+            <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 5px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;">សេចក្តីផ្សេងៗ</th>
           </tr>
           <tr>
             ${subHeadersHtml}
-            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 3px;text-align:center;font-size:8.5px;font-weight:700;">ពិន្ទុសរុប</th>
-            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 3px;text-align:center;font-size:8.5px;font-weight:700;">មធ្យមភាគ</th>
-            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 3px;text-align:center;font-size:8.5px;font-weight:700;">ចំណាត់ថ្នាក់</th>
-            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 3px;text-align:center;font-size:8.5px;font-weight:700;color:#dc2626;">និទ្ទេស</th>
+            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 3px;text-align:center;vertical-align:middle;line-height:1.25;font-size:8.5px;font-weight:700;">ពិន្ទុសរុប</th>
+            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 3px;text-align:center;vertical-align:middle;line-height:1.25;font-size:8.5px;font-weight:700;">មធ្យមភាគ</th>
+            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 3px;text-align:center;vertical-align:middle;line-height:1.25;font-size:8.5px;font-weight:700;">ចំណាត់ថ្នាក់</th>
+            <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 3px;text-align:center;vertical-align:middle;line-height:1.25;font-size:8.5px;font-weight:700;color:#dc2626;">និទ្ទេស</th>
           </tr>
         </thead>
         <tbody>
@@ -588,7 +588,7 @@ function buildSemesterReportHtml(
       (sub) =>
         `<th style="background:${
           sub.highlight ? '#f3e8ff' : '#f8fafc'
-        };border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;line-height:1.2;min-width:34px;">${escapeHtml(
+        };border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;font-size:8.5px;font-weight:700;line-height:1.25;min-width:34px;">${escapeHtml(
           sub.label
         )}</th>`
     )
@@ -597,7 +597,7 @@ function buildSemesterReportHtml(
   const compLeafHeaders = competencySubjects
     .map(
       (sub) =>
-        `<th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;line-height:1.2;min-width:34px;">${escapeHtml(
+        `<th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;font-size:8.5px;font-weight:700;line-height:1.25;min-width:34px;">${escapeHtml(
           sub.label
         )}</th>`
     )
@@ -605,7 +605,7 @@ function buildSemesterReportHtml(
 
   const domLeafHeaders = DOMAIN_GRADES.map(
     (dom) =>
-      `<th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;line-height:1.2;min-width:32px;">${escapeHtml(
+      `<th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;font-size:8.5px;font-weight:700;line-height:1.25;min-width:32px;">${escapeHtml(
         dom.label
       )}</th>`
   ).join('');
@@ -613,7 +613,7 @@ function buildSemesterReportHtml(
   const annualCompLeafHeaders = visibleAnnualCompetencies
     .map(
       (sub) =>
-        `<th style="background:#ffffff;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;color:#1d4ed8;line-height:1.2;min-width:34px;">${escapeHtml(
+        `<th style="background:#ffffff;border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;font-size:8.5px;font-weight:700;color:#1d4ed8;line-height:1.25;min-width:34px;">${escapeHtml(
           sub.label
         )}</th>`
     )
@@ -622,79 +622,79 @@ function buildSemesterReportHtml(
   const theadHtml = isSem2
     ? `
       <tr>
-        <th rowspan="${baseHeaderRowSpan}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:9.5px;font-weight:700;">ល.រ</th>
-        <th rowspan="${baseHeaderRowSpan}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 5px;text-align:center;font-size:9.5px;font-weight:700;">អត្តលេខ</th>
-        <th rowspan="${baseHeaderRowSpan}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 8px;text-align:left;font-size:9.5px;font-weight:700;min-width:125px;">គោត្តនាម និងនាម</th>
-        <th rowspan="${baseHeaderRowSpan}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:9.5px;font-weight:700;">ភេទ</th>
-        <th colspan="${semColsSpan}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:10px;font-weight:700;">ឆមាសទី ២</th>
-        <th colspan="${annualColsSpan}" style="background:#eff6ff;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:10px;font-weight:700;">ប្រចាំឆ្នាំ</th>
-        <th rowspan="${baseHeaderRowSpan}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 5px;text-align:center;font-size:9.5px;font-weight:700;">សេចក្តីផ្សេងៗ</th>
+        <th rowspan="${baseHeaderRowSpan}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;">ល.រ</th>
+        <th rowspan="${baseHeaderRowSpan}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 5px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;">អត្តលេខ</th>
+        <th rowspan="${baseHeaderRowSpan}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 8px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;min-width:125px;">គោត្តនាម និងនាម</th>
+        <th rowspan="${baseHeaderRowSpan}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;">ភេទ</th>
+        <th colspan="${semColsSpan}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:10px;font-weight:700;">ឆមាសទី ២</th>
+        <th colspan="${annualColsSpan}" style="background:#eff6ff;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:10px;font-weight:700;">ប្រចាំឆ្នាំ</th>
+        <th rowspan="${baseHeaderRowSpan}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 5px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;">សេចក្តីផ្សេងៗ</th>
       </tr>
       <tr>
         ${
           examSubjects.length > 0
-            ? `<th colspan="${examSubjects.length}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9px;font-weight:700;">មុខវិជ្ជាប្រឡងឆមាស</th>`
+            ? `<th colspan="${examSubjects.length}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:9px;font-weight:700;">មុខវិជ្ជាប្រឡងឆមាស</th>`
             : ''
         }
         ${
           competencySubjects.length > 0
-            ? `<th colspan="${competencySubjects.length}" style="background:#eff6ff;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9px;font-weight:700;">សម្បទាទាំង៣</th>`
+            ? `<th colspan="${competencySubjects.length}" style="background:#eff6ff;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:9px;font-weight:700;">សម្បទាទាំង៣</th>`
             : ''
         }
-        <th colspan="5" style="background:#eff6ff;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9px;font-weight:700;">លទ្ធផលប្រចាំឆមាស</th>
-        <th colspan="${DOMAIN_GRADES.length}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9px;font-weight:700;">និទ្ទេសតាមផ្នែក</th>
+        <th colspan="5" style="background:#eff6ff;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:9px;font-weight:700;">លទ្ធផលប្រចាំឆមាស</th>
+        <th colspan="${DOMAIN_GRADES.length}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:9px;font-weight:700;">និទ្ទេសតាមផ្នែក</th>
         ${
           visibleAnnualCompetencies.length > 0
-            ? `<th colspan="${visibleAnnualCompetencies.length}" style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9px;font-weight:700;">សម្បទាទាំង៣</th>`
+            ? `<th colspan="${visibleAnnualCompetencies.length}" style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:9px;font-weight:700;">សម្បទាទាំង៣</th>`
             : ''
         }
-        <th colspan="3" style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9px;font-weight:700;">លទ្ធផល</th>
-        <th colspan="${DOMAIN_GRADES.length}" style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9px;font-weight:700;">និទ្ទេសតាមផ្នែក</th>
+        <th colspan="3" style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:9px;font-weight:700;">លទ្ធផល</th>
+        <th colspan="${DOMAIN_GRADES.length}" style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:9px;font-weight:700;">និទ្ទេសតាមផ្នែក</th>
       </tr>
       <tr>
         ${examLeafHeaders}
         ${compLeafHeaders}
-        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;">ម. ប្រឡង</th>
-        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;">ម. ខែ</th>
-        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;">ម. ឆមាស</th>
-        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;">ចំណាត់ថ្នាក់</th>
-        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;color:#dc2626;">និទ្ទេស</th>
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.25;font-size:8.5px;font-weight:700;">ម. ប្រឡង</th>
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.25;font-size:8.5px;font-weight:700;">ម. ខែ</th>
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.25;font-size:8.5px;font-weight:700;">ម. ឆមាស</th>
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.25;font-size:8.5px;font-weight:700;">ចំណាត់ថ្នាក់</th>
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.25;font-size:8.5px;font-weight:700;color:#dc2626;">និទ្ទេស</th>
         ${domLeafHeaders}
         ${annualCompLeafHeaders}
-        <th style="background:#ffffff;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;color:#1d4ed8;">មធ្យមភាគ</th>
-        <th style="background:#ffffff;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;color:#1d4ed8;">ចំណាត់ថ្នាក់</th>
-        <th style="background:#ffffff;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;color:#1d4ed8;">និទ្ទេស</th>
+        <th style="background:#ffffff;border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.25;font-size:8.5px;font-weight:700;color:#1d4ed8;">មធ្យមភាគ</th>
+        <th style="background:#ffffff;border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.25;font-size:8.5px;font-weight:700;color:#1d4ed8;">ចំណាត់ថ្នាក់</th>
+        <th style="background:#ffffff;border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.25;font-size:8.5px;font-weight:700;color:#1d4ed8;">និទ្ទេស</th>
         ${domLeafHeaders}
       </tr>
     `
     : `
       <tr>
-        <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:9.5px;font-weight:700;">ល.រ</th>
-        <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 5px;text-align:center;font-size:9.5px;font-weight:700;">អត្តលេខ</th>
-        <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 8px;text-align:left;font-size:9.5px;font-weight:700;min-width:130px;">គោត្តនាម និងនាម</th>
-        <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;font-size:9.5px;font-weight:700;">ភេទ</th>
+        <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;">ល.រ</th>
+        <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 5px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;">អត្តលេខ</th>
+        <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 8px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;min-width:130px;">គោត្តនាម និងនាម</th>
+        <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;">ភេទ</th>
         ${
           examSubjects.length > 0
-            ? `<th colspan="${examSubjects.length}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;">មុខវិជ្ជាប្រឡងឆមាស</th>`
+            ? `<th colspan="${examSubjects.length}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:9.5px;font-weight:700;">មុខវិជ្ជាប្រឡងឆមាស</th>`
             : ''
         }
         ${
           competencySubjects.length > 0
-            ? `<th colspan="${competencySubjects.length}" style="background:#eff6ff;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;">សម្បទាទាំង៣</th>`
+            ? `<th colspan="${competencySubjects.length}" style="background:#eff6ff;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:9.5px;font-weight:700;">សម្បទាទាំង៣</th>`
             : ''
         }
-        <th colspan="5" style="background:#eff6ff;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;">លទ្ធផលប្រចាំឆមាស</th>
-        <th colspan="${DOMAIN_GRADES.length}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:3px 4px;text-align:center;font-size:9.5px;font-weight:700;">និទ្ទេសតាមផ្នែក</th>
-        <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 5px;text-align:center;font-size:9.5px;font-weight:700;">សេចក្តីផ្សេងៗ</th>
+        <th colspan="5" style="background:#eff6ff;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:9.5px;font-weight:700;">លទ្ធផលប្រចាំឆមាស</th>
+        <th colspan="${DOMAIN_GRADES.length}" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.3;font-size:9.5px;font-weight:700;">និទ្ទេសតាមផ្នែក</th>
+        <th rowspan="2" style="background:#f1f5f9;border:1px solid #94a3b8;padding:4px 5px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9.5px;font-weight:700;">សេចក្តីផ្សេងៗ</th>
       </tr>
       <tr>
         ${examLeafHeaders}
         ${compLeafHeaders}
-        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;">ម. ប្រឡងឆមាស</th>
-        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;">ម. ប្រចាំខែ</th>
-        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;">ម. ប្រចាំឆមាស</th>
-        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;">ចំណាត់ថ្នាក់</th>
-        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:3px 2px;text-align:center;font-size:8.5px;font-weight:700;color:#dc2626;">និទ្ទេស</th>
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.25;font-size:8.5px;font-weight:700;">ម. ប្រឡងឆមាស</th>
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.25;font-size:8.5px;font-weight:700;">ម. ប្រចាំខែ</th>
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.25;font-size:8.5px;font-weight:700;">ម. ប្រចាំឆមាស</th>
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.25;font-size:8.5px;font-weight:700;">ចំណាត់ថ្នាក់</th>
+        <th style="background:#f8fafc;border:1px solid #94a3b8;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.25;font-size:8.5px;font-weight:700;color:#dc2626;">និទ្ទេស</th>
         ${domLeafHeaders}
       </tr>
     `;
@@ -712,7 +712,7 @@ function buildSemesterReportHtml(
             typeof val === 'number' && !Number.isNaN(val) ? String(val) : '';
           return `<td style="background:${
             sub.highlight ? '#faf5ff' : '#ffffff'
-          };border:1px solid #cbd5e1;padding:3px 2px;text-align:center;font-size:9px;">${escapeHtml(
+          };border:1px solid #cbd5e1;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9px;">${escapeHtml(
             display
           )}</td>`;
         })
@@ -727,7 +727,7 @@ function buildSemesterReportHtml(
           } else if (typeof val === 'number' && !Number.isNaN(val)) {
             display = val.toFixed(2);
           }
-          return `<td style="border:1px solid #cbd5e1;padding:3px 2px;text-align:center;font-size:9px;">${escapeHtml(
+          return `<td style="border:1px solid #cbd5e1;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9px;">${escapeHtml(
             display
           )}</td>`;
         })
@@ -735,7 +735,7 @@ function buildSemesterReportHtml(
 
       const domCells = DOMAIN_GRADES.map(
         (dom) =>
-          `<td style="border:1px solid #cbd5e1;padding:3px 2px;text-align:center;font-size:9px;font-weight:700;">${escapeHtml(
+          `<td style="border:1px solid #cbd5e1;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9px;font-weight:700;">${escapeHtml(
             stuDomains[dom.key] || ''
           )}</td>`
       ).join('');
@@ -755,7 +755,7 @@ function buildSemesterReportHtml(
             } else if (typeof val === 'number' && !Number.isNaN(val)) {
               display = val.toFixed(2);
             }
-            return `<td style="border:1px solid #cbd5e1;padding:3px 2px;text-align:center;font-size:9px;">${escapeHtml(
+            return `<td style="border:1px solid #cbd5e1;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9px;">${escapeHtml(
               display
             )}</td>`;
           })
@@ -763,20 +763,20 @@ function buildSemesterReportHtml(
 
         const annDomCells = DOMAIN_GRADES.map(
           (dom) =>
-            `<td style="border:1px solid #cbd5e1;padding:3px 2px;text-align:center;font-size:9px;font-weight:700;">${escapeHtml(
+            `<td style="border:1px solid #cbd5e1;padding:4px 2px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9px;font-weight:700;">${escapeHtml(
               stuAnnDomains[dom.key] || ''
             )}</td>`
         ).join('');
 
         annualCellsHtml = `
           ${annCompCells}
-          <td style="border:1px solid #cbd5e1;padding:3px 3px;text-align:center;font-size:9px;font-weight:700;color:#dc2626;">${annRes.annualAverage.toFixed(
+          <td style="border:1px solid #cbd5e1;padding:4px 3px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9px;font-weight:700;color:#dc2626;">${annRes.annualAverage.toFixed(
             2
           )}</td>
-          <td style="border:1px solid #cbd5e1;padding:3px 3px;text-align:center;font-size:9px;font-weight:700;color:#dc2626;">${
+          <td style="border:1px solid #cbd5e1;padding:4px 3px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9px;font-weight:700;color:#dc2626;">${
             annRes.rank
           }</td>
-          <td style="border:1px solid #cbd5e1;padding:3px 3px;text-align:center;font-size:9px;font-weight:700;color:#dc2626;">${escapeHtml(
+          <td style="border:1px solid #cbd5e1;padding:4px 3px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9px;font-weight:700;color:#dc2626;">${escapeHtml(
             annRes.grade
           )}</td>
           ${annDomCells}
@@ -786,36 +786,36 @@ function buildSemesterReportHtml(
       const semGradeColor = semRes.grade === 'F' ? '#dc2626' : '#047857';
 
       return `<tr>
-        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9px;">${idx + 1}</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:8.5px;white-space:nowrap;">${escapeHtml(
+        <td style="border:1px solid #cbd5e1;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9px;">${idx + 1}</td>
+        <td style="border:1px solid #cbd5e1;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:8.5px;white-space:nowrap;">${escapeHtml(
           stu.studentCode || ''
         )}</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 6px;text-align:left;font-size:9px;white-space:nowrap;">${escapeHtml(
+        <td style="border:1px solid #cbd5e1;padding:4px 6px;text-align:left;vertical-align:middle;line-height:1.35;font-size:9px;white-space:nowrap;">${escapeHtml(
           stu.name
         )}</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:9px;">${escapeHtml(
+        <td style="border:1px solid #cbd5e1;padding:4px 4px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9px;">${escapeHtml(
           stu.gender
         )}</td>
         ${examCells}
         ${compCells}
-        <td style="border:1px solid #cbd5e1;padding:3px 3px;text-align:center;font-size:9px;font-weight:700;">${semRes.examAverage.toFixed(
+        <td style="border:1px solid #cbd5e1;padding:4px 3px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9px;font-weight:700;">${semRes.examAverage.toFixed(
           2
         )}</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 3px;text-align:center;font-size:9px;font-weight:700;">${semRes.monthlyAverage.toFixed(
+        <td style="border:1px solid #cbd5e1;padding:4px 3px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9px;font-weight:700;">${semRes.monthlyAverage.toFixed(
           2
         )}</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 3px;text-align:center;font-size:9px;font-weight:700;color:#1d4ed8;">${semRes.semesterAverage.toFixed(
+        <td style="border:1px solid #cbd5e1;padding:4px 3px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9px;font-weight:700;color:#1d4ed8;">${semRes.semesterAverage.toFixed(
           2
         )}</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 3px;text-align:center;font-size:9px;font-weight:700;">${
+        <td style="border:1px solid #cbd5e1;padding:4px 3px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9px;font-weight:700;">${
           semRes.rank
         }</td>
-        <td style="border:1px solid #cbd5e1;padding:3px 3px;text-align:center;font-size:9px;font-weight:700;color:${semGradeColor};">${escapeHtml(
+        <td style="border:1px solid #cbd5e1;padding:4px 3px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9px;font-weight:700;color:${semGradeColor};">${escapeHtml(
           semRes.grade
         )}</td>
         ${domCells}
         ${annualCellsHtml}
-        <td style="border:1px solid #cbd5e1;padding:3px 5px;text-align:left;font-size:8.5px;min-width:75px;">${escapeHtml(
+        <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;vertical-align:middle;line-height:1.35;font-size:8.5px;min-width:75px;">${escapeHtml(
           remarks[stu.id] || ''
         )}</td>
       </tr>`;
@@ -961,6 +961,10 @@ async function renderHtmlToPdfBlob(html: string, widthPx: number): Promise<Blob>
         -webkit-font-smoothing: antialiased;
       }
       table { border-collapse: collapse; }
+      th, td {
+        vertical-align: middle !important;
+        line-height: 1.35;
+      }
     </style>
   </head>
   <body>
