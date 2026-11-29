@@ -31,11 +31,20 @@ import {
   computeAnnualResults,
   computeCombinedMonthlyResults,
   computeDailyAttendanceSummary,
+  computeMonthlyAttendanceReportStats,
   computeMonthlyResults,
   computeSemesterResults,
   computeStudentAttendanceSummary,
   getMonthCalendarDays,
 } from '../utils/calculations';
+import { formatKhmerOfficialDate } from '../utils/khmerCalendar';
+import {
+  fetchCambodiaHolidays,
+  getHolidaysInMonth,
+  getInitialCambodiaHolidays,
+  loadCachedCustomHolidays,
+  mergeWithCustomHolidays,
+} from './cambodiaHolidays';
 import {
   GoogleApiError,
   extractSpreadsheetId,
@@ -169,7 +178,8 @@ function appendAttendanceWorksheet(
   settings: ClassSettings,
   students: Student[],
   attendance: AttendanceMap,
-  remarks: RemarksMap
+  remarks: RemarksMap,
+  holidayDays: Set<number> = new Set()
 ) {
   const { month: attMonth, year: attYear } = getAttendanceMonthYear(settings);
   const monthLabel =
@@ -401,6 +411,149 @@ function appendAttendanceWorksheet(
     }
   });
   ws.getRow(summaryRowIdx).height = 22;
+
+  // Footer Statistics & Signature Block
+  const reportStats = computeMonthlyAttendanceReportStats(
+    students,
+    attendance,
+    days,
+    holidayDays
+  );
+  const pad2Stat = (n: number) => String(n).padStart(2, '0');
+  const khmerDate = formatKhmerOfficialDate(new Date());
+  const locationSolarLine = settings.schoolName?.trim()
+    ? `${settings.schoolName.trim()} ,${khmerDate.solarLine}`
+    : khmerDate.solarLine;
+
+  const gapRow1 = summaryRowIdx + 1;
+  const statRow1 = summaryRowIdx + 2;
+  const statRow2 = summaryRowIdx + 3;
+  ws.getRow(gapRow1).height = 10;
+  ws.getRow(statRow1).height = 20;
+  ws.getRow(statRow2).height = 20;
+
+  // Block 1 (Cols B..E): Student counts & Closing day count
+  ws.mergeCells(statRow1, baseColStart, statRow1, baseColStart + 3);
+  const stuStatCell = ws.getCell(statRow1, baseColStart);
+  stuStatCell.value = `-ចំនួនសិស្សក្នុងបញ្ជី ${reportStats.totalStudents} នាក់   ស្រី   ${pad2Stat(reportStats.femaleStudents)}   នាក់`;
+  stuStatCell.font = { name: 'Khmer OS Siemreap', size: 10, italic: true, color: { argb: 'FF0F172A' } };
+  stuStatCell.alignment = { vertical: 'middle', horizontal: 'left' };
+
+  ws.mergeCells(statRow2, baseColStart, statRow2, baseColStart + 3);
+  const schoolDaysCell = ws.getCell(statRow2, baseColStart);
+  schoolDaysCell.value = `-បញ្ឈប់បញ្ជីក្នុងខែនេះនូវចំនួន     ${reportStats.schoolDaysCount} ពេល`;
+  schoolDaysCell.font = { name: 'Khmer OS Siemreap', size: 10, italic: true, color: { argb: 'FF0F172A' } };
+  schoolDaysCell.alignment = { vertical: 'middle', horizontal: 'left' };
+
+  // Block 2 (Cols 6..13): Required sessions
+  ws.mergeCells(statRow1, 6, statRow1, 13);
+  const reqCell = ws.getCell(statRow1, 6);
+  reqCell.value = `-ចំនួនពេលសិស្សត្រូវមករៀន   ${reportStats.requiredSessions}`;
+  reqCell.font = { name: 'Khmer OS Siemreap', size: 10, italic: true, color: { argb: 'FF0F172A' } };
+  reqCell.alignment = { vertical: 'middle', horizontal: 'left' };
+
+  // Block 3 (Cols 14..20): Total absences
+  ws.mergeCells(statRow1, 14, statRow1, 20);
+  const absCell = ws.getCell(statRow1, 14);
+  absCell.value = `-ចំនួនពេលអវត្តមាន   ${pad2Stat(reportStats.totalAbsences)} ដង`;
+  absCell.font = { name: 'Khmer OS Siemreap', size: 10, italic: true, color: { argb: 'FF0F172A' } };
+  absCell.alignment = { vertical: 'middle', horizontal: 'left' };
+
+  // Block 4 (Cols 21..28): Actual attendance sessions
+  ws.mergeCells(statRow1, 21, statRow1, 28);
+  const actCell = ws.getCell(statRow1, 21);
+  actCell.value = `-ពេលសិស្សមករៀនពិតប្រាកដ   ${reportStats.actualSessions} ពេល`;
+  actCell.font = { name: 'Khmer OS Siemreap', size: 10, italic: true, color: { argb: 'FF0F172A' } };
+  actCell.alignment = { vertical: 'middle', horizontal: 'left' };
+
+  // Block 5 (Cols 29..remarkCol): Absence percentage fraction
+  const fracNumStart = 33;
+  const fracNumEnd = Math.max(fracNumStart, remarkCol - 2);
+  ws.mergeCells(statRow1, 29, statRow2, 32);
+  const pctLabelCell = ws.getCell(statRow1, 29);
+  pctLabelCell.value = '-ភាគរយអវត្តមាន';
+  pctLabelCell.font = { name: 'Khmer OS Siemreap', size: 10, italic: true, color: { argb: 'FF0F172A' } };
+  pctLabelCell.alignment = { vertical: 'middle', horizontal: 'right' };
+
+  ws.mergeCells(statRow1, fracNumStart, statRow1, fracNumEnd);
+  const fracTopCell = ws.getCell(statRow1, fracNumStart);
+  fracTopCell.value = `${pad2Stat(reportStats.totalAbsences)} × 100`;
+  fracTopCell.font = { name: 'Arial', size: 9, bold: true, italic: true, color: { argb: 'FF0F172A' } };
+  fracTopCell.alignment = { vertical: 'middle', horizontal: 'center' };
+  for (let c = fracNumStart; c <= fracNumEnd; c++) {
+    ws.getCell(statRow1, c).border = {
+      bottom: { style: 'thin', color: { argb: 'FF0F172A' } },
+    };
+  }
+
+  ws.mergeCells(statRow2, fracNumStart, statRow2, fracNumEnd);
+  const fracBotCell = ws.getCell(statRow2, fracNumStart);
+  fracBotCell.value = reportStats.requiredSessions;
+  fracBotCell.font = { name: 'Arial', size: 9, bold: true, italic: true, color: { argb: 'FF0F172A' } };
+  fracBotCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+  ws.mergeCells(statRow1, fracNumEnd + 1, statRow2, remarkCol);
+  const pctValCell = ws.getCell(statRow1, fracNumEnd + 1);
+  pctValCell.value = `= ${reportStats.absencePercent.toFixed(2)}%`;
+  pctValCell.font = { name: 'Arial', size: 10, bold: true, italic: true, color: { argb: 'FF0F172A' } };
+  pctValCell.alignment = { vertical: 'middle', horizontal: 'left' };
+
+  // Signature Block
+  const sigGapRow = summaryRowIdx + 4;
+  const sigRow1 = summaryRowIdx + 5;
+  const sigRow2 = summaryRowIdx + 6;
+  const sigRow3 = summaryRowIdx + 7;
+  const sigRow4 = summaryRowIdx + 8;
+  const sigRow5 = summaryRowIdx + 9;
+  const sigRow6 = summaryRowIdx + 10;
+
+  ws.getRow(sigGapRow).height = 8;
+  [sigRow1, sigRow2, sigRow3, sigRow4, sigRow5, sigRow6].forEach((r) => {
+    ws.getRow(r).height = 22;
+  });
+
+  const leftSigStart = 6;
+  const leftSigEnd = 18;
+  const rightSigStart = 23;
+  const rightSigEnd = remarkCol;
+
+  ws.mergeCells(sigRow2, leftSigStart, sigRow2, leftSigEnd);
+  const dirSeenCell = ws.getCell(sigRow2, leftSigStart);
+  dirSeenCell.value = 'បានឃើញ និងឯកភាព';
+  dirSeenCell.font = { name: 'Khmer OS Muol Light', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+  dirSeenCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+  ws.mergeCells(sigRow3, leftSigStart, sigRow3, leftSigEnd);
+  const dirRoleCell = ws.getCell(sigRow3, leftSigStart);
+  dirRoleCell.value = 'នាយកសាលា';
+  dirRoleCell.font = { name: 'Khmer OS Muol Light', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+  dirRoleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+  ws.mergeCells(sigRow1, rightSigStart, sigRow1, rightSigEnd);
+  const lunarDateCell = ws.getCell(sigRow1, rightSigStart);
+  lunarDateCell.value = khmerDate.lunarLine;
+  lunarDateCell.font = { name: 'Khmer OS Siemreap', size: 10, italic: true, color: { argb: 'FF0F172A' } };
+  lunarDateCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+  ws.mergeCells(sigRow2, rightSigStart, sigRow2, rightSigEnd);
+  const solarDateCell = ws.getCell(sigRow2, rightSigStart);
+  solarDateCell.value = locationSolarLine;
+  solarDateCell.font = { name: 'Khmer OS Siemreap', size: 10, italic: true, color: { argb: 'FF0F172A' } };
+  solarDateCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+  ws.mergeCells(sigRow3, rightSigStart, sigRow3, rightSigEnd);
+  const teacherRoleCell = ws.getCell(sigRow3, rightSigStart);
+  teacherRoleCell.value = 'គ្រូបន្ទុកថ្នាក់';
+  teacherRoleCell.font = { name: 'Khmer OS Siemreap', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+  teacherRoleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+  if (settings.teacherName?.trim()) {
+    ws.mergeCells(sigRow6, rightSigStart, sigRow6, rightSigEnd);
+    const teacherNameCell = ws.getCell(sigRow6, rightSigStart);
+    teacherNameCell.value = settings.teacherName.trim();
+    teacherNameCell.font = { name: 'Khmer OS Siemreap', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+    teacherNameCell.alignment = { vertical: 'middle', horizontal: 'center' };
+  }
 
   // Column widths (Col 1 / A left blank)
   ws.getColumn(1).width = 4;
@@ -1401,6 +1554,7 @@ export async function generateLocalShareBlobs(params: {
   semesterScores: ScoreMap;
   domainGrades: DomainGradeMap;
   remarks: RemarksMap;
+  userId?: string | null;
   semesterScoresByTerm?: SemesterScoresByTerm;
   domainGradesByTerm?: DomainGradesByTerm;
   competencyRubricsByMonth?: CompetencyRubricsByMonth;
@@ -1421,6 +1575,7 @@ export async function generateLocalShareBlobs(params: {
     semesterScores,
     domainGrades,
     remarks,
+    userId,
     semesterScoresByTerm,
     domainGradesByTerm,
     competencyRubricsByMonth,
@@ -1429,12 +1584,25 @@ export async function generateLocalShareBlobs(params: {
 
   // Export only the single worksheet for the active tab
   if (scope === 'attendance') {
+    const { month: attMonth, year: attYear } = getAttendanceMonthYear(settings);
+    const officialHolidays = await fetchCambodiaHolidays(attYear).catch(() =>
+      getInitialCambodiaHolidays(attYear)
+    );
+    const customEntries = userId ? loadCachedCustomHolidays(userId) : [];
+    const mergedHolidays = mergeWithCustomHolidays(
+      officialHolidays,
+      customEntries,
+      attYear
+    );
+    const monthHolidays = getHolidaysInMonth(mergedHolidays, attYear, attMonth);
+    const holidayDays = new Set(monthHolidays.map((h) => h.day));
     appendAttendanceWorksheet(
       workbook,
       settings,
       students,
       attendance,
-      remarks
+      remarks,
+      holidayDays
     );
   } else if (scope === 'monthly') {
     const monPeriod = getMonthlyScoresMonthYear(settings);
@@ -1481,6 +1649,7 @@ export async function generateLocalExcelBlob(params: {
   semesterScores: ScoreMap;
   domainGrades: DomainGradeMap;
   remarks: RemarksMap;
+  userId?: string | null;
   semesterScoresByTerm?: SemesterScoresByTerm;
   domainGradesByTerm?: DomainGradesByTerm;
   competencyRubricsByMonth?: CompetencyRubricsByMonth;

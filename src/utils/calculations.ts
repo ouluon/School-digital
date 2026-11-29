@@ -129,6 +129,50 @@ export function computeDailyAttendanceSummary(
   };
 }
 
+export interface MonthlyAttendanceReportStats {
+  totalStudents: number;
+  femaleStudents: number;
+  schoolDaysCount: number;
+  requiredSessions: number;
+  totalAbsences: number;
+  actualSessions: number;
+  absencePercent: number;
+}
+
+export function computeMonthlyAttendanceReportStats(
+  students: Student[],
+  attendance: AttendanceMap,
+  calendarDays: CalendarDay[],
+  holidayDays: Set<number>
+): MonthlyAttendanceReportStats {
+  const daysCount = calendarDays.length;
+  const totalStudents = students.length;
+  const femaleStudents = students.filter((s) => s.gender === 'ស្រី').length;
+  const schoolDaysCount = calendarDays.filter(
+    (d) => !d.isSunday && !holidayDays.has(d.day)
+  ).length;
+  const requiredSessions = totalStudents * schoolDaysCount;
+  const totalAbsences = students.reduce(
+    (acc, stu) =>
+      acc +
+      computeStudentAttendanceSummary(stu.id, attendance, daysCount).totalAbsent,
+    0
+  );
+  const actualSessions = Math.max(0, requiredSessions - totalAbsences);
+  const absencePercent =
+    requiredSessions > 0 ? (totalAbsences * 100) / requiredSessions : 0;
+
+  return {
+    totalStudents,
+    femaleStudents,
+    schoolDaysCount,
+    requiredSessions,
+    totalAbsences,
+    actualSessions,
+    absencePercent,
+  };
+}
+
 export interface MonthlyResult {
   total: number;
   academicAverage: number;

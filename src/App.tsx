@@ -2461,6 +2461,7 @@ export default function App() {
           competencyRubricsByMonth,
           competencyRubricsByTerm,
           remarks,
+          userId: user?.uid,
         });
         blob = generated.xlsxBlob;
         csvBlob = generated.csvBlob;

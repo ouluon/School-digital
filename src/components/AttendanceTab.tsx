@@ -46,10 +46,11 @@ import {
 } from '../types/gradebook';
 import {
   computeDailyAttendanceSummary,
+  computeMonthlyAttendanceReportStats,
   computeStudentAttendanceSummary,
   getMonthCalendarDays,
 } from '../utils/calculations';
-import { toKhmerDigits } from '../utils/khmerCalendar';
+import { formatKhmerOfficialDate, toKhmerDigits } from '../utils/khmerCalendar';
 
 const LEAVE_REASON_PRESETS = [
   'ធុរៈគ្រួសារ',
@@ -348,6 +349,31 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
     () => computeDailyAttendanceSummary(students, attendance, activeDay),
     [students, attendance, activeDay]
   );
+
+  const holidayDaySet = useMemo(
+    () => new Set(monthHolidays.map((h) => h.day)),
+    [monthHolidays]
+  );
+
+  const reportStats = useMemo(
+    () =>
+      computeMonthlyAttendanceReportStats(
+        students,
+        attendance,
+        calendarDays,
+        holidayDaySet
+      ),
+    [students, attendance, calendarDays, holidayDaySet]
+  );
+
+  const officialFooterDate = useMemo(
+    () => formatKhmerOfficialDate(new Date()),
+    []
+  );
+  const pad2Stat = (n: number) => String(n).padStart(2, '0');
+  const locationSolarLine = settings.schoolName?.trim()
+    ? `${settings.schoolName.trim()} ,${officialFooterDate.solarLine}`
+    : officialFooterDate.solarLine;
 
   const filteredStudents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -1074,6 +1100,101 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                 </tr>
               </tbody>
             </table>
+          </div>
+          {/* Sheet Report Summary & Signature Footer */}
+          <div className="px-4 py-4 sm:px-6 sm:py-5 border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-4 text-xs sm:text-[13px] text-slate-900 dark:text-slate-100">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 leading-relaxed">
+                <span className="inline-flex items-center gap-1.5 flex-wrap">
+                  <span>-ចំនួនសិស្សក្នុងបញ្ជី</span>
+                  <span className="font-mono-num font-bold">
+                    {reportStats.totalStudents}
+                  </span>
+                  <span>នាក់</span>
+                  <span className="ml-2">ស្រី</span>
+                  <span className="font-mono-num font-bold">
+                    {pad2Stat(reportStats.femaleStudents)}
+                  </span>
+                  <span>នាក់</span>
+                </span>
+
+                <span className="inline-flex items-center gap-1.5">
+                  <span>-ចំនួនពេលសិស្សត្រូវមករៀន</span>
+                  <span className="font-mono-num font-bold">
+                    {reportStats.requiredSessions}
+                  </span>
+                </span>
+
+                <span className="inline-flex items-center gap-1.5">
+                  <span>-ចំនួនពេលអវត្តមាន</span>
+                  <span className="font-mono-num font-bold">
+                    {pad2Stat(reportStats.totalAbsences)}
+                  </span>
+                  <span>ដង</span>
+                </span>
+
+                <span className="inline-flex items-center gap-1.5">
+                  <span>-ពេលសិស្សមករៀនពិតប្រាកដ</span>
+                  <span className="font-mono-num font-bold">
+                    {reportStats.actualSessions}
+                  </span>
+                  <span>ពេល</span>
+                </span>
+
+                <span className="inline-flex items-center gap-2">
+                  <span>-ភាគរយអវត្តមាន</span>
+                  <span className="inline-flex flex-col items-center leading-tight font-mono-num text-[11px] sm:text-xs">
+                    <span className="px-1.5 border-b border-slate-800 dark:border-slate-300 font-semibold">
+                      {pad2Stat(reportStats.totalAbsences)} × 100
+                    </span>
+                    <span className="px-1.5 font-semibold">
+                      {reportStats.requiredSessions}
+                    </span>
+                  </span>
+                  <span className="font-mono-num font-bold">
+                    = {reportStats.absencePercent.toFixed(2)}%
+                  </span>
+                </span>
+              </div>
+
+              <div>
+                <span className="inline-flex items-center gap-2">
+                  <span>-បញ្ឈប់បញ្ជីក្នុងខែនេះនូវចំនួន</span>
+                  <span className="font-mono-num font-bold">
+                    {reportStats.schoolDaysCount}
+                  </span>
+                  <span>ពេល</span>
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2 items-start">
+              <div className="text-center space-y-1 sm:pt-7">
+                <div className="font-bold text-slate-900 dark:text-slate-100">
+                  បានឃើញ និងឯកភាព
+                </div>
+                <div className="font-bold text-slate-900 dark:text-slate-100">
+                  នាយកសាលា
+                </div>
+              </div>
+
+              <div className="text-center space-y-1">
+                <div className="italic text-slate-800 dark:text-slate-200">
+                  {officialFooterDate.lunarLine}
+                </div>
+                <div className="italic text-slate-800 dark:text-slate-200">
+                  {locationSolarLine}
+                </div>
+                <div className="font-semibold text-slate-900 dark:text-slate-100 pt-0.5">
+                  គ្រូបន្ទុកថ្នាក់
+                </div>
+                {settings.teacherName?.trim() && (
+                  <div className="font-bold text-slate-900 dark:text-slate-100 pt-10">
+                    {settings.teacherName.trim()}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
           {monthHolidays.length > 0 && (
             <div className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-700 bg-rose-50/50 dark:bg-rose-950/35 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-rose-900 dark:text-rose-200">
