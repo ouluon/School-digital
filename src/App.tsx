@@ -2561,11 +2561,11 @@ export default function App() {
         openProfileEditor: () => setIsProfileModalOpen(true),
       }}
     >
-    <div className="min-h-screen w-full max-w-full overflow-x-clip text-slate-900 dark:text-slate-100 pb-24 md:pb-10 flex flex-col">
-      {/* Top Bar: Strict 3-Zone Contract (56px height) */}
+    <div className="min-h-screen w-full max-w-full overflow-x-clip text-slate-900 dark:text-slate-100 pb-24 lg:pb-0 flex flex-col">
+      {/* Top Bar (56px height) */}
       <header className="sticky top-0 z-30 w-full h-14 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 shadow-[0_1px_12px_-4px_rgba(15,23,42,0.06)] dark:shadow-[0_1px_12px_-4px_rgba(0,0,0,0.45)]">
-        <div className="max-w-7xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 md:gap-8">
-          {/* Zone 1: Brand Logo & Wordmark */}
+        <div className="w-full h-full px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+          {/* Brand Logo & Wordmark */}
           <button
             type="button"
             onClick={() => setActiveTab('dashboard')}
@@ -2579,54 +2579,6 @@ export default function App() {
             />
             <span className="truncate">School Digital</span>
           </button>
-
-          {/* Zone 2: Desktop Navigation Links */}
-          <nav className="hidden md:flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-300">
-            <button
-              type="button"
-              onClick={() => setActiveTab('dashboard')}
-              className={`px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all ${
-                activeTab === 'dashboard'
-                  ? 'bg-blue-50/90 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-semibold shadow-[inset_0_0_0_1px_rgba(59,130,246,0.18)] dark:shadow-[inset_0_0_0_1px_rgba(96,165,250,0.3)]'
-                  : 'hover:bg-slate-100/80 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
-              ផ្ទាំងគ្រប់គ្រង
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('attendance')}
-              className={`px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all ${
-                activeTab === 'attendance'
-                  ? 'bg-blue-50/90 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-semibold shadow-[inset_0_0_0_1px_rgba(59,130,246,0.18)] dark:shadow-[inset_0_0_0_1px_rgba(96,165,250,0.3)]'
-                  : 'hover:bg-slate-100/80 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
-              វត្តមាន
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('scores')}
-              className={`px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all ${
-                activeTab === 'scores'
-                  ? 'bg-blue-50/90 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-semibold shadow-[inset_0_0_0_1px_rgba(59,130,246,0.18)] dark:shadow-[inset_0_0_0_1px_rgba(96,165,250,0.3)]'
-                  : 'hover:bg-slate-100/80 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
-              ស្រង់ពិន្ទុ
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('roster')}
-              className={`px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all ${
-                activeTab === 'roster'
-                  ? 'bg-blue-50/90 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-semibold shadow-[inset_0_0_0_1px_rgba(59,130,246,0.18)] dark:shadow-[inset_0_0_0_1px_rgba(96,165,250,0.3)]'
-                  : 'hover:bg-slate-100/80 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
-              ព័ត៌មានសិស្ស
-            </button>
-          </nav>
 
           {/* Zone 3: Single Primary Action, Install CTA, Theme Icon & User Profile */}
           <div className="flex items-center gap-2 shrink-0">
@@ -2724,8 +2676,130 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content Container */}
-      <main className="w-full min-w-0 max-w-7xl mx-auto px-3.5 sm:px-6 pt-4 space-y-4">
+      {/* Workspace Shell: Left Sidebar (Desktop & Landscape Tablet lg+) + Main Content */}
+      <div className="flex-1 w-full min-w-0 flex">
+        {/* Left Vertical Sidebar Navigation (Desktop & Landscape Tablet lg+) */}
+        <aside
+          aria-label="ម៉ឺនុយចំហៀង"
+          className="hidden lg:flex flex-col w-60 xl:w-64 shrink-0 sticky top-14 h-[calc(100vh-3.5rem)] bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-r border-slate-200/80 dark:border-slate-800 px-3.5 py-5 justify-between overflow-y-auto"
+        >
+          <div className="space-y-1.5">
+            <div className="px-3 pb-2 text-xs font-semibold text-slate-400 dark:text-slate-500">
+              ម៉ឺនុយគ្រប់គ្រង
+            </div>
+            <nav aria-label="ម៉ឺនុយចម្បង" className="space-y-1.5">
+              <button
+                type="button"
+                onClick={() => setActiveTab('dashboard')}
+                aria-current={activeTab === 'dashboard' ? 'page' : undefined}
+                className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-3 text-sm transition-all duration-150 whitespace-nowrap cursor-pointer text-left ${
+                  activeTab === 'dashboard'
+                    ? 'bg-indigo-50/95 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold shadow-[inset_0_0_0_1px_rgba(99,102,241,0.22)] dark:shadow-[inset_0_0_0_1px_rgba(129,140,248,0.32)]'
+                    : 'text-slate-600 dark:text-slate-300 font-medium hover:bg-slate-100/80 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                <span
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                    activeTab === 'dashboard'
+                      ? 'bg-indigo-100/90 dark:bg-indigo-900/70 text-indigo-600 dark:text-indigo-300'
+                      : 'bg-slate-100 dark:bg-slate-800 text-indigo-500 dark:text-indigo-400'
+                  }`}
+                >
+                  <LayoutDashboard className="w-4.5 h-4.5" />
+                </span>
+                <span className="truncate">ផ្ទាំងគ្រប់គ្រង</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('attendance')}
+                aria-current={activeTab === 'attendance' ? 'page' : undefined}
+                className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-3 text-sm transition-all duration-150 whitespace-nowrap cursor-pointer text-left ${
+                  activeTab === 'attendance'
+                    ? 'bg-blue-50/95 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-semibold shadow-[inset_0_0_0_1px_rgba(59,130,246,0.22)] dark:shadow-[inset_0_0_0_1px_rgba(96,165,250,0.32)]'
+                    : 'text-slate-600 dark:text-slate-300 font-medium hover:bg-slate-100/80 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                <span
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                    activeTab === 'attendance'
+                      ? 'bg-blue-100/90 dark:bg-blue-900/70 text-blue-600 dark:text-blue-300'
+                      : 'bg-slate-100 dark:bg-slate-800 text-blue-500 dark:text-blue-400'
+                  }`}
+                >
+                  <CalendarCheck className="w-4.5 h-4.5" />
+                </span>
+                <span className="truncate">វត្តមាន</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('scores')}
+                aria-current={activeTab === 'scores' ? 'page' : undefined}
+                className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-3 text-sm transition-all duration-150 whitespace-nowrap cursor-pointer text-left ${
+                  activeTab === 'scores'
+                    ? 'bg-emerald-50/95 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-semibold shadow-[inset_0_0_0_1px_rgba(16,185,129,0.22)] dark:shadow-[inset_0_0_0_1px_rgba(52,211,153,0.32)]'
+                    : 'text-slate-600 dark:text-slate-300 font-medium hover:bg-slate-100/80 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                <span
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                    activeTab === 'scores'
+                      ? 'bg-emerald-100/90 dark:bg-emerald-900/70 text-emerald-600 dark:text-emerald-300'
+                      : 'bg-slate-100 dark:bg-slate-800 text-emerald-500 dark:text-emerald-400'
+                  }`}
+                >
+                  <ClipboardList className="w-4.5 h-4.5" />
+                </span>
+                <span className="truncate">ស្រង់ពិន្ទុ</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('roster')}
+                aria-current={activeTab === 'roster' ? 'page' : undefined}
+                className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-3 text-sm transition-all duration-150 whitespace-nowrap cursor-pointer text-left ${
+                  activeTab === 'roster'
+                    ? 'bg-violet-50/95 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 font-semibold shadow-[inset_0_0_0_1px_rgba(139,92,246,0.22)] dark:shadow-[inset_0_0_0_1px_rgba(167,139,250,0.32)]'
+                    : 'text-slate-600 dark:text-slate-300 font-medium hover:bg-slate-100/80 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                <span
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                    activeTab === 'roster'
+                      ? 'bg-violet-100/90 dark:bg-violet-900/70 text-violet-600 dark:text-violet-300'
+                      : 'bg-slate-100 dark:bg-slate-800 text-violet-500 dark:text-violet-400'
+                  }`}
+                >
+                  <Users className="w-4.5 h-4.5" />
+                </span>
+                <span className="truncate">ព័ត៌មានសិស្ស</span>
+              </button>
+            </nav>
+          </div>
+
+          <div className="pt-4 mt-4 border-t border-slate-200/70 dark:border-slate-800/80 px-3 space-y-1 text-xs text-slate-500 dark:text-slate-400">
+            {settings.schoolName?.trim() && (
+              <div className="font-medium text-slate-700 dark:text-slate-300 truncate">
+                {settings.schoolName.trim()}
+              </div>
+            )}
+            <div className="flex items-center gap-1.5 truncate">
+              {settings.className?.trim() && (
+                <>
+                  <span className="truncate">{settings.className.trim()}</span>
+                  <span aria-hidden="true">·</span>
+                </>
+              )}
+              <span className="font-mono-num shrink-0">{settings.academicYear}</span>
+            </div>
+          </div>
+        </aside>
+
+        {/* Right Workspace Column */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          {/* Main Content Container */}
+          <main className="w-full min-w-0 max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 space-y-4">
         {/* Dynamic Page Heading */}
         <div className="flex items-center justify-between gap-2.5 sm:gap-3 px-1 min-w-0">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -3153,65 +3227,67 @@ export default function App() {
             onNotify={(type, text) => setBannerMsg({ type, text })}
           />
         )}
-      </main>
+          </main>
 
-      {/* Developer Credit Footer */}
-      <footer className="max-w-7xl w-full min-w-0 mx-auto px-3.5 sm:px-6 mt-auto pt-6">
-        <div className="surface-card rounded-2xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="text-xs text-slate-600 dark:text-slate-400 text-center sm:text-left">
-            <span className="font-mono-num font-semibold text-slate-800 dark:text-slate-200">© 2026</span>{' '}
-            <span className="font-bold text-slate-900 dark:text-slate-100">OU Luon</span>
-            <span className="mx-1.5 text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
-            <span>School Digital</span>
-          </div>
+          {/* Developer Credit Footer */}
+          <footer className="max-w-7xl w-full min-w-0 mx-auto px-3.5 sm:px-6 lg:px-8 mt-auto pt-6 lg:pb-6">
+            <div className="surface-card rounded-2xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="text-xs text-slate-600 dark:text-slate-400 text-center sm:text-left">
+                <span className="font-mono-num font-semibold text-slate-800 dark:text-slate-200">© 2026</span>{' '}
+                <span className="font-bold text-slate-900 dark:text-slate-100">OU Luon</span>
+                <span className="mx-1.5 text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+                <span>School Digital</span>
+              </div>
 
-          <div className="flex items-center gap-2">
-            <a
-              href="https://www.facebook.com/OuLuon"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Facebook OU Luon"
-              title="Facebook"
-              className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[#1877F2] hover:bg-[#1877F2]/10 hover:border-[#1877F2]/40 active:scale-95 transition-all flex items-center justify-center shadow-xs"
-            >
-              <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M22.675 0h-21.35C.595 0 0 .593 0 1.326v21.348C0 23.407.595 24 1.325 24H12.82v-9.294H9.692v-3.622h3.128V8.413c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.796.715-1.796 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116C23.405 24 24 23.407 24 22.674V1.326C24 .593 23.405 0 22.675 0z" />
-              </svg>
-            </a>
+              <div className="flex items-center gap-2">
+                <a
+                  href="https://www.facebook.com/OuLuon"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Facebook OU Luon"
+                  title="Facebook"
+                  className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[#1877F2] hover:bg-[#1877F2]/10 hover:border-[#1877F2]/40 active:scale-95 transition-all flex items-center justify-center shadow-xs"
+                >
+                  <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M22.675 0h-21.35C.595 0 0 .593 0 1.326v21.348C0 23.407.595 24 1.325 24H12.82v-9.294H9.692v-3.622h3.128V8.413c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.796.715-1.796 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116C23.405 24 24 23.407 24 22.674V1.326C24 .593 23.405 0 22.675 0z" />
+                  </svg>
+                </a>
 
-            <a
-              href="https://www.youtube.com/@shorts_tech_IT"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="YouTube @shorts_tech_IT"
-              title="YouTube"
-              className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[#FF0000] hover:bg-[#FF0000]/10 hover:border-[#FF0000]/40 active:scale-95 transition-all flex items-center justify-center shadow-xs"
-            >
-              <svg className="w-4.5 h-4.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
-              </svg>
-            </a>
+                <a
+                  href="https://www.youtube.com/@shorts_tech_IT"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="YouTube @shorts_tech_IT"
+                  title="YouTube"
+                  className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[#FF0000] hover:bg-[#FF0000]/10 hover:border-[#FF0000]/40 active:scale-95 transition-all flex items-center justify-center shadow-xs"
+                >
+                  <svg className="w-4.5 h-4.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                  </svg>
+                </a>
 
-            <a
-              href="https://t.me/OuLuon"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Telegram OU Luon"
-              title="Telegram"
-              className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[#229ED9] hover:bg-[#229ED9]/10 hover:border-[#229ED9]/40 active:scale-95 transition-all flex items-center justify-center shadow-xs"
-            >
-              <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M20.665 3.717l-17.73 6.837c-1.21.486-1.203 1.161-.222 1.462l4.552 1.42 10.532-6.645c.498-.303.953-.14.579.192l-8.533 7.701h-.002l.002.001-.314 4.692c.46 0 .663-.211.921-.46l2.211-2.15 4.599 3.397c.848.467 1.457.227 1.668-.785l3.019-14.228c.309-1.239-.473-1.8-1.282-1.434z" />
-              </svg>
-            </a>
-          </div>
+                <a
+                  href="https://t.me/OuLuon"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Telegram OU Luon"
+                  title="Telegram"
+                  className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[#229ED9] hover:bg-[#229ED9]/10 hover:border-[#229ED9]/40 active:scale-95 transition-all flex items-center justify-center shadow-xs"
+                >
+                  <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M20.665 3.717l-17.73 6.837c-1.21.486-1.203 1.161-.222 1.462l4.552 1.42 10.532-6.645c.498-.303.953-.14.579.192l-8.533 7.701h-.002l.002.001-.314 4.692c.46 0 .663-.211.921-.46l2.211-2.15 4.599 3.397c.848.467 1.457.227 1.668-.785l3.019-14.228c.309-1.239-.473-1.8-1.282-1.434z" />
+                  </svg>
+                </a>
+              </div>
+            </div>
+          </footer>
         </div>
-      </footer>
+      </div>
 
-      {/* Mobile Bottom Navigation Bar (64px height, Thumb Zone) */}
+      {/* Mobile & Portrait Bottom Navigation Bar (64px height, Thumb Zone) */}
       <nav
         aria-label="ម៉ឺនុយចម្បង"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_-4px_20px_-6px_rgba(0,0,0,0.45)] grid grid-cols-4 items-center px-1"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_-4px_20px_-6px_rgba(0,0,0,0.45)] grid grid-cols-4 items-center px-1"
       >
         <button
           type="button"
