@@ -33,7 +33,7 @@ import {
 } from '../utils/calculations';
 import { toKhmerDigits } from '../utils/khmerCalendar';
 import { UserAvatar } from './UserProfileMenu';
-import angkorWatBanner from '../assets/images/angkor_wat_banner_1795683560244.jpg';
+import cambodianSchoolBanner from '../assets/images/cambodian_school_banner_1796055040564.jpg';
 
 type NavTabTarget = 'attendance' | 'monthly' | 'semester' | 'roster';
 type DashboardChartType = 'line' | 'area' | 'bar' | 'donut';
@@ -227,11 +227,31 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const greeting = getKhmerTimeGreeting(now.getHours());
   const todayIsoDate = formatLocalIsoDate(now);
 
-  const teacherDisplayName =
+  const rawTeacherName =
     userProfile?.displayName?.trim() ||
     settings.teacherName?.trim() ||
     user?.displayName?.trim() ||
-    (user ? 'គណនីគ្រូបន្ទុកថ្នាក់' : 'សូមស្វាគមន៍');
+    '';
+
+  const teacherHonorific =
+    userProfile?.gender === 'ប្រុស'
+      ? 'លោកគ្រូ '
+      : userProfile?.gender === 'ស្រី'
+      ? 'អ្នកគ្រូ '
+      : '';
+
+  const isGenericName =
+    rawTeacherName === 'គណនីគ្រូបន្ទុកថ្នាក់' ||
+    rawTeacherName === 'សូមស្វាគមន៍';
+  const hasHonorific = /^(លោកគ្រូ|អ្នកគ្រូ)/.test(rawTeacherName);
+
+  const teacherDisplayName = rawTeacherName
+    ? isGenericName || hasHonorific
+      ? rawTeacherName
+      : `${teacherHonorific}${rawTeacherName}`
+    : user
+    ? 'គណនីគ្រូបន្ទុកថ្នាក់'
+    : 'សូមស្វាគមន៍';
 
   const schoolDisplayName = settings.schoolName?.trim() || 'សាលាបឋមសិក្សា';
   const classDisplayName = settings.className?.trim() || 'មិនទាន់កំណត់ថ្នាក់';
@@ -791,18 +811,18 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     <div className="space-y-5">
       {/* 1. Top Hero Card: Teacher Greeting Banner + School Metadata */}
       <section className="surface-card rounded-2xl overflow-hidden">
-        {/* Deep Blue Angkor Banner */}
-        <div className="relative overflow-hidden bg-[#0e2757] px-4 sm:px-6 py-5 sm:py-6">
+        {/* Deep Blue Cambodian School Campus Banner */}
+        <div className="relative overflow-hidden bg-[#0c2352] px-4 sm:px-6 py-6 sm:py-8 min-h-[126px] sm:min-h-[164px] flex items-center">
           <img
-            src={angkorWatBanner}
+            src={cambodianSchoolBanner}
             alt=""
             aria-hidden="true"
             referrerPolicy="no-referrer"
-            className="pointer-events-none absolute inset-0 w-full h-full object-cover object-[78%_38%] sm:object-[72%_36%] select-none"
+            className="pointer-events-none absolute right-0 top-0 bottom-0 w-[86%] sm:w-[66%] md:w-[60%] lg:w-[54%] h-full object-cover object-[68%_54%] select-none"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0c2352]/92 via-[#123678]/65 to-[#1a499e]/20"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0c2352] from-16% sm:from-35% md:from-41% lg:from-47% via-[#123678]/65 via-55% lg:via-68% to-[#1a499e]/15"
           />
 
           <div className="relative z-10 flex items-center gap-3.5 sm:gap-4">

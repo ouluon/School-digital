@@ -330,7 +330,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   maxLength={PROFILE_LIMITS.DISPLAY_NAME_MAX}
-                  placeholder="ឧ. លោកគ្រូ អ៊ូ លួន"
+                  placeholder="ឧ. អ៊ូ លួន"
                   required
                   disabled={isSaving}
                   className="w-full min-h-[44px] pl-9 pr-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
@@ -373,8 +373,8 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                 className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 text-sm text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
                 <option value="">មិនបញ្ជាក់</option>
-                <option value="ប្រុស">ប្រុស</option>
-                <option value="ស្រី">ស្រី</option>
+                <option value="ប្រុស">ប្រុស (លោកគ្រូ)</option>
+                <option value="ស្រី">ស្រី (អ្នកគ្រូ)</option>
               </select>
             </label>
 
