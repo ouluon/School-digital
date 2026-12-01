@@ -48,6 +48,7 @@ import {
   computeMonthlyAttendanceReportStats,
   computeStudentAttendanceSummary,
   getMonthCalendarDays,
+  hasManualAttendanceMonthOverride,
 } from '../utils/calculations';
 import {
   formatKhmerOfficialDate,
@@ -84,7 +85,7 @@ interface AttendanceTabProps {
   onChangeMark: (studentId: string, day: number, mark: AttendanceMark) => void;
   onChangeLeaveReason: (studentId: string, day: number, reason: string) => void;
   onClearDayAllPresent: (day: number) => void;
-  onChangeMonthYear: (month: number, year: number) => void;
+  onChangeMonthYear: (month: number, year: number, isAutoRollover?: boolean) => void;
 }
 
 export const AttendanceTab: React.FC<AttendanceTabProps> = ({
@@ -108,10 +109,34 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
     [activeYear, activeMonth]
   );
 
-  const today = new Date();
-  const todayDate = today.getDate();
-  const todayMonth = today.getMonth() + 1;
-  const todayYear = today.getFullYear();
+  const [nowDateObj, setNowDateObj] = useState<Date>(() => new Date());
+  useEffect(() => {
+    const syncClock = () => {
+      const fresh = new Date();
+      setNowDateObj((prev) =>
+        prev.getFullYear() === fresh.getFullYear() &&
+        prev.getMonth() === fresh.getMonth() &&
+        prev.getDate() === fresh.getDate()
+          ? prev
+          : fresh
+      );
+    };
+    const timer = window.setInterval(syncClock, 30_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncClock();
+    };
+    window.addEventListener('focus', syncClock);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', syncClock);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
+  const todayDate = nowDateObj.getDate();
+  const todayMonth = nowDateObj.getMonth() + 1;
+  const todayYear = nowDateObj.getFullYear();
   const isCurrentMonthYear =
     todayMonth === activeMonth && todayYear === activeYear;
 
@@ -164,6 +189,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
         ? prevMonthCal.slice(-leadingFromMonday).map((d) => ({
             ...d,
             isPrevMonth: true as const,
+            isNextMonth: false as const,
             month: prevMonth,
             year: prevYear,
           }))
@@ -171,14 +197,53 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
     const currentMonthDays = calendarDays.map((d) => ({
       ...d,
       isPrevMonth: false as const,
+      isNextMonth: false as const,
       month: activeMonth,
       year: activeYear,
     }));
-    return [...leadingPrevDays, ...currentMonthDays];
+    const nextMonth = activeMonth === 12 ? 1 : activeMonth + 1;
+    const nextYear = activeMonth === 12 ? activeYear + 1 : activeYear;
+    const lastWeekday = calendarDays[calendarDays.length - 1]?.weekdayIndex ?? 0;
+    const remainingWeekDays = (7 - lastWeekday) % 7;
+    const trailingCount = Math.max(remainingWeekDays, 7);
+    const nextMonthCal = getMonthCalendarDays(nextYear, nextMonth);
+    const trailingNextDays = nextMonthCal.slice(0, trailingCount).map((d) => ({
+      ...d,
+      isPrevMonth: false as const,
+      isNextMonth: true as const,
+      month: nextMonth,
+      year: nextYear,
+    }));
+    return [...leadingPrevDays, ...currentMonthDays, ...trailingNextDays];
   }, [calendarDays, activeMonth, activeYear]);
 
   const shouldAlignDayLeftRef = useRef(true);
   const pendingSelectDayRef = useRef<number | null>(null);
+  const prevRealYmRef = useRef<number>(todayYear * 12 + todayMonth);
+
+  useEffect(() => {
+    const realYm = todayYear * 12 + todayMonth;
+    const activeYm = activeYear * 12 + activeMonth;
+    const realMonthChanged = prevRealYmRef.current !== realYm;
+    prevRealYmRef.current = realYm;
+
+    if (
+      activeYm < realYm &&
+      (realMonthChanged || !hasManualAttendanceMonthOverride(user?.uid, nowDateObj))
+    ) {
+      pendingSelectDayRef.current = todayDate;
+      onChangeMonthYear(todayMonth, todayYear, true);
+    }
+  }, [
+    todayYear,
+    todayMonth,
+    todayDate,
+    activeYear,
+    activeMonth,
+    user?.uid,
+    nowDateObj,
+    onChangeMonthYear,
+  ]);
 
   useEffect(() => {
     shouldAlignDayLeftRef.current = true;
@@ -236,6 +301,24 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
       ),
     [officialHolidays, customEntries, activeYear, user?.uid]
   );
+
+  const prevMonthHolidays = useMemo(() => {
+    if (activeMonth !== 1) return holidays;
+    return mergeWithCustomHolidays(
+      getInitialCambodiaHolidays(activeYear - 1),
+      user?.uid ? customEntries : [],
+      activeYear - 1
+    );
+  }, [activeMonth, activeYear, holidays, customEntries, user?.uid]);
+
+  const nextMonthHolidays = useMemo(() => {
+    if (activeMonth !== 12) return holidays;
+    return mergeWithCustomHolidays(
+      getInitialCambodiaHolidays(activeYear + 1),
+      user?.uid ? customEntries : [],
+      activeYear + 1
+    );
+  }, [activeMonth, activeYear, holidays, customEntries, user?.uid]);
 
   const handleRefreshHolidays = () => {
     setIsLoadingHolidays(true);
@@ -404,8 +487,8 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   );
 
   const officialFooterDate = useMemo(
-    () => formatKhmerOfficialDate(new Date()),
-    []
+    () => formatKhmerOfficialDate(nowDateObj),
+    [nowDateObj]
   );
   const pad2Stat = (n: number) => String(n).padStart(2, '0');
   const locationSolarLine = settings.schoolName?.trim()
@@ -500,7 +583,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                       <span
                         className={
                           activeHoliday.isCustom && !activeHoliday.hasOfficialHoliday
-                            ? 'text-violet-700 dark:text-violet-400'
+                            ? 'text-orange-600 dark:text-orange-400'
                             : 'text-rose-700 dark:text-rose-400'
                         }
                       >
@@ -538,19 +621,35 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                 ariaLabel={`ជ្រើសរើសថ្ងៃក្នុងខែ${monthLabel}`}
               >
                 {stripDays.map((d) => {
-                  const isSelected = !d.isPrevMonth && d.day === activeDay;
+                  const isOtherMonth = d.isPrevMonth || d.isNextMonth;
+                  const isSelected = !isOtherMonth && d.day === activeDay;
                   const isToday =
-                    !d.isPrevMonth && isCurrentMonthYear && d.day === todayDate;
-                  const holiday = !d.isPrevMonth
-                    ? getHolidayByDate(holidays, d.year, d.month, d.day)
-                    : undefined;
+                    d.day === todayDate &&
+                    d.month === todayMonth &&
+                    d.year === todayYear;
+                  const tileHolidays = d.isPrevMonth
+                    ? prevMonthHolidays
+                    : d.isNextMonth
+                    ? nextMonthHolidays
+                    : holidays;
+                  const holiday = getHolidayByDate(
+                    tileHolidays,
+                    d.year,
+                    d.month,
+                    d.day
+                  );
                   const isCustomOnly = Boolean(
                     holiday?.isCustom && !holiday.hasOfficialHoliday
                   );
                   const isHolyDay = isKhmerBuddhistHolyDay(
                     new Date(d.year, d.month - 1, d.day)
                   );
+                  const tileMonthLabel =
+                    isOtherMonth
+                      ? `ខែ${KHMER_MONTHS.find((m) => m.value === d.month)?.label || ''}`
+                      : '';
                   const buttonTitle = [
+                    tileMonthLabel,
                     isToday ? 'ថ្ងៃបច្ចុប្បន្ន' : '',
                     holiday
                       ? holiday.khmerName
@@ -564,16 +663,16 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
 
                   let tileClass =
                     'bg-slate-50/85 dark:bg-slate-800/85 text-slate-800 dark:text-slate-200 border-slate-200/75 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500';
-                  if (d.isPrevMonth) {
+                  if (isOtherMonth) {
                     tileClass =
-                      'bg-slate-50/60 dark:bg-slate-800/45 text-slate-400 dark:text-slate-500 border-slate-100 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800';
+                      'bg-slate-50/60 dark:bg-slate-800/45 text-slate-400 dark:text-slate-500 border-slate-100 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#0c2352] dark:hover:text-blue-300';
                   } else if (isSelected) {
                     if (d.isSunday) {
                       tileClass =
                         'bg-gradient-to-b from-red-500 to-red-600 text-white border-red-600 shadow-sm';
                     } else if (isCustomOnly) {
                       tileClass =
-                        'bg-gradient-to-b from-violet-500 to-violet-600 text-white border-violet-600 shadow-sm';
+                        'bg-gradient-to-b from-orange-400 to-orange-500 text-white border-orange-500 shadow-sm';
                     } else if (holiday) {
                       tileClass =
                         'bg-gradient-to-b from-rose-500 to-rose-600 text-white border-rose-600 shadow-sm';
@@ -586,7 +685,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                       'bg-red-50/90 dark:bg-red-950/45 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800/70 hover:bg-red-100 dark:hover:bg-red-900/50';
                   } else if (isCustomOnly) {
                     tileClass =
-                      'bg-violet-50/95 dark:bg-violet-950/45 text-violet-700 dark:text-violet-300 border-violet-300 dark:border-violet-800/70 hover:bg-violet-100 dark:hover:bg-violet-900/50';
+                      'bg-orange-50/95 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-800/70 hover:bg-orange-100 dark:hover:bg-orange-900/50';
                   } else if (holiday) {
                     tileClass =
                       'bg-rose-50/95 dark:bg-rose-950/45 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800/70 hover:bg-rose-100 dark:hover:bg-rose-900/50';
@@ -600,7 +699,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                     dotClass = isSelected
                       ? 'bg-white'
                       : isCustomOnly
-                      ? 'bg-violet-500 dark:bg-violet-400'
+                      ? 'bg-orange-400 dark:bg-orange-400'
                       : 'bg-rose-500 dark:bg-rose-400';
                   } else if (isHolyDay) {
                     dotClass = isSelected
@@ -614,10 +713,10 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                     <button
                       key={`${d.year}-${d.month}-${d.day}`}
                       data-day={d.day}
-                      data-current-month={d.isPrevMonth ? 'false' : 'true'}
+                      data-current-month={isOtherMonth ? 'false' : 'true'}
                       type="button"
                       onClick={() => {
-                        if (d.isPrevMonth) {
+                        if (isOtherMonth) {
                           pendingSelectDayRef.current = d.day;
                           onChangeMonthYear(d.month, d.year);
                         } else {
@@ -1017,7 +1116,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                           d.isSunday
                             ? 'bg-red-600 text-white'
                             : isCustomOnly
-                            ? 'bg-violet-100 dark:bg-violet-950/70 text-violet-900 dark:text-violet-200'
+                            ? 'bg-orange-100/85 dark:bg-orange-950/60 text-orange-900 dark:text-orange-200'
                             : holiday
                             ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-900 dark:text-rose-200'
                             : ''
@@ -1054,7 +1153,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                           d.isSunday
                             ? 'bg-red-600 text-white'
                             : isCustomOnly
-                            ? 'bg-violet-100 dark:bg-violet-950/70 text-violet-900 dark:text-violet-200'
+                            ? 'bg-orange-100/85 dark:bg-orange-950/60 text-orange-900 dark:text-orange-200'
                             : holiday
                             ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-900 dark:text-rose-200'
                             : ''
@@ -1134,7 +1233,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                                 : mark === 'អច្ប'
                                 ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 cursor-pointer'
                                 : isCustomOnly
-                                ? 'bg-violet-50/75 dark:bg-violet-950/45 text-violet-800 dark:text-violet-300 cursor-pointer hover:bg-violet-100/70 dark:hover:bg-violet-900/50'
+                                ? 'bg-orange-50/80 dark:bg-orange-950/40 text-orange-800 dark:text-orange-300 cursor-pointer hover:bg-orange-100/70 dark:hover:bg-orange-900/50'
                                 : holiday
                                 ? 'bg-rose-50/75 dark:bg-rose-950/45 text-rose-800 dark:text-rose-300 cursor-pointer hover:bg-rose-100/70 dark:hover:bg-rose-900/50'
                                 : 'cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-950/50'
@@ -1213,7 +1312,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                           d.isSunday
                             ? 'bg-red-600 text-white'
                             : isCustomOnly
-                            ? 'bg-violet-100 dark:bg-violet-950/70 text-violet-900 dark:text-violet-200'
+                            ? 'bg-orange-100/85 dark:bg-orange-950/60 text-orange-900 dark:text-orange-200'
                             : holiday
                             ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-900 dark:text-rose-200'
                             : ''

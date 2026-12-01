@@ -99,7 +99,8 @@ import {
 import { UserProfileProvider } from './contexts/UserProfileContext';
 import {
   getCalendarYearForAcademicMonth,
-  parseAcademicYear,
+  hasManualAttendanceMonthOverride,
+  setManualAttendanceMonthOverride,
 } from './utils/calculations';
 import { DashboardTab } from './components/DashboardTab';
 import { AttendanceTab } from './components/AttendanceTab';
@@ -214,7 +215,10 @@ function createSignedOutDraft(): DraftState {
   };
 }
 
-function normalizeLoadedSettings(rawSettings: Partial<ClassSettings> | undefined): ClassSettings {
+function normalizeLoadedSettings(
+  rawSettings: Partial<ClassSettings> | undefined,
+  uid?: string | null
+): ClassSettings {
   const s = rawSettings || {};
   const baseMonth = typeof s.month === 'number' ? s.month : DEFAULT_SETTINGS.month;
   const baseYear = typeof s.year === 'number' ? s.year : DEFAULT_SETTINGS.year;
@@ -253,6 +257,18 @@ function normalizeLoadedSettings(rawSettings: Partial<ClassSettings> | undefined
       ? s.semester2Months
       : DEFAULT_SEMESTER_2_MONTHS,
   };
+  const now = new Date();
+  const nowYear = now.getFullYear();
+  const nowMonth = now.getMonth() + 1;
+  const attMonthVal = normalized.attendanceMonth ?? nowMonth;
+  const attYearVal = normalized.attendanceYear ?? nowYear;
+  if (
+    attYearVal * 12 + attMonthVal < nowYear * 12 + nowMonth &&
+    !hasManualAttendanceMonthOverride(uid, now)
+  ) {
+    normalized.attendanceMonth = nowMonth;
+    normalized.attendanceYear = nowYear;
+  }
   if (Object.keys(cleanCustomLabels).length > 0) {
     normalized.customSubjectLabels = cleanCustomLabels;
   } else {
@@ -292,7 +308,7 @@ function loadDraft(uid?: string | null, authedUser?: User | null): DraftState {
         return createSignedOutDraft();
       }
       return {
-        settings: normalizeLoadedSettings(parsed.settings),
+        settings: normalizeLoadedSettings(parsed.settings, uid),
         students: Array.isArray(parsed.students)
           ? parsed.students
           : uid
@@ -911,7 +927,10 @@ export default function App() {
           const localTime = workingDraft.updatedAt || 0;
           if (!workingDraft.hasLocalRecord || cloudGradebook.updatedAtMs > localTime) {
             const mergedFromCloud: DraftState = {
-              settings: normalizeLoadedSettings(cloudGradebook.settings),
+              settings: normalizeLoadedSettings(
+                cloudGradebook.settings,
+                authedUser.uid
+              ),
               students:
                 cloudGradebook.students.length > 0
                   ? cloudGradebook.students
@@ -1101,8 +1120,14 @@ export default function App() {
               const curAttKey = getMonthKey(curAttPeriod.year, curAttPeriod.month);
               const curMonKey = getMonthKey(curMonPeriod.year, curMonPeriod.month);
 
+              const nowForFocus = new Date();
+              const isCurAttAtOrAheadOfToday =
+                curAttPeriod.year * 12 + curAttPeriod.month >=
+                nowForFocus.getFullYear() * 12 + (nowForFocus.getMonth() + 1);
               const nextAttFocus =
-                attKeys.length > 0 && !loadedResult.attendanceByMonth[curAttKey]
+                !isCurAttAtOrAheadOfToday &&
+                attKeys.length > 0 &&
+                !loadedResult.attendanceByMonth[curAttKey]
                   ? parseMonthKey(attKeys[attKeys.length - 1])
                   : null;
               const nextMonFocus =
@@ -3029,34 +3054,15 @@ export default function App() {
             onChangeMark={handleChangeAttendanceMark}
             onChangeLeaveReason={handleChangeLeaveReason}
             onClearDayAllPresent={handleClearDayAllPresent}
-            onChangeMonthYear={(month, year) => {
-              setSettings((prev) => {
-                const curAtt = getAttendanceMonthYear(prev);
-                if (month !== curAtt.month && year === curAtt.year) {
-                  const { startYear, endYear } = parseAcademicYear(
-                    prev.academicYear,
-                    curAtt.year
-                  );
-                  const mappedYear =
-                    curAtt.year === startYear || curAtt.year === endYear
-                      ? getCalendarYearForAcademicMonth(
-                          prev.academicYear,
-                          month,
-                          curAtt.year
-                        )
-                      : year;
-                  return {
-                    ...prev,
-                    attendanceMonth: month,
-                    attendanceYear: mappedYear,
-                  };
-                }
-                return {
-                  ...prev,
-                  attendanceMonth: month,
-                  attendanceYear: year,
-                };
-              });
+            onChangeMonthYear={(month, year, isAutoRollover = false) => {
+              if (!isAutoRollover) {
+                setManualAttendanceMonthOverride(user?.uid, month, year);
+              }
+              setSettings((prev) => ({
+                ...prev,
+                attendanceMonth: month,
+                attendanceYear: year,
+              }));
               markDataEdited(false);
             }}
           />

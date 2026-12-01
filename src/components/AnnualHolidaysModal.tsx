@@ -268,10 +268,10 @@ export const AnnualHolidaysModal: React.FC<AnnualHolidaysModalProps> = ({
           {user && user.emailVerified && showAddForm && (
             <form
               onSubmit={handleSubmitCustom}
-              className="border border-violet-200 dark:border-violet-800/70 bg-violet-50/60 dark:bg-violet-950/35 rounded-2xl p-3.5 sm:p-4 space-y-3"
+              className="border border-orange-200 dark:border-orange-800/70 bg-orange-50/60 dark:bg-orange-950/35 rounded-2xl p-3.5 sm:p-4 space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs sm:text-sm font-bold text-violet-950 dark:text-violet-200">
+                <span className="text-xs sm:text-sm font-bold text-orange-950 dark:text-orange-200">
                   បន្ថែមថ្ងៃឈប់ផ្សេងទៀត (ក្រៅពីថ្ងៃបុណ្យជាតិ)
                 </span>
                 <button
@@ -283,7 +283,7 @@ export const AnnualHolidaysModal: React.FC<AnnualHolidaysModalProps> = ({
                 </button>
               </div>
 
-              <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/90 dark:bg-slate-800/90 border border-violet-200/80 dark:border-violet-800/60 text-[11px] text-slate-700 dark:text-slate-300">
+              <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/90 dark:bg-slate-800/90 border border-orange-200/80 dark:border-orange-800/60 text-[11px] text-slate-700 dark:text-slate-300">
                 <UserAvatar user={user} sizeClass="w-5 h-5" textClass="text-[10px]" />
                 <span className="truncate">
                   កត់ត្រាក្នុងគណនី៖{' '}
@@ -309,7 +309,7 @@ export const AnnualHolidaysModal: React.FC<AnnualHolidaysModalProps> = ({
                     }}
                     required
                     disabled={isSavingCustom}
-                    className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono-num text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-600"
+                    className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono-num text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-orange-500"
                   />
                 </label>
                 <label className="block space-y-1 min-w-0">
@@ -322,7 +322,7 @@ export const AnnualHolidaysModal: React.FC<AnnualHolidaysModalProps> = ({
                     min={startDate}
                     onChange={(e) => setEndDate(e.target.value)}
                     disabled={isSavingCustom}
-                    className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono-num text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-600"
+                    className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono-num text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-orange-500"
                   />
                 </label>
               </div>
@@ -340,7 +340,7 @@ export const AnnualHolidaysModal: React.FC<AnnualHolidaysModalProps> = ({
                     placeholder="ឧ. វិស្សមកាលតូច, ប្រជុំគណៈគ្រប់គ្រង, កម្មវិធីសាលា..."
                     required
                     disabled={isSavingCustom}
-                    className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-600"
+                    className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-orange-500"
                   />
                 </label>
                 <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
@@ -350,7 +350,7 @@ export const AnnualHolidaysModal: React.FC<AnnualHolidaysModalProps> = ({
                       type="button"
                       disabled={isSavingCustom}
                       onClick={() => setTitle(preset)}
-                      className="px-2.5 py-1 rounded-lg border border-violet-200 dark:border-violet-800 bg-white dark:bg-slate-800 text-[11px] font-medium text-violet-800 dark:text-violet-300 hover:bg-violet-100/70 dark:hover:bg-violet-900/50 transition-colors"
+                      className="px-2.5 py-1 rounded-lg border border-orange-200 dark:border-orange-800 bg-white dark:bg-slate-800 text-[11px] font-medium text-orange-800 dark:text-orange-300 hover:bg-orange-100/70 dark:hover:bg-orange-900/50 transition-colors"
                     >
                       + {preset}
                     </button>
@@ -380,8 +380,8 @@ export const AnnualHolidaysModal: React.FC<AnnualHolidaysModalProps> = ({
 
           {/* User-Added Custom Holidays List (Authenticated User Only) */}
           {user && customForYear.length > 0 && (
-            <div className="border border-violet-200 dark:border-violet-800/70 rounded-2xl overflow-hidden bg-white dark:bg-slate-900">
-              <div className="px-3.5 py-2 bg-violet-50 dark:bg-violet-950/50 border-b border-violet-200 dark:border-violet-800/70 flex items-center justify-between gap-2 text-xs font-bold text-violet-900 dark:text-violet-200">
+            <div className="border border-orange-200 dark:border-orange-800/70 rounded-2xl overflow-hidden bg-white dark:bg-slate-900">
+              <div className="px-3.5 py-2 bg-orange-50 dark:bg-orange-950/50 border-b border-orange-200 dark:border-orange-800/70 flex items-center justify-between gap-2 text-xs font-bold text-orange-900 dark:text-orange-200">
                 <span className="truncate">
                   ថ្ងៃឈប់ផ្សេងទៀតរបស់គណនីនេះ ({year})
                 </span>
@@ -408,7 +408,7 @@ export const AnnualHolidaysModal: React.FC<AnnualHolidaysModalProps> = ({
                         }}
                         className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
                       >
-                        <span className="px-2 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/60 border border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 text-xs font-bold font-mono-num shrink-0">
+                        <span className="px-2 py-1 rounded-lg bg-orange-50 dark:bg-orange-950/60 border border-orange-200 dark:border-orange-800 text-orange-700 dark:text-orange-300 text-xs font-bold font-mono-num shrink-0">
                           {dNum} {monthLbl}
                         </span>
                         <span className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
@@ -468,7 +468,7 @@ export const AnnualHolidaysModal: React.FC<AnnualHolidaysModalProps> = ({
                         className={`px-3.5 py-2.5 flex items-center justify-between gap-2 transition-colors ${
                           isCurrentDay
                             ? isCustomOnly
-                              ? 'bg-violet-50/90 dark:bg-violet-950/50'
+                              ? 'bg-orange-50/90 dark:bg-orange-950/50'
                               : 'bg-rose-50/90 dark:bg-rose-950/50'
                             : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
                         }`}
@@ -486,7 +486,7 @@ export const AnnualHolidaysModal: React.FC<AnnualHolidaysModalProps> = ({
                               weekdayIdx === 0
                                 ? 'bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-800/70 text-red-700 dark:text-red-300'
                                 : isCustomOnly
-                                ? 'bg-violet-50 dark:bg-violet-950/50 border-violet-200 dark:border-violet-800/70 text-violet-700 dark:text-violet-300'
+                                ? 'bg-orange-50 dark:bg-orange-950/50 border-orange-200 dark:border-orange-800/70 text-orange-700 dark:text-orange-300'
                                 : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300'
                             }`}
                           >

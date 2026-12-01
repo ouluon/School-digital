@@ -85,6 +85,46 @@ export function getMonthCalendarDays(year: number, month: number): CalendarDay[]
   return days;
 }
 
+const ATT_MANUAL_MONTH_OVERRIDE_PREFIX = 'khmer_classbook_att_manual_month_v1_';
+
+function getCurrentCalendarYearMonthKey(now: Date = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+export function hasManualAttendanceMonthOverride(
+  uid?: string | null,
+  now: Date = new Date()
+): boolean {
+  try {
+    const key = `${ATT_MANUAL_MONTH_OVERRIDE_PREFIX}${uid || 'guest'}`;
+    return localStorage.getItem(key) === getCurrentCalendarYearMonthKey(now);
+  } catch {
+    return false;
+  }
+}
+
+export function setManualAttendanceMonthOverride(
+  uid: string | null | undefined,
+  month: number,
+  year: number,
+  now: Date = new Date()
+): void {
+  try {
+    const key = `${ATT_MANUAL_MONTH_OVERRIDE_PREFIX}${uid || 'guest'}`;
+    const nowYear = now.getFullYear();
+    const nowMonth = now.getMonth() + 1;
+    if (year * 12 + month < nowYear * 12 + nowMonth) {
+      localStorage.setItem(key, getCurrentCalendarYearMonthKey(now));
+    } else {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function computeLetterGrade(average: number, maxScore: 10 | 100): string {
   const ratio = maxScore === 100 ? average / 10 : average;
   if (ratio >= 9) return 'A';

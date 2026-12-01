@@ -389,7 +389,7 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
                 'bg-[#0c2352] dark:bg-[#163b82] text-white font-bold shadow-sm';
             } else if (holiday) {
               circleClass = isCustomOnly
-                ? `bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 font-semibold ${
+                ? `bg-orange-100 dark:bg-orange-950/55 text-orange-700 dark:text-orange-300 font-semibold ${
                     isToday ? 'ring-2 ring-[#0c2352] dark:ring-blue-400' : ''
                   }`
                 : `bg-rose-100/90 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-semibold ${
@@ -481,7 +481,7 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
                 <span
                   className={`font-semibold ${
                     selectedHoliday.isCustom && !selectedHoliday.hasOfficialHoliday
-                      ? 'text-violet-700 dark:text-violet-300'
+                      ? 'text-orange-700 dark:text-orange-300'
                       : 'text-rose-700 dark:text-rose-300'
                   }`}
                 >
@@ -603,7 +603,7 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
           {showAddForm && user && user.emailVerified && (
             <form
               onSubmit={handleSubmitCustom}
-              className="rounded-xl border border-violet-200 dark:border-violet-800/70 bg-white dark:bg-slate-900 p-3.5 space-y-3"
+              className="rounded-xl border border-orange-200 dark:border-orange-800/70 bg-white dark:bg-slate-900 p-3.5 space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -746,7 +746,7 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
                     <div
                       className={`w-11 h-11 rounded-xl border flex flex-col items-center justify-center shrink-0 ${
                         isCustomOnly
-                          ? 'bg-violet-50 dark:bg-violet-950/50 border-violet-200/80 dark:border-violet-800/70 text-violet-700 dark:text-violet-300'
+                          ? 'bg-orange-50 dark:bg-orange-950/50 border-orange-200/80 dark:border-orange-800/70 text-orange-700 dark:text-orange-300'
                           : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200/80 dark:border-rose-800/70 text-rose-600 dark:text-rose-300'
                       }`}
                     >
