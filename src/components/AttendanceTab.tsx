@@ -465,7 +465,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
             onClick={() => setViewMode('mobile')}
             className={`min-h-[58px] px-3 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer ${
               viewMode === 'mobile'
-                ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-500 shadow-sm'
+                ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
                 : 'bg-slate-50/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
@@ -480,7 +480,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
             onClick={() => setViewMode('sheet')}
             className={`min-h-[58px] px-3 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer ${
               viewMode === 'sheet'
-                ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-500 shadow-sm'
+                ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
                 : 'bg-slate-50/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >

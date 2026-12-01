@@ -893,7 +893,7 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                       onClick={() => setSelectedSubKey(sub.key)}
                       className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold border transition-all duration-150 active:scale-95 whitespace-nowrap ${
                         selectedSubKey === sub.key
-                          ? 'bg-slate-900 text-white border-slate-900 shadow-sm dark:bg-emerald-500 dark:text-slate-950 dark:border-emerald-300 dark:shadow-[0_2px_12px_-2px_rgba(16,185,129,0.5)]'
+                          ? 'bg-[#0c2352] text-white border-[#0c2352] shadow-sm dark:bg-[#163b82] dark:text-white dark:border-blue-400/70'
                           : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800'
                       }`}
                     >
@@ -919,7 +919,7 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                         onClick={() => setSelectedSubKey(annualKey)}
                         className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold border transition-all duration-150 active:scale-95 whitespace-nowrap ${
                           selectedSubKey === annualKey
-                            ? 'bg-slate-900 text-white border-slate-900 shadow-sm dark:bg-emerald-500 dark:text-slate-950 dark:border-emerald-300 dark:shadow-[0_2px_12px_-2px_rgba(16,185,129,0.5)]'
+                            ? 'bg-[#0c2352] text-white border-[#0c2352] shadow-sm dark:bg-[#163b82] dark:text-white dark:border-blue-400/70'
                             : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800'
                         }`}
                       >

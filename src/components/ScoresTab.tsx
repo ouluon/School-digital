@@ -631,7 +631,7 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
             onClick={() => setEntryMode('bySubject')}
             className={`min-h-[58px] px-2 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer ${
               entryMode === 'bySubject'
-                ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-500 shadow-sm'
+                ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
                 : 'bg-slate-50/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
@@ -646,7 +646,7 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
             onClick={() => setEntryMode('byStudent')}
             className={`min-h-[58px] px-2 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer ${
               entryMode === 'byStudent'
-                ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-500 shadow-sm'
+                ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
                 : 'bg-slate-50/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
@@ -661,7 +661,7 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
             onClick={() => setEntryMode('sheet')}
             className={`min-h-[58px] px-2 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer ${
               entryMode === 'sheet'
-                ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-500 shadow-sm'
+                ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
                 : 'bg-slate-50/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
@@ -1130,7 +1130,7 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
                               onClick={() => setDraftMonthlySubjectKey(sub.key)}
                               className={`min-h-[40px] px-3.5 rounded-xl text-xs font-semibold border transition-all active:scale-95 whitespace-nowrap cursor-pointer ${
                                 isActive
-                                  ? 'bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 border-slate-900 dark:border-emerald-400 shadow-xs'
+                                  ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-xs'
                                   : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-500'
                               }`}
                             >
@@ -1250,7 +1250,7 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
                             onClick={() => setDraftSemesterSubKey(sub.key)}
                             className={`min-h-[40px] px-3.5 rounded-xl text-xs font-semibold border transition-all active:scale-95 whitespace-nowrap cursor-pointer ${
                               draftSemesterSubKey === sub.key
-                                ? 'bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 border-slate-900 dark:border-emerald-400 shadow-xs'
+                                ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-xs'
                                 : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-500'
                             }`}
                           >
@@ -1276,7 +1276,7 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
                               onClick={() => setDraftSemesterSubKey(annualKey)}
                               className={`min-h-[40px] px-3.5 rounded-xl text-xs font-semibold border transition-all active:scale-95 whitespace-nowrap cursor-pointer ${
                                 draftSemesterSubKey === annualKey
-                                  ? 'bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 border-slate-900 dark:border-emerald-400 shadow-xs'
+                                  ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-xs'
                                   : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-500'
                               }`}
                             >
