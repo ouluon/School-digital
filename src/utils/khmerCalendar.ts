@@ -157,6 +157,7 @@ export interface KhmerCalendarDate {
   solarMonth: string;
   solarYear: number;
   lunarLine: string;
+  lunarFullBeLine: string;
   solarLine: string;
 }
 
@@ -212,7 +213,9 @@ export function formatKhmerOfficialDate(date: Date = new Date()): KhmerCalendarD
   const sak = KHMER_SAKS[((jsYear % 10) + 10) % 10];
   const solarMonth = KHMER_SOLAR_MONTHS[monthIndex] ?? '';
 
-  const lunarLine = `ថ្ងៃ${weekday} ${toKhmerDigits(lunarDay)}${lunarPhase} ខែ${lunarMonth} ឆ្នាំ${animalYear} ${sak} ព.ស.${toKhmerDigits(displayBe)}`;
+  const lunarBase = `ថ្ងៃ${weekday} ${toKhmerDigits(lunarDay)}${lunarPhase} ខែ${lunarMonth} ឆ្នាំ${animalYear} ${sak}`;
+  const lunarLine = `${lunarBase} ព.ស.${toKhmerDigits(displayBe)}`;
+  const lunarFullBeLine = `${lunarBase} ពុទ្ធសករាជ ${toKhmerDigits(displayBe)}`;
   const solarLine = `ថ្ងៃទី${toKhmerDigits(day)} ខែ${solarMonth} ឆ្នាំ${toKhmerDigits(year)}`;
 
   return {
@@ -227,6 +230,21 @@ export function formatKhmerOfficialDate(date: Date = new Date()): KhmerCalendarD
     solarMonth,
     solarYear: year,
     lunarLine,
+    lunarFullBeLine,
     solarLine,
   };
+}
+
+export function isKhmerBuddhistHolyDay(date: Date): boolean {
+  const info = formatKhmerOfficialDate(date);
+  if (info.lunarDay === 8 || info.lunarDay === 15) return true;
+  if (info.lunarDay === 14 && info.lunarPhase === 'រោច') {
+    const nextDay = new Date(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate() + 1
+    );
+    return formatKhmerOfficialDate(nextDay).lunarDay === 1;
+  }
+  return false;
 }

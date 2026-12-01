@@ -2,10 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   Calendar,
-  CalendarDays,
   Check,
   CheckCheck,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock3,
@@ -20,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnnualHolidaysModal } from './AnnualHolidaysModal';
+import { AttendanceCalendarView } from './AttendanceCalendarView';
 import { HorizontalScrollStrip } from './HorizontalScrollStrip';
 import {
   CambodiaHoliday,
@@ -50,7 +49,11 @@ import {
   computeStudentAttendanceSummary,
   getMonthCalendarDays,
 } from '../utils/calculations';
-import { formatKhmerOfficialDate, toKhmerDigits } from '../utils/khmerCalendar';
+import {
+  formatKhmerOfficialDate,
+  isKhmerBuddhistHolyDay,
+  toKhmerDigits,
+} from '../utils/khmerCalendar';
 
 const LEAVE_REASON_PRESETS = [
   'ធុរៈគ្រួសារ',
@@ -117,6 +120,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   const [selectedDay, setSelectedDay] = useState<number>(initialDay);
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'mobile' | 'sheet'>('mobile');
+  const [showCalendarView, setShowCalendarView] = useState(false);
   const [officialHolidays, setOfficialHolidays] = useState<CambodiaHoliday[]>(() =>
     getInitialCambodiaHolidays(activeYear)
   );
@@ -148,7 +152,31 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
     setShowMonthModal(false);
   };
 
-  const scrollerDays = calendarDays;
+  const stripDays = useMemo(() => {
+    const firstWeekday = calendarDays[0]?.weekdayIndex ?? 0; // 0=Sun..6=Sat
+    const leadingFromMonday = (firstWeekday + 6) % 7;
+    const prevMonth = activeMonth === 1 ? 12 : activeMonth - 1;
+    const prevYear = activeMonth === 1 ? activeYear - 1 : activeYear;
+    const prevMonthCal =
+      leadingFromMonday > 0 ? getMonthCalendarDays(prevYear, prevMonth) : [];
+    const leadingPrevDays =
+      leadingFromMonday > 0
+        ? prevMonthCal.slice(-leadingFromMonday).map((d) => ({
+            ...d,
+            isPrevMonth: true as const,
+            month: prevMonth,
+            year: prevYear,
+          }))
+        : [];
+    const currentMonthDays = calendarDays.map((d) => ({
+      ...d,
+      isPrevMonth: false as const,
+      month: activeMonth,
+      year: activeYear,
+    }));
+    return [...leadingPrevDays, ...currentMonthDays];
+  }, [calendarDays, activeMonth, activeYear]);
+
   const shouldAlignDayLeftRef = useRef(true);
   const pendingSelectDayRef = useRef<number | null>(null);
 
@@ -293,11 +321,11 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   const activeDay = Math.min(selectedDay, calendarDays.length);
 
   useEffect(() => {
-    if (viewMode !== 'mobile') return;
+    if (viewMode !== 'mobile' || showCalendarView) return;
     const container = dayScrollerRef.current;
     if (!container) return;
     const btn = container.querySelector<HTMLButtonElement>(
-      `button[data-day="${activeDay}"]`
+      `button[data-day="${activeDay}"][data-current-month="true"]`
     );
     if (!btn) return;
     const containerRect = container.getBoundingClientRect();
@@ -307,7 +335,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
 
     if (shouldAlignDayLeftRef.current) {
       shouldAlignDayLeftRef.current = false;
-      container.scrollLeft = btnLeft;
+      container.scrollLeft = activeDay === 1 ? 0 : btnLeft;
       return;
     }
 
@@ -321,7 +349,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
         behavior: 'smooth',
       });
     }
-  }, [activeDay, viewMode, activeMonth, activeYear]);
+  }, [activeDay, viewMode, showCalendarView, activeMonth, activeYear]);
 
   const activeDayInfo = calendarDays[activeDay - 1] || calendarDays[0];
   const activeWeekdayFull =
@@ -332,9 +360,18 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   )}-${String(activeMonth).padStart(2, '0')}-${activeYear}`;
   const monthLabel =
     KHMER_MONTHS.find((m) => m.value === activeMonth)?.label || '';
-  const activeKhmerDateHeader = `${activeWeekdayFull}_${toKhmerDigits(
-    String(activeDay).padStart(2, '0')
+  const activeKhmerDateCardTitle = `ថ្ងៃ${activeWeekdayFull} ${toKhmerDigits(
+    activeDay
   )} ${monthLabel} ${toKhmerDigits(activeYear)}`;
+  const isSelectedToday = isCurrentMonthYear && activeDay === todayDate;
+  const activeDateObj = useMemo(
+    () => new Date(activeYear, activeMonth - 1, activeDay),
+    [activeYear, activeMonth, activeDay]
+  );
+  const activeIsHolyDay = useMemo(
+    () => isKhmerBuddhistHolyDay(activeDateObj),
+    [activeDateObj]
+  );
   const activeHoliday = useMemo(
     () => getHolidayByDate(holidays, activeYear, activeMonth, activeDay),
     [holidays, activeYear, activeMonth, activeDay]
@@ -405,255 +442,306 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
 
   return (
     <div className="w-full min-w-0 space-y-4">
-      {/* Top Toolbar: Month & Holiday Triggers + Entry Mode Bar */}
-      <div className="w-full min-w-0 surface-card rounded-2xl p-3.5 sm:p-4 space-y-3">
-        {/* 1. Month Picker & Annual Holidays Row */}
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-          <div className="space-y-1.5 min-w-0">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
-              ជ្រើសរើសខែ
-            </div>
-            <button
-              type="button"
-              onClick={openMonthPickerModal}
-              aria-label="ជ្រើសរើសខែ"
-              className="w-full min-h-[46px] px-2.5 sm:px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/90 hover:border-blue-300 dark:hover:border-blue-600 transition-colors flex items-center justify-between gap-1.5 cursor-pointer"
-            >
-              <span className="flex items-center gap-2 min-w-0">
-                <Calendar className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                  ខែ{monthLabel}{' '}
-                  <span className="font-mono-num">{activeYear}</span>
-                </span>
-              </span>
-              <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
-            </button>
-          </div>
-
-          <div className="space-y-1.5 min-w-0">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
-              ថ្ងៃឈប់សម្រាកប្រចាំឆ្នាំ
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowAnnualHolidays(true)}
-              aria-label={`ថ្ងៃឈប់សម្រាកប្រចាំឆ្នាំ ${activeYear}`}
-              className="w-full min-h-[46px] px-2.5 sm:px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/90 hover:border-rose-300 dark:hover:border-rose-600 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <CalendarDays className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-              <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                ឈប់សម្រាក <span className="font-mono-num">{activeYear}</span>
-                {monthHolidays.length > 0 && (
-                  <span className="font-mono-num font-bold text-rose-600 dark:text-rose-400">
-                    {' '}
-                    ({monthHolidays.length})
-                  </span>
-                )}
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* 2. Entry Mode Bar (2 Stacked Icon + Label Buttons) */}
-        <div
-          role="group"
-          aria-label="របៀបបញ្ចូលវត្តមាន"
-          className="grid grid-cols-2 gap-2.5 sm:gap-3"
-        >
-          <button
-            type="button"
-            onClick={() => setViewMode('mobile')}
-            className={`min-h-[58px] px-3 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer ${
-              viewMode === 'mobile'
-                ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
-                : 'bg-slate-50/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <Smartphone className="w-4 h-4 shrink-0" />
-            <span className="text-xs sm:text-sm font-semibold whitespace-nowrap">
-              បញ្ចូលរហ័ស
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setViewMode('sheet')}
-            className={`min-h-[58px] px-3 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer ${
-              viewMode === 'sheet'
-                ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
-                : 'bg-slate-50/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <Table2
-              className={`w-4 h-4 shrink-0 ${
-                viewMode === 'sheet' ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'
-              }`}
-            />
-            <span className="text-xs sm:text-sm font-semibold whitespace-nowrap">
-              តារាង Sheet
-            </span>
-          </button>
-        </div>
-      </div>
-
-      {viewMode === 'mobile' ? (
+      {showCalendarView ? (
+        <AttendanceCalendarView
+          user={user}
+          isLoggingIn={isLoggingIn}
+          activeYear={activeYear}
+          activeMonth={activeMonth}
+          activeDay={activeDay}
+          customEntries={customEntries}
+          isSavingCustom={isSavingCustomHoliday}
+          deletingCustomId={deletingCustomId}
+          customError={customHolidayError}
+          onSignIn={onSignIn}
+          onClearCustomError={() => setCustomHolidayError(null)}
+          onAddCustomHoliday={handleAddCustomHoliday}
+          onDeleteCustomHoliday={handleDeleteCustomHoliday}
+          onSelectDate={(yr, mo, dy) => {
+            if (yr !== activeYear || mo !== activeMonth) {
+              pendingSelectDayRef.current = dy;
+              onChangeMonthYear(mo, yr);
+            } else {
+              setSelectedDay(dy);
+            }
+          }}
+          onOpenMonthPicker={openMonthPickerModal}
+          onOpenAnnualHolidays={() => setShowAnnualHolidays(true)}
+          onBack={() => {
+            shouldAlignDayLeftRef.current = true;
+            setShowCalendarView(false);
+          }}
+        />
+      ) : (
         <>
-          {/* Daily Summary 4 Separate Soft-Colored Cards in 1 Row */}
-          <div className="grid grid-cols-4 gap-2 sm:gap-3">
-            <div className="rounded-2xl border border-blue-200/80 dark:border-blue-800/60 bg-blue-50/85 dark:bg-blue-950/35 px-1.5 py-2.5 sm:px-3 sm:py-3 flex flex-col items-center justify-center text-center shadow-xs min-w-0">
-              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-blue-100/90 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-1 shrink-0">
-                <Users className="w-4 h-4" />
-              </span>
-              <span className="text-[11px] sm:text-xs font-semibold text-blue-900/85 dark:text-blue-200 leading-tight truncate max-w-full">
-                សិស្សសរុប
-              </span>
-              <span className="text-base sm:text-xl font-bold font-mono-num text-blue-700 dark:text-blue-300 leading-tight mt-0.5">
-                {students.length}
-              </span>
-            </div>
-
-            <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/85 dark:bg-emerald-950/35 px-1.5 py-2.5 sm:px-3 sm:py-3 flex flex-col items-center justify-center text-center shadow-xs min-w-0">
-              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-100/90 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-1 shrink-0">
-                <UserCheck className="w-4 h-4" />
-              </span>
-              <span className="text-[11px] sm:text-xs font-semibold text-emerald-800 dark:text-emerald-200 leading-tight truncate max-w-full">
-                មករៀន
-              </span>
-              <span className="text-base sm:text-xl font-bold font-mono-num text-emerald-700 dark:text-emerald-300 leading-tight mt-0.5">
-                {isDayOff ? 0 : dailySummary.present}
-              </span>
-            </div>
-
-            <div className="rounded-2xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/85 dark:bg-amber-950/35 px-1.5 py-2.5 sm:px-3 sm:py-3 flex flex-col items-center justify-center text-center shadow-xs min-w-0">
-              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-100/90 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-1 shrink-0">
-                <Clock3 className="w-4 h-4" />
-              </span>
-              <span className="text-[11px] sm:text-xs font-semibold text-amber-800 dark:text-amber-200 leading-tight truncate max-w-full">
-                ច្បាប់/ឈឺ
-              </span>
-              <span className="text-base sm:text-xl font-bold font-mono-num text-amber-700 dark:text-amber-300 leading-tight mt-0.5">
-                {dailySummary.excused}
-              </span>
-            </div>
-
-            <div className="rounded-2xl border border-rose-200/80 dark:border-rose-800/60 bg-rose-50/85 dark:bg-rose-950/35 px-1.5 py-2.5 sm:px-3 sm:py-3 flex flex-col items-center justify-center text-center shadow-xs min-w-0">
-              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-rose-100/90 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-1 shrink-0">
-                <UserX className="w-4 h-4" />
-              </span>
-              <span className="text-[11px] sm:text-xs font-semibold text-rose-800 dark:text-rose-200 leading-tight truncate max-w-full">
-                អត់ច្បាប់
-              </span>
-              <span className="text-base sm:text-xl font-bold font-mono-num text-rose-700 dark:text-rose-300 leading-tight mt-0.5">
-                {dailySummary.unexcused}
-              </span>
-            </div>
-          </div>
-
-          {/* Horizontal Date Scroller */}
-          <div className="w-full min-w-0 surface-card rounded-2xl p-3 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-              <span className="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100">
-                {activeKhmerDateHeader}
-              </span>
-              <div className="flex items-center gap-2 flex-wrap">
-                {activeDayInfo?.isSunday && (
-                  <span className="text-xs font-semibold text-red-600 dark:text-red-400">
-                    ថ្ងៃអាទិត្យ (ឈប់សម្រាក)
-                  </span>
-                )}
-                {activeHoliday && (
-                  <span
-                    className={`text-xs font-semibold ${
-                      activeHoliday.isCustom && !activeHoliday.hasOfficialHoliday
-                        ? 'text-violet-700 dark:text-violet-400'
-                        : 'text-rose-700 dark:text-rose-400'
-                    }`}
-                  >
-                    {activeHoliday.isCustom && !activeHoliday.hasOfficialHoliday
-                      ? 'ថ្ងៃឈប់៖ '
-                      : 'ថ្ងៃឈប់សម្រាក៖ '}
-                    {activeHoliday.khmerName}
-                  </span>
+          {/* Card 1: Date Header + Calendar Trigger + 7-Day Horizontal Strip */}
+          <div className="w-full min-w-0 surface-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {isSelectedToday ? 'ថ្ងៃនេះ' : 'ថ្ងៃដែលបានជ្រើស'}
+                </div>
+                <button
+                  type="button"
+                  onClick={openMonthPickerModal}
+                  title="ជ្រើសរើសខែ និងឆ្នាំ"
+                  className="text-left text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 hover:text-[#0c2352] dark:hover:text-blue-400 transition-colors leading-snug mt-0.5 cursor-pointer"
+                >
+                  {activeKhmerDateCardTitle}
+                </button>
+                {(activeDayInfo?.isSunday || activeHoliday || activeIsHolyDay) && (
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-1 text-[11px] font-semibold">
+                    {activeDayInfo?.isSunday && (
+                      <span className="text-rose-600 dark:text-rose-400">
+                        ថ្ងៃអាទិត្យ (ឈប់សម្រាក)
+                      </span>
+                    )}
+                    {activeHoliday && (
+                      <span
+                        className={
+                          activeHoliday.isCustom && !activeHoliday.hasOfficialHoliday
+                            ? 'text-violet-700 dark:text-violet-400'
+                            : 'text-rose-700 dark:text-rose-400'
+                        }
+                      >
+                        {activeHoliday.isCustom && !activeHoliday.hasOfficialHoliday
+                          ? 'ថ្ងៃឈប់៖ '
+                          : 'ថ្ងៃឈប់សម្រាក៖ '}
+                        {activeHoliday.khmerName}
+                      </span>
+                    )}
+                    {activeIsHolyDay && (
+                      <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                        <span>ថ្ងៃសីល</span>
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
+
+              <button
+                type="button"
+                onClick={() => setShowCalendarView(true)}
+                aria-label="បើកប្រតិទិន"
+                title="ប្រតិទិន និងថ្ងៃឈប់សម្រាក"
+                className="w-11 h-11 rounded-xl bg-blue-50/90 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800/70 text-[#0c2352] dark:text-blue-300 hover:bg-blue-100/80 dark:hover:bg-blue-900/60 flex items-center justify-center shrink-0 transition-colors active:scale-95 cursor-pointer"
+              >
+                <Calendar className="w-5 h-5" />
+              </button>
             </div>
-            <HorizontalScrollStrip
-              scrollerRef={dayScrollerRef}
-              className="pb-1"
-              ariaLabel={`ជ្រើសរើសថ្ងៃក្នុងខែ${monthLabel}`}
-            >
-              {scrollerDays.map((d) => {
-                const isSelected = d.day === activeDay;
-                const isToday = isCurrentMonthYear && d.day === todayDate;
-                const holiday = getHolidayByDate(
-                  holidays,
-                  activeYear,
-                  activeMonth,
-                  d.day
-                );
-                const isCustomOnly = Boolean(
-                  holiday?.isCustom && !holiday.hasOfficialHoliday
-                );
-                const buttonTitle = [
-                  isToday ? 'ថ្ងៃបច្ចុប្បន្ន' : '',
-                  holiday
-                    ? holiday.khmerName
-                    : d.isSunday
-                    ? 'ថ្ងៃអាទិត្យ (ឈប់សម្រាក)'
-                    : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ');
-                return (
-                  <button
-                    key={d.day}
-                    data-day={d.day}
-                    type="button"
-                    onClick={() => setSelectedDay(d.day)}
-                    title={buttonTitle || undefined}
-                    className={`min-w-[46px] min-h-[58px] px-2 py-1.5 rounded-xl flex flex-col items-center justify-center transition-all duration-150 active:scale-95 shrink-0 border relative ${
-                      isSelected
-                        ? d.isSunday
-                          ? 'bg-gradient-to-b from-red-500 to-red-600 text-white border-red-600 shadow-[0_4px_10px_-2px_rgba(220,38,38,0.4)]'
-                          : isCustomOnly
-                          ? 'bg-gradient-to-b from-violet-500 to-violet-600 text-white border-violet-600 shadow-[0_4px_10px_-2px_rgba(124,58,237,0.4)]'
-                          : holiday
-                          ? 'bg-gradient-to-b from-rose-500 to-rose-600 text-white border-rose-600 shadow-[0_4px_10px_-2px_rgba(225,29,72,0.4)]'
-                          : 'btn-primary border-blue-600'
-                        : d.isSunday
-                        ? 'bg-red-50/90 dark:bg-red-950/45 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800/70 hover:bg-red-100 dark:hover:bg-red-900/50'
-                        : isCustomOnly
-                        ? 'bg-violet-50/95 dark:bg-violet-950/45 text-violet-700 dark:text-violet-300 border-violet-300 dark:border-violet-800/70 hover:bg-violet-100 dark:hover:bg-violet-900/50'
-                        : holiday
-                        ? 'bg-rose-50/95 dark:bg-rose-950/45 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800/70 hover:bg-rose-100 dark:hover:bg-rose-900/50'
-                        : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:bg-blue-50/40 dark:hover:bg-blue-950/40'
-                    }`}
-                  >
-                    <span className="text-[11px] font-medium leading-none mb-1">
-                      {d.khmerDay}
-                    </span>
-                    <span className="text-sm font-bold font-mono-num leading-none">
-                      {d.day}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className={`mt-1 w-1.5 h-1.5 rounded-full ${
-                        holiday
-                          ? isSelected
-                            ? 'bg-white'
-                            : isCustomOnly
-                            ? 'bg-violet-500 dark:bg-violet-400'
-                            : 'bg-rose-500 dark:bg-rose-400'
-                          : 'bg-transparent'
-                      }`}
-                    />
-                  </button>
-                );
-              })}
-            </HorizontalScrollStrip>
+
+            {viewMode === 'mobile' && (
+              <HorizontalScrollStrip
+                scrollerRef={dayScrollerRef}
+                className="pb-0.5"
+                ariaLabel={`ជ្រើសរើសថ្ងៃក្នុងខែ${monthLabel}`}
+              >
+                {stripDays.map((d) => {
+                  const isSelected = !d.isPrevMonth && d.day === activeDay;
+                  const isToday =
+                    !d.isPrevMonth && isCurrentMonthYear && d.day === todayDate;
+                  const holiday = !d.isPrevMonth
+                    ? getHolidayByDate(holidays, d.year, d.month, d.day)
+                    : undefined;
+                  const isCustomOnly = Boolean(
+                    holiday?.isCustom && !holiday.hasOfficialHoliday
+                  );
+                  const isHolyDay = isKhmerBuddhistHolyDay(
+                    new Date(d.year, d.month - 1, d.day)
+                  );
+                  const buttonTitle = [
+                    isToday ? 'ថ្ងៃបច្ចុប្បន្ន' : '',
+                    holiday
+                      ? holiday.khmerName
+                      : d.isSunday
+                      ? 'ថ្ងៃអាទិត្យ (ឈប់សម្រាក)'
+                      : '',
+                    isHolyDay ? 'ថ្ងៃសីល' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
+
+                  let tileClass =
+                    'bg-slate-50/85 dark:bg-slate-800/85 text-slate-800 dark:text-slate-200 border-slate-200/75 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500';
+                  if (d.isPrevMonth) {
+                    tileClass =
+                      'bg-slate-50/60 dark:bg-slate-800/45 text-slate-400 dark:text-slate-500 border-slate-100 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800';
+                  } else if (isSelected) {
+                    if (d.isSunday) {
+                      tileClass =
+                        'bg-gradient-to-b from-red-500 to-red-600 text-white border-red-600 shadow-sm';
+                    } else if (isCustomOnly) {
+                      tileClass =
+                        'bg-gradient-to-b from-violet-500 to-violet-600 text-white border-violet-600 shadow-sm';
+                    } else if (holiday) {
+                      tileClass =
+                        'bg-gradient-to-b from-rose-500 to-rose-600 text-white border-rose-600 shadow-sm';
+                    } else {
+                      tileClass =
+                        'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm';
+                    }
+                  } else if (d.isSunday) {
+                    tileClass =
+                      'bg-red-50/90 dark:bg-red-950/45 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800/70 hover:bg-red-100 dark:hover:bg-red-900/50';
+                  } else if (isCustomOnly) {
+                    tileClass =
+                      'bg-violet-50/95 dark:bg-violet-950/45 text-violet-700 dark:text-violet-300 border-violet-300 dark:border-violet-800/70 hover:bg-violet-100 dark:hover:bg-violet-900/50';
+                  } else if (holiday) {
+                    tileClass =
+                      'bg-rose-50/95 dark:bg-rose-950/45 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800/70 hover:bg-rose-100 dark:hover:bg-rose-900/50';
+                  } else if (isToday) {
+                    tileClass =
+                      'bg-blue-50/70 dark:bg-blue-950/40 text-[#0c2352] dark:text-blue-200 border-[#0c2352]/40 dark:border-blue-400/60';
+                  }
+
+                  let dotClass = 'bg-transparent';
+                  if (holiday) {
+                    dotClass = isSelected
+                      ? 'bg-white'
+                      : isCustomOnly
+                      ? 'bg-violet-500 dark:bg-violet-400'
+                      : 'bg-rose-500 dark:bg-rose-400';
+                  } else if (isHolyDay) {
+                    dotClass = isSelected
+                      ? 'bg-amber-300'
+                      : 'bg-amber-500 dark:bg-amber-400';
+                  } else if (isToday && !isSelected) {
+                    dotClass = 'bg-emerald-500';
+                  }
+
+                  return (
+                    <button
+                      key={`${d.year}-${d.month}-${d.day}`}
+                      data-day={d.day}
+                      data-current-month={d.isPrevMonth ? 'false' : 'true'}
+                      type="button"
+                      onClick={() => {
+                        if (d.isPrevMonth) {
+                          pendingSelectDayRef.current = d.day;
+                          onChangeMonthYear(d.month, d.year);
+                        } else {
+                          setSelectedDay(d.day);
+                        }
+                      }}
+                      title={buttonTitle || undefined}
+                      className={`min-w-[44px] w-[calc((100%-36px)/7)] min-h-[60px] px-1 py-1.5 rounded-xl flex flex-col items-center justify-center transition-all duration-150 active:scale-95 shrink-0 border relative cursor-pointer ${tileClass}`}
+                    >
+                      <span className="text-[11px] font-medium leading-none mb-1">
+                        {d.khmerDay}
+                      </span>
+                      <span className="text-sm sm:text-base font-bold leading-none">
+                        {toKhmerDigits(d.day)}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={`mt-1 w-1.5 h-1.5 rounded-full ${dotClass}`}
+                      />
+                    </button>
+                  );
+                })}
+              </HorizontalScrollStrip>
+            )}
           </div>
 
-          {/* Search & Bulk Action */}
+          {/* Card 2: Entry Mode Bar + Daily Summary 4 Soft Cards */}
+          <div className="w-full min-w-0 surface-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+            <div
+              role="group"
+              aria-label="របៀបបញ្ចូលវត្តមាន"
+              className="grid grid-cols-2 gap-2.5 sm:gap-3"
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode('mobile')}
+                className={`min-h-[54px] px-3 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer ${
+                  viewMode === 'mobile'
+                    ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
+                    : 'bg-slate-50/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                <Smartphone className="w-4 h-4 shrink-0" />
+                <span className="text-xs sm:text-sm font-semibold whitespace-nowrap">
+                  បញ្ចូលរហ័ស
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setViewMode('sheet')}
+                className={`min-h-[54px] px-3 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer ${
+                  viewMode === 'sheet'
+                    ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
+                    : 'bg-slate-50/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                <Table2
+                  className={`w-4 h-4 shrink-0 ${
+                    viewMode === 'sheet' ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'
+                  }`}
+                />
+                <span className="text-xs sm:text-sm font-semibold whitespace-nowrap">
+                  តារាង Sheet
+                </span>
+              </button>
+            </div>
+
+            {viewMode === 'mobile' && (
+              <div className="grid grid-cols-4 gap-2 sm:gap-3">
+                <div className="rounded-2xl border border-blue-200/80 dark:border-blue-800/60 bg-blue-50/85 dark:bg-blue-950/35 px-1.5 py-2.5 sm:px-3 sm:py-3 flex flex-col items-center justify-center text-center shadow-xs min-w-0">
+                  <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-blue-100/90 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-1 shrink-0">
+                    <Users className="w-4 h-4" />
+                  </span>
+                  <span className="text-[11px] sm:text-xs font-semibold text-blue-900/85 dark:text-blue-200 leading-tight truncate max-w-full">
+                    សិស្សសរុប
+                  </span>
+                  <span className="text-base sm:text-xl font-bold font-mono-num text-blue-700 dark:text-blue-300 leading-tight mt-0.5">
+                    {students.length}
+                  </span>
+                </div>
+
+                <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/85 dark:bg-emerald-950/35 px-1.5 py-2.5 sm:px-3 sm:py-3 flex flex-col items-center justify-center text-center shadow-xs min-w-0">
+                  <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-100/90 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-1 shrink-0">
+                    <UserCheck className="w-4 h-4" />
+                  </span>
+                  <span className="text-[11px] sm:text-xs font-semibold text-emerald-800 dark:text-emerald-200 leading-tight truncate max-w-full">
+                    មករៀន
+                  </span>
+                  <span className="text-base sm:text-xl font-bold font-mono-num text-emerald-700 dark:text-emerald-300 leading-tight mt-0.5">
+                    {isDayOff ? 0 : dailySummary.present}
+                  </span>
+                </div>
+
+                <div className="rounded-2xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/85 dark:bg-amber-950/35 px-1.5 py-2.5 sm:px-3 sm:py-3 flex flex-col items-center justify-center text-center shadow-xs min-w-0">
+                  <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-100/90 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-1 shrink-0">
+                    <Clock3 className="w-4 h-4" />
+                  </span>
+                  <span className="text-[11px] sm:text-xs font-semibold text-amber-800 dark:text-amber-200 leading-tight truncate max-w-full">
+                    ច្បាប់/ឈឺ
+                  </span>
+                  <span className="text-base sm:text-xl font-bold font-mono-num text-amber-700 dark:text-amber-300 leading-tight mt-0.5">
+                    {dailySummary.excused}
+                  </span>
+                </div>
+
+                <div className="rounded-2xl border border-rose-200/80 dark:border-rose-800/60 bg-rose-50/85 dark:bg-rose-950/35 px-1.5 py-2.5 sm:px-3 sm:py-3 flex flex-col items-center justify-center text-center shadow-xs min-w-0">
+                  <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-rose-100/90 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-1 shrink-0">
+                    <UserX className="w-4 h-4" />
+                  </span>
+                  <span className="text-[11px] sm:text-xs font-semibold text-rose-800 dark:text-rose-200 leading-tight truncate max-w-full">
+                    អត់ច្បាប់
+                  </span>
+                  <span className="text-base sm:text-xl font-bold font-mono-num text-rose-700 dark:text-rose-300 leading-tight mt-0.5">
+                    {dailySummary.unexcused}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {viewMode === 'mobile' ? (
+            <>
+              {/* Search & Bulk Action */}
           <div className="flex flex-col sm:flex-row gap-2.5">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1274,6 +1362,8 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
             </div>
           )}
         </div>
+      )}
+        </>
       )}
 
       {/* Month & Year Picker Bottom-Sheet Modal */}
