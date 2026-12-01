@@ -812,17 +812,17 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       {/* 1. Top Hero Card: Teacher Greeting Banner + School Metadata */}
       <section className="surface-card rounded-2xl overflow-hidden">
         {/* Deep Blue Cambodian School Campus Banner */}
-        <div className="relative overflow-hidden bg-[#0c2352] px-4 sm:px-6 py-6 sm:py-8 min-h-[126px] sm:min-h-[164px] flex items-center">
+        <div className="relative overflow-hidden bg-[#0c2352] px-4 sm:px-6 py-4 sm:py-5 min-h-[104px] sm:min-h-[124px] flex items-center">
           <img
             src={cambodianSchoolBanner}
             alt=""
             aria-hidden="true"
             referrerPolicy="no-referrer"
-            className="pointer-events-none absolute right-0 top-0 bottom-0 w-[86%] sm:w-[66%] md:w-[60%] lg:w-[54%] h-full object-cover object-[68%_54%] select-none"
+            className="pointer-events-none absolute right-0 top-0 bottom-0 w-[78%] sm:w-[58%] md:w-[52%] lg:w-[44%] h-full object-cover object-[68%_54%] select-none"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0c2352] from-16% sm:from-35% md:from-41% lg:from-47% via-[#123678]/65 via-55% lg:via-68% to-[#1a499e]/15"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0c2352] from-24% sm:from-43% md:from-49% lg:from-57% via-[#123678]/65 via-62% lg:via-74% to-[#1a499e]/15"
           />
 
           <div className="relative z-10 flex items-center gap-3.5 sm:gap-4">
