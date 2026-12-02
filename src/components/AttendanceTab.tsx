@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   Calendar,
@@ -146,6 +146,9 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'mobile' | 'sheet'>('mobile');
   const [showCalendarView, setShowCalendarView] = useState(false);
+  const [isCalendarMounted, setIsCalendarMounted] = useState(false);
+  const [isCalendarVisible, setIsCalendarVisible] = useState(false);
+  const calendarCloseTimerRef = useRef<number | null>(null);
   const [officialHolidays, setOfficialHolidays] = useState<CambodiaHoliday[]>(() =>
     getInitialCambodiaHolidays(activeYear)
   );
@@ -165,6 +168,58 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   const [draftYear, setDraftYear] = useState<number>(activeYear);
   const [editingLeaveStudentId, setEditingLeaveStudentId] = useState<string | null>(null);
   const dayScrollerRef = useRef<HTMLDivElement>(null);
+
+  const openCalendarDrawer = useCallback(() => {
+    if (calendarCloseTimerRef.current !== null) {
+      window.clearTimeout(calendarCloseTimerRef.current);
+      calendarCloseTimerRef.current = null;
+    }
+    setShowCalendarView(true);
+    setIsCalendarMounted(true);
+    setIsCalendarVisible(false);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        setIsCalendarVisible(true);
+      });
+    });
+  }, []);
+
+  const closeCalendarDrawer = useCallback(() => {
+    shouldAlignDayLeftRef.current = true;
+    setIsCalendarVisible(false);
+    setShowCalendarView(false);
+    if (calendarCloseTimerRef.current !== null) {
+      window.clearTimeout(calendarCloseTimerRef.current);
+    }
+    calendarCloseTimerRef.current = window.setTimeout(() => {
+      setIsCalendarMounted(false);
+      calendarCloseTimerRef.current = null;
+    }, 300);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (calendarCloseTimerRef.current !== null) {
+        window.clearTimeout(calendarCloseTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isCalendarMounted) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !showMonthModal && !showAnnualHolidays) {
+        closeCalendarDrawer();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isCalendarMounted, showMonthModal, showAnnualHolidays, closeCalendarDrawer]);
 
   const openMonthPickerModal = () => {
     setDraftMonthSelection({ month: activeMonth, year: activeYear });
@@ -525,38 +580,6 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
 
   return (
     <div className="w-full min-w-0 space-y-4">
-      {showCalendarView ? (
-        <AttendanceCalendarView
-          user={user}
-          isLoggingIn={isLoggingIn}
-          activeYear={activeYear}
-          activeMonth={activeMonth}
-          activeDay={activeDay}
-          customEntries={customEntries}
-          isSavingCustom={isSavingCustomHoliday}
-          deletingCustomId={deletingCustomId}
-          customError={customHolidayError}
-          onSignIn={onSignIn}
-          onClearCustomError={() => setCustomHolidayError(null)}
-          onAddCustomHoliday={handleAddCustomHoliday}
-          onDeleteCustomHoliday={handleDeleteCustomHoliday}
-          onSelectDate={(yr, mo, dy) => {
-            if (yr !== activeYear || mo !== activeMonth) {
-              pendingSelectDayRef.current = dy;
-              onChangeMonthYear(mo, yr);
-            } else {
-              setSelectedDay(dy);
-            }
-          }}
-          onOpenMonthPicker={openMonthPickerModal}
-          onOpenAnnualHolidays={() => setShowAnnualHolidays(true)}
-          onBack={() => {
-            shouldAlignDayLeftRef.current = true;
-            setShowCalendarView(false);
-          }}
-        />
-      ) : (
-        <>
           {/* Card 1: Date Header + Calendar Trigger + 7-Day Horizontal Strip */}
           <div className="w-full min-w-0 surface-card rounded-2xl p-3.5 sm:p-4 space-y-3">
             <div className="flex items-start justify-between gap-3">
@@ -605,7 +628,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
 
               <button
                 type="button"
-                onClick={() => setShowCalendarView(true)}
+                onClick={openCalendarDrawer}
                 aria-label="បើកប្រតិទិន"
                 title="ប្រតិទិន និងថ្ងៃឈប់សម្រាក"
                 className="w-11 h-11 rounded-xl bg-blue-50/90 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800/70 text-[#0c2352] dark:text-blue-300 hover:bg-blue-100/80 dark:hover:bg-blue-900/60 flex items-center justify-center shrink-0 transition-colors active:scale-95 cursor-pointer"
@@ -1462,7 +1485,46 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
           )}
         </div>
       )}
-        </>
+
+      {/* Full-screen Slide-over Calendar Screen from Right Edge */}
+      {isCalendarMounted && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="ប្រតិទិន"
+          className={`fixed inset-0 z-[45] app-canvas overflow-y-auto overscroll-contain transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isCalendarVisible ? 'translate-x-0' : 'translate-x-full'
+          }`}
+        >
+          <div className="w-full max-w-2xl mx-auto px-3.5 sm:px-6 pt-3.5 pb-8 sm:py-6 min-h-full">
+            <AttendanceCalendarView
+              user={user}
+              isLoggingIn={isLoggingIn}
+              activeYear={activeYear}
+              activeMonth={activeMonth}
+              activeDay={activeDay}
+              customEntries={customEntries}
+              isSavingCustom={isSavingCustomHoliday}
+              deletingCustomId={deletingCustomId}
+              customError={customHolidayError}
+              onSignIn={onSignIn}
+              onClearCustomError={() => setCustomHolidayError(null)}
+              onAddCustomHoliday={handleAddCustomHoliday}
+              onDeleteCustomHoliday={handleDeleteCustomHoliday}
+              onSelectDate={(yr, mo, dy) => {
+                if (yr !== activeYear || mo !== activeMonth) {
+                  pendingSelectDayRef.current = dy;
+                  onChangeMonthYear(mo, yr);
+                } else {
+                  setSelectedDay(dy);
+                }
+              }}
+              onOpenMonthPicker={openMonthPickerModal}
+              onOpenAnnualHolidays={() => setShowAnnualHolidays(true)}
+              onBack={closeCalendarDrawer}
+            />
+          </div>
+        </div>
       )}
 
       {/* Month & Year Picker Bottom-Sheet Modal */}
