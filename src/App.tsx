@@ -48,6 +48,7 @@ import {
   evaluateCompetencyRubric,
 } from './constants/competencyRubrics';
 import {
+  auth,
   canUseRedirectFlow,
   clearAccessToken,
   emailSignIn,
@@ -132,6 +133,28 @@ type TabKey = 'dashboard' | 'attendance' | 'scores' | 'roster';
 
 const DRAFT_STORAGE_KEY_V2 = 'khmer_classbook_draft_v2';
 const DRAFT_STORAGE_KEY_V1 = 'khmer_classbook_draft_v1';
+const LAST_AUTH_UID_STORAGE_KEY = 'khmer_classbook_last_uid_v1';
+
+function getLastKnownAuthUid(): string | null {
+  try {
+    const raw = localStorage.getItem(LAST_AUTH_UID_STORAGE_KEY);
+    return raw && raw.trim() ? raw.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLastKnownAuthUid(uid: string | null): void {
+  try {
+    if (uid) {
+      localStorage.setItem(LAST_AUTH_UID_STORAGE_KEY, uid);
+    } else {
+      localStorage.removeItem(LAST_AUTH_UID_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 interface DraftState {
   settings: ClassSettings;
@@ -352,8 +375,15 @@ function loadDraft(uid?: string | null, authedUser?: User | null): DraftState {
 }
 
 export default function App() {
-  const initialDraft = useMemo(() => loadDraft(null), []);
-  const [draftOwnerUid, setDraftOwnerUid] = useState<string | null>(null);
+  const initialCachedUid = useMemo(
+    () => auth.currentUser?.uid || getLastKnownAuthUid(),
+    []
+  );
+  const initialDraft = useMemo(
+    () => loadDraft(initialCachedUid, auth.currentUser),
+    [initialCachedUid]
+  );
+  const [draftOwnerUid, setDraftOwnerUid] = useState<string | null>(initialCachedUid);
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => getInitialThemeMode());
 
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
@@ -384,8 +414,11 @@ export default function App() {
   );
 
   // Auth & Workspace state (tokens stored strictly in memory via googleAuth.ts)
-  const [user, setUser] = useState<User | null>(null);
-  const [userProfile, setUserProfile] = useState<UserProfileData | null>(null);
+  const [user, setUser] = useState<User | null>(() => auth.currentUser);
+  const [isAuthReady, setIsAuthReady] = useState<boolean>(() => Boolean(auth.currentUser));
+  const [userProfile, setUserProfile] = useState<UserProfileData | null>(() =>
+    initialCachedUid ? loadLocalUserProfile(initialCachedUid) : null
+  );
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isSchoolInfoModalOpen, setIsSchoolInfoModalOpen] = useState(false);
   const [isAccountSheetsModalOpen, setIsAccountSheetsModalOpen] = useState(false);
@@ -463,6 +496,8 @@ export default function App() {
   const currentDomainGrades = domainGradesByTerm[currentTermKey] || {};
 
   const activeUidRef = useRef<string | null>(null);
+  const draftOwnerUidRef = useRef<string | null>(draftOwnerUid);
+  draftOwnerUidRef.current = draftOwnerUid;
   const hydratedSessionRef = useRef<string | null>(null);
   const inFlightHydrationRef = useRef<Promise<void> | null>(null);
   const lastEditedAtRef = useRef<number>(initialDraft.updatedAt || 0);
@@ -589,19 +624,6 @@ export default function App() {
         scheduleToastDismiss(2500);
       }, 400);
     }
-  };
-
-  const showAuthToast = (customTitle: string, detail?: string) => {
-    clearToastTimers();
-    toastPausedRef.current = false;
-    setRecordToast({
-      id: toastIdSeqRef.current++,
-      category: 'auth',
-      phase: 'saved_cloud',
-      customTitle,
-      detail,
-    });
-    scheduleToastDismiss(3000);
   };
 
   const handlePauseToastDismiss = () => {
@@ -826,8 +848,7 @@ export default function App() {
 
   const syncAccountWorkspaceOnAuth = async (
     authedUser: User,
-    token: string | null,
-    showSuccessBanner: boolean
+    token: string | null
   ) => {
     const isAccountChange = activeUidRef.current !== authedUser.uid;
     let workingDraft: DraftState;
@@ -877,7 +898,6 @@ export default function App() {
     hydratedSessionRef.current = sessionKey;
 
     const runHydration = async () => {
-      const accountLabel = authedUser.displayName || authedUser.email || 'Google';
       if (token) {
         setIsLoadingFiles(true);
         setIsHydratingAccount(true);
@@ -991,14 +1011,6 @@ export default function App() {
         }
 
         if (!token) {
-          if (authedUser.emailVerified && (showSuccessBanner || isAccountChange)) {
-            showAuthToast(
-              `បានចូលគណនី ${accountLabel} ដោយជោគជ័យ`,
-              cloudGradebook
-                ? 'បានផ្ទុកទិន្នន័យដែលបានរក្សាទុកដោយស្វ័យប្រវត្តិ។'
-                : 'រក្សាទុកទិន្នន័យលើ Cloud ដោយស្វ័យប្រវត្តិ។'
-            );
-          }
           return;
         }
 
@@ -1031,12 +1043,6 @@ export default function App() {
             setActiveSheet(synced);
             setHasUnsavedChanges(false);
             setAutoSaveState('synced_sheet');
-            if (showSuccessBanner || isAccountChange) {
-              showAuthToast(
-                `បានភ្ជាប់គណនី ${accountLabel}`,
-                `បានធ្វើបច្ចុប្បន្នភាពទិន្នន័យទៅ "${synced.title}" ដោយស្វ័យប្រវត្តិ។`
-              );
-            }
             return;
           } catch (syncErr) {
             if (
@@ -1183,32 +1189,9 @@ export default function App() {
               }
             }
             setAutoSaveState('synced_sheet');
-
-            if (showSuccessBanner || isAccountChange) {
-              showAuthToast(
-                `បានចូលគណនី ${accountLabel}`,
-                `បានផ្ទុកទិន្នន័យពី "${loadedResult.info.title}" (${loadedResult.students.length} សិស្ស) ដោយស្វ័យប្រវត្តិ។`
-              );
-            }
             return;
           } else if (isAccountChange) {
             setActiveSheet(null);
-          }
-        }
-
-        if (showSuccessBanner || isAccountChange) {
-          if (cloudGradebook) {
-            showAuthToast(
-              `បានចូលគណនី ${accountLabel}`,
-              'បានផ្ទុកទិន្នន័យដែលបានរក្សាទុកដោយស្វ័យប្រវត្តិ។'
-            );
-          } else if (files.length === 0 && isAccountChange) {
-            showAuthToast(
-              `បានចូលគណនី ${accountLabel}`,
-              'បានផ្ទុកទិន្នន័យគណនីថ្មីដោយស្វ័យប្រវត្តិ។'
-            );
-          } else {
-            showAuthToast(`បានភ្ជាប់គណនី ${accountLabel} ដោយជោគជ័យ`);
           }
         }
       } catch (err) {
@@ -1233,34 +1216,45 @@ export default function App() {
   useEffect(() => {
     const unsub = initAuth(
       (authedUser, token) => {
+        saveLastKnownAuthUid(authedUser.uid);
         setUser(authedUser);
         setHasToken(Boolean(token));
-        void syncAccountWorkspaceOnAuth(authedUser, token, false);
+        setIsAuthReady(true);
+        void syncAccountWorkspaceOnAuth(authedUser, token);
       },
       (maybeUser) => {
-        setUser(maybeUser);
-        setHasToken(false);
         if (maybeUser) {
-          void syncAccountWorkspaceOnAuth(maybeUser, null, false);
-        } else if (activeUidRef.current !== null) {
-          activeUidRef.current = null;
-          hydratedSessionRef.current = null;
-          setUserProfile(null);
-          setIsProfileModalOpen(false);
-          setDriveFiles([]);
-          setPendingSync(null);
-          setHasUnsavedChanges(false);
-          const signedOutDraft = createSignedOutDraft();
-          try {
-            localStorage.removeItem(DRAFT_STORAGE_KEY_V1);
-            localStorage.setItem(getDraftStorageKey(null), JSON.stringify(signedOutDraft));
-          } catch {
-            // ignore storage errors
+          saveLastKnownAuthUid(maybeUser.uid);
+          setUser(maybeUser);
+          setHasToken(false);
+          setIsAuthReady(true);
+          void syncAccountWorkspaceOnAuth(maybeUser, null);
+        } else {
+          saveLastKnownAuthUid(null);
+          setUser(null);
+          setHasToken(false);
+          if (activeUidRef.current !== null || draftOwnerUidRef.current !== null) {
+            activeUidRef.current = null;
+            hydratedSessionRef.current = null;
+            setUserProfile(null);
+            setIsProfileModalOpen(false);
+            setDriveFiles([]);
+            setPendingSync(null);
+            setHasUnsavedChanges(false);
+            const signedOutDraft = createSignedOutDraft();
+            try {
+              localStorage.removeItem(DRAFT_STORAGE_KEY_V1);
+              localStorage.setItem(getDraftStorageKey(null), JSON.stringify(signedOutDraft));
+            } catch {
+              // ignore storage errors
+            }
+            applyWorkspaceDraft(signedOutDraft, null);
           }
-          applyWorkspaceDraft(signedOutDraft, null);
+          setIsAuthReady(true);
         }
       },
       (authErr) => {
+        setIsAuthReady(true);
         setBannerMsg({
           type: authErr.isPopupClosed ? 'warning' : 'error',
           text: authErr.message,
@@ -1281,9 +1275,11 @@ export default function App() {
         // Redirecting away cleanly
         return;
       }
+      saveLastKnownAuthUid(result.user.uid);
       setUser(result.user);
       setHasToken(true);
-      await syncAccountWorkspaceOnAuth(result.user, result.accessToken, true);
+      setIsAuthReady(true);
+      await syncAccountWorkspaceOnAuth(result.user, result.accessToken);
     } catch (err: unknown) {
       const friendly = toFriendlyGoogleAuthError(err);
       setBannerMsg({
@@ -1317,10 +1313,12 @@ export default function App() {
     password: string;
   }) => {
     const { user: signedUpUser, verificationSent } = await emailSignUp(params);
+    saveLastKnownAuthUid(signedUpUser.uid);
     setUser(signedUpUser);
     setHasToken(false);
+    setIsAuthReady(true);
     setAuthRefreshTick((t) => t + 1);
-    await syncAccountWorkspaceOnAuth(signedUpUser, null, false);
+    await syncAccountWorkspaceOnAuth(signedUpUser, null);
     setBannerMsg({
       type: verificationSent ? 'success' : 'warning',
       text: verificationSent
@@ -1334,10 +1332,12 @@ export default function App() {
     password: string;
   }) => {
     const signedInUser = await emailSignIn(params);
+    saveLastKnownAuthUid(signedInUser.uid);
     setUser(signedInUser);
     setHasToken(false);
+    setIsAuthReady(true);
     setAuthRefreshTick((t) => t + 1);
-    await syncAccountWorkspaceOnAuth(signedInUser, null, true);
+    await syncAccountWorkspaceOnAuth(signedInUser, null);
   };
 
   const handleResetPassword = async (email: string) => {
@@ -1353,7 +1353,7 @@ export default function App() {
       setAuthRefreshTick((t) => t + 1);
       if (refreshed?.emailVerified) {
         hydratedSessionRef.current = null;
-        await syncAccountWorkspaceOnAuth(refreshed, getAccessToken(), false);
+        await syncAccountWorkspaceOnAuth(refreshed, getAccessToken());
         await flushCloudAutoSave();
         setBannerMsg({
           type: 'success',
@@ -1403,6 +1403,7 @@ export default function App() {
       await flushCloudAutoSave();
     }
     await logout();
+    saveLastKnownAuthUid(null);
     activeUidRef.current = null;
     hydratedSessionRef.current = null;
     pendingCloudSaveRef.current = false;
@@ -2578,6 +2579,28 @@ export default function App() {
     }
   }, [activeTab]);
   const ActiveTabIcon = activeTabHeader.Icon;
+
+  if (!isAuthReady) {
+    return (
+      <div
+        className="min-h-screen w-full app-canvas flex flex-col items-center justify-center px-6 text-slate-800 dark:text-slate-100"
+        aria-busy="true"
+        aria-live="polite"
+      >
+        <div className="flex flex-col items-center gap-4">
+          <img
+            src="/assets/aistudio/Gemini_Generated_Image_32m1mh32m1mh32m1_fc5b9cee.jpg"
+            alt="School Digital"
+            className="w-16 h-16 rounded-full object-cover ring-2 ring-slate-200 dark:ring-slate-700 shadow-md"
+          />
+          <div className="flex items-center gap-2.5 text-sm font-semibold text-slate-600 dark:text-slate-300">
+            <Loader2 className="w-4 h-4 animate-spin text-[#0c2352] dark:text-blue-400" />
+            <span>កំពុងបើកកម្មវិធី...</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <UserProfileProvider

@@ -242,8 +242,38 @@ export function toFriendlyGoogleAuthError(err: unknown): GoogleAuthError {
   );
 }
 
+const PENDING_REDIRECT_KEY = 'khmer_classbook_pending_oauth_redirect_v1';
+
+function markPendingRedirect(): void {
+  try {
+    sessionStorage.setItem(PENDING_REDIRECT_KEY, '1');
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function consumePendingRedirect(): boolean {
+  try {
+    const val = sessionStorage.getItem(PENDING_REDIRECT_KEY);
+    if (val) {
+      sessionStorage.removeItem(PENDING_REDIRECT_KEY);
+      return true;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return false;
+}
+
+function clearPendingRedirect(): void {
+  try {
+    sessionStorage.removeItem(PENDING_REDIRECT_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 let isSigningIn = false;
-let isCheckingRedirect = true;
 let inFlightSignIn: Promise<{ user: User; accessToken: string } | null> | null = null;
 // Strictly in-memory token caching per security guidelines (never localStorage/sessionStorage)
 let cachedAccessToken: string | null = null;
@@ -254,48 +284,73 @@ export const initAuth = (
   onAuthError?: (err: GoogleAuthError) => void
 ) => {
   let active = true;
+  let checkingRedirect = consumePendingRedirect();
+  let lastEmittedKey: string | null = null;
 
-  getRedirectResult(auth)
-    .then((result) => {
-      if (!active) return;
-      if (result?.user) {
-        const credential = GoogleAuthProvider.credentialFromResult(result);
-        if (credential?.accessToken) {
-          cachedAccessToken = credential.accessToken;
-          onAuthSuccess?.(result.user, cachedAccessToken);
-          return;
+  const emitAuthState = (user: User | null, token: string | null) => {
+    if (!active) return;
+    const key = `${user?.uid ?? 'signed-out'}:${token ? 'with-token' : 'no-token'}`;
+    if (lastEmittedKey === key) return;
+    lastEmittedKey = key;
+
+    if (user && token) {
+      onAuthSuccess?.(user, token);
+    } else {
+      onAuthFailure?.(user);
+    }
+  };
+
+  if (checkingRedirect) {
+    void (async () => {
+      try {
+        const result = await getRedirectResult(auth);
+        await auth.authStateReady();
+        if (!active) return;
+
+        if (result?.user) {
+          const credential = GoogleAuthProvider.credentialFromResult(result);
+          if (credential?.accessToken) {
+            cachedAccessToken = credential.accessToken;
+            checkingRedirect = false;
+            emitAuthState(result.user, cachedAccessToken);
+            return;
+          }
         }
+
+        checkingRedirect = false;
+        if (!cachedAccessToken && !isSigningIn) {
+          emitAuthState(auth.currentUser, null);
+        }
+      } catch (err) {
+        await auth.authStateReady().catch(() => undefined);
+        if (!active) return;
+        checkingRedirect = false;
+        onAuthError?.(toFriendlyGoogleAuthError(err));
+        emitAuthState(auth.currentUser, null);
+      } finally {
+        checkingRedirect = false;
       }
-      if (!cachedAccessToken && !isSigningIn) {
-        onAuthFailure?.(auth.currentUser);
-      }
-    })
-    .catch((err) => {
-      if (!active) return;
-      onAuthError?.(toFriendlyGoogleAuthError(err));
-      onAuthFailure?.(auth.currentUser);
-    })
-    .finally(() => {
-      isCheckingRedirect = false;
-    });
+    })();
+  }
 
   const unsub = onAuthStateChanged(auth, (user: User | null) => {
-    if (!active || isSigningIn || isCheckingRedirect) return;
+    if (!active || isSigningIn || checkingRedirect) return;
     if (user) {
       if (cachedAccessToken) {
-        onAuthSuccess?.(user, cachedAccessToken);
+        emitAuthState(user, cachedAccessToken);
       } else {
         cachedAccessToken = null;
-        onAuthFailure?.(user);
+        emitAuthState(user, null);
       }
     } else {
       cachedAccessToken = null;
-      onAuthFailure?.(null);
+      emitAuthState(null, null);
     }
   });
 
   return () => {
     active = false;
+    checkingRedirect = false;
     unsub();
   };
 };
@@ -407,6 +462,7 @@ export const googleSignInWithRedirect = async (options?: {
   }
   const loginHint = options?.forceSelectAccount ? null : auth.currentUser?.email;
   const provider = createGoogleProvider(loginHint);
+  markPendingRedirect();
   await signInWithRedirect(auth, provider);
 };
 
@@ -465,6 +521,7 @@ export const clearAccessToken = () => {
 };
 
 export const logout = async () => {
+  clearPendingRedirect();
   await auth.signOut();
   cachedAccessToken = null;
 };
