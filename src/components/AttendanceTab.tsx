@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
+  BarChart3,
   Calendar,
   Check,
   CheckCheck,
@@ -794,49 +795,59 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
             )}
           </div>
 
-          {/* Card 2: Entry Mode Bar + Daily Summary 4 Soft Cards */}
-          <div className="w-full min-w-0 surface-card rounded-2xl p-3.5 sm:p-4 space-y-3">
-            <div
-              role="group"
-              aria-label="របៀបបញ្ចូលវត្តមាន"
-              className="grid grid-cols-2 gap-2.5 sm:gap-3"
+          {/* Entry Mode Buttons (outside card) */}
+          <div
+            role="group"
+            aria-label="របៀបបញ្ចូលវត្តមាន"
+            className="grid grid-cols-2 gap-2.5 sm:gap-3"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('mobile')}
+              className={`min-h-[54px] px-3 py-2 rounded-2xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer ${
+                viewMode === 'mobile'
+                  ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
+                  : 'bg-white/95 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 border-slate-200/85 dark:border-slate-700/85 shadow-xs hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-blue-300 dark:hover:border-blue-500'
+              }`}
             >
-              <button
-                type="button"
-                onClick={() => setViewMode('mobile')}
-                className={`min-h-[54px] px-3 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer ${
-                  viewMode === 'mobile'
-                    ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
-                    : 'bg-slate-50/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
-              >
-                <Smartphone className="w-4 h-4 shrink-0" />
-                <span className="text-xs sm:text-sm font-semibold whitespace-nowrap">
-                  បញ្ចូលរហ័ស
-                </span>
-              </button>
+              <Smartphone className="w-4 h-4 shrink-0" />
+              <span className="text-xs sm:text-sm font-semibold whitespace-nowrap">
+                បញ្ចូលរហ័ស
+              </span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => setViewMode('sheet')}
-                className={`min-h-[54px] px-3 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer ${
-                  viewMode === 'sheet'
-                    ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
-                    : 'bg-slate-50/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+            <button
+              type="button"
+              onClick={() => setViewMode('sheet')}
+              className={`min-h-[54px] px-3 py-2 rounded-2xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer ${
+                viewMode === 'sheet'
+                  ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
+                  : 'bg-white/95 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 border-slate-200/85 dark:border-slate-700/85 shadow-xs hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-blue-300 dark:hover:border-blue-500'
+              }`}
+            >
+              <Table2
+                className={`w-4 h-4 shrink-0 ${
+                  viewMode === 'sheet' ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'
                 }`}
-              >
-                <Table2
-                  className={`w-4 h-4 shrink-0 ${
-                    viewMode === 'sheet' ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'
-                  }`}
-                />
-                <span className="text-xs sm:text-sm font-semibold whitespace-nowrap">
-                  តារាង Sheet
-                </span>
-              </button>
-            </div>
+              />
+              <span className="text-xs sm:text-sm font-semibold whitespace-nowrap">
+                តារាង Sheet
+              </span>
+            </button>
+          </div>
 
-            {viewMode === 'mobile' && (
+          {/* Card 2: Attendance Summary Title + 4 Soft Cards */}
+          {viewMode === 'mobile' && (
+            <div className="w-full min-w-0 surface-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800/70 text-[#0c2352] dark:text-blue-300 flex items-center justify-center shrink-0">
+                  <BarChart3 className="w-4 h-4" />
+                </span>
+                <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
+                  សង្ខេបវត្តមាន
+                </h2>
+              </div>
+
               <div className="grid grid-cols-4 gap-2 sm:gap-3">
                 <div className="rounded-2xl border border-blue-200/80 dark:border-blue-800/60 bg-blue-50/85 dark:bg-blue-950/35 px-1.5 py-2.5 sm:px-3 sm:py-3 flex flex-col items-center justify-center text-center shadow-xs min-w-0">
                   <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-blue-100/90 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-1 shrink-0">
@@ -886,8 +897,8 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                   </span>
                 </div>
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {viewMode === 'mobile' ? (
             <>
