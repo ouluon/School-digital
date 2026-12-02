@@ -258,6 +258,19 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
     }
   };
 
+  const handleJumpToToday = () => {
+    const freshNow = new Date();
+    const yr = freshNow.getFullYear();
+    const mo = freshNow.getMonth() + 1;
+    const dy = freshNow.getDate();
+    setCalYear(yr);
+    setCalMonth(mo);
+    onSelectDate(yr, mo, dy);
+  };
+
+  const showTodayButton =
+    !selectedIsToday || calYear !== todayYear || calMonth !== todayMonth;
+
   const handleSubmitCustom = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || isSavingCustom || !title.trim() || !startDate) return;
@@ -290,14 +303,27 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
           </h2>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenAnnualHolidays}
-          className="min-h-[36px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-300 dark:hover:border-blue-600 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-        >
-          <CalendarDays className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-          <span>បញ្ជីប្រចាំឆ្នាំ</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          {showTodayButton && (
+            <button
+              type="button"
+              onClick={handleJumpToToday}
+              aria-label="ត្រឡប់មកថ្ងៃនេះ"
+              title="ត្រឡប់មកថ្ងៃបច្ចុប្បន្ន"
+              className="min-h-[36px] px-3 rounded-xl bg-[#0c2352] hover:bg-[#12316e] dark:bg-[#163b82] dark:hover:bg-[#1e4aa1] text-white text-xs font-bold shadow-xs flex items-center justify-center whitespace-nowrap transition-colors active:scale-95 cursor-pointer shrink-0"
+            >
+              ថ្ងៃនេះ
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onOpenAnnualHolidays}
+            className="min-h-[36px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-300 dark:hover:border-blue-600 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+          >
+            <CalendarDays className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+            <span>បញ្ជីប្រចាំឆ្នាំ</span>
+          </button>
+        </div>
       </div>
 
       {/* Main Calendar Card */}

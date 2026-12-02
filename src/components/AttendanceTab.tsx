@@ -232,6 +232,21 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
     setShowMonthModal(false);
   };
 
+  const handleJumpToToday = useCallback(() => {
+    const freshNow = new Date();
+    const targetDay = freshNow.getDate();
+    const targetMonth = freshNow.getMonth() + 1;
+    const targetYear = freshNow.getFullYear();
+    setNowDateObj(freshNow);
+    shouldAlignDayLeftRef.current = true;
+    if (targetMonth !== activeMonth || targetYear !== activeYear) {
+      pendingSelectDayRef.current = targetDay;
+      onChangeMonthYear(targetMonth, targetYear);
+    } else {
+      setSelectedDay(targetDay);
+    }
+  }, [activeMonth, activeYear, onChangeMonthYear]);
+
   const stripDays = useMemo(() => {
     const firstWeekday = calendarDays[0]?.weekdayIndex ?? 0; // 0=Sun..6=Sat
     const leadingFromMonday = (firstWeekday + 6) % 7;
@@ -626,15 +641,28 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={openCalendarDrawer}
-                aria-label="បើកប្រតិទិន"
-                title="ប្រតិទិន និងថ្ងៃឈប់សម្រាក"
-                className="w-11 h-11 rounded-xl bg-blue-50/90 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800/70 text-[#0c2352] dark:text-blue-300 hover:bg-blue-100/80 dark:hover:bg-blue-900/60 flex items-center justify-center shrink-0 transition-colors active:scale-95 cursor-pointer"
-              >
-                <Calendar className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {!isSelectedToday && (
+                  <button
+                    type="button"
+                    onClick={handleJumpToToday}
+                    aria-label="ត្រឡប់មកថ្ងៃនេះ"
+                    title="ត្រឡប់មកថ្ងៃបច្ចុប្បន្ន"
+                    className="h-11 px-3 sm:px-3.5 rounded-xl bg-[#0c2352] hover:bg-[#12316e] dark:bg-[#163b82] dark:hover:bg-[#1e4aa1] text-white text-xs sm:text-sm font-bold shadow-xs flex items-center justify-center whitespace-nowrap transition-colors active:scale-95 cursor-pointer"
+                  >
+                    ថ្ងៃនេះ
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={openCalendarDrawer}
+                  aria-label="បើកប្រតិទិន"
+                  title="ប្រតិទិន និងថ្ងៃឈប់សម្រាក"
+                  className="w-11 h-11 rounded-xl bg-blue-50/90 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800/70 text-[#0c2352] dark:text-blue-300 hover:bg-blue-100/80 dark:hover:bg-blue-900/60 flex items-center justify-center shrink-0 transition-colors active:scale-95 cursor-pointer"
+                >
+                  <Calendar className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             {viewMode === 'mobile' && (
