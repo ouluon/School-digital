@@ -15,6 +15,7 @@ import {
   Moon,
   Sun,
   Users,
+  X,
 } from 'lucide-react';
 import {
   AttendanceByMonth,
@@ -134,6 +135,7 @@ type TabKey = 'dashboard' | 'attendance' | 'scores' | 'roster';
 const DRAFT_STORAGE_KEY_V2 = 'khmer_classbook_draft_v2';
 const DRAFT_STORAGE_KEY_V1 = 'khmer_classbook_draft_v1';
 const LAST_AUTH_UID_STORAGE_KEY = 'khmer_classbook_last_uid_v1';
+const EXPLICIT_REDIRECT_LOGIN_KEY = 'khmer_classbook_explicit_redirect_login_v1';
 
 function getLastKnownAuthUid(): string | null {
   try {
@@ -468,6 +470,10 @@ export default function App() {
     text: string;
     isAuthHelp?: boolean;
   } | null>(null);
+  const [topToast, setTopToast] = useState<{
+    id: number;
+    text: string;
+  } | null>(null);
   const [recordToast, setRecordToast] = useState<RecordToastState | null>(null);
 
   useEffect(() => {
@@ -510,6 +516,8 @@ export default function App() {
   const toastDismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastPausedRef = useRef<boolean>(false);
   const toastIdSeqRef = useRef<number>(1);
+  const topToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const topToastSeqRef = useRef<number>(1);
 
   const latestWorkspaceRef = useRef<{
     user: User | null;
@@ -603,6 +611,39 @@ export default function App() {
     clearToastTimers();
     toastPausedRef.current = false;
     setRecordToast(null);
+  };
+
+  const dismissTopToast = () => {
+    if (topToastTimerRef.current) {
+      clearTimeout(topToastTimerRef.current);
+      topToastTimerRef.current = null;
+    }
+    setTopToast(null);
+  };
+
+  const showTopToast = (text: string, durationMs = 3000) => {
+    if (topToastTimerRef.current) {
+      clearTimeout(topToastTimerRef.current);
+      topToastTimerRef.current = null;
+    }
+    setTopToast({
+      id: topToastSeqRef.current++,
+      text,
+    });
+    topToastTimerRef.current = setTimeout(() => {
+      topToastTimerRef.current = null;
+      setTopToast(null);
+    }, durationMs);
+  };
+
+  const getAccountDisplayName = (authedUser: User): string => {
+    const localProf = loadLocalUserProfile(authedUser.uid);
+    return (
+      localProf?.displayName?.trim() ||
+      authedUser.displayName?.trim() ||
+      authedUser.email?.trim() ||
+      'គណនី'
+    );
   };
 
   const notifyRecordingEdit = (category: RecordToastCategory, detail?: string) => {
@@ -783,7 +824,13 @@ export default function App() {
   }, [autoSaveState]);
 
   useEffect(() => {
-    return () => clearToastTimers();
+    return () => {
+      clearToastTimers();
+      if (topToastTimerRef.current) {
+        clearTimeout(topToastTimerRef.current);
+        topToastTimerRef.current = null;
+      }
+    };
   }, []);
 
   // Save draft classroom edits locally per account immediately (no tokens stored)
@@ -1220,7 +1267,26 @@ export default function App() {
         setUser(authedUser);
         setHasToken(Boolean(token));
         setIsAuthReady(true);
-        void syncAccountWorkspaceOnAuth(authedUser, token);
+        setBannerMsg((prev) =>
+          prev?.text === 'បានចាកចេញពីគណនីរួចរាល់។' ? null : prev
+        );
+        let fromExplicitRedirect = false;
+        try {
+          if (sessionStorage.getItem(EXPLICIT_REDIRECT_LOGIN_KEY) === '1') {
+            sessionStorage.removeItem(EXPLICIT_REDIRECT_LOGIN_KEY);
+            fromExplicitRedirect = true;
+          }
+        } catch {
+          // ignore storage errors
+        }
+        void syncAccountWorkspaceOnAuth(authedUser, token).then(() => {
+          if (fromExplicitRedirect) {
+            showTopToast(
+              `បានចូលគណនី ${getAccountDisplayName(authedUser)} ដោយជោគជ័យ`,
+              3000
+            );
+          }
+        });
       },
       (maybeUser) => {
         if (maybeUser) {
@@ -1228,6 +1294,9 @@ export default function App() {
           setUser(maybeUser);
           setHasToken(false);
           setIsAuthReady(true);
+          setBannerMsg((prev) =>
+            prev?.text === 'បានចាកចេញពីគណនីរួចរាល់។' ? null : prev
+          );
           void syncAccountWorkspaceOnAuth(maybeUser, null);
         } else {
           saveLastKnownAuthUid(null);
@@ -1254,6 +1323,11 @@ export default function App() {
         }
       },
       (authErr) => {
+        try {
+          sessionStorage.removeItem(EXPLICIT_REDIRECT_LOGIN_KEY);
+        } catch {
+          // ignore storage errors
+        }
         setIsAuthReady(true);
         setBannerMsg({
           type: authErr.isPopupClosed ? 'warning' : 'error',
@@ -1269,6 +1343,7 @@ export default function App() {
     if (isLoggingIn) return;
     setIsLoggingIn(true);
     setBannerMsg(null);
+    dismissTopToast();
     try {
       const result = await googleSignIn({ forceSelectAccount });
       if (!result) {
@@ -1280,6 +1355,10 @@ export default function App() {
       setHasToken(true);
       setIsAuthReady(true);
       await syncAccountWorkspaceOnAuth(result.user, result.accessToken);
+      showTopToast(
+        `បានចូលគណនី ${getAccountDisplayName(result.user)} ដោយជោគជ័យ`,
+        3000
+      );
     } catch (err: unknown) {
       const friendly = toFriendlyGoogleAuthError(err);
       setBannerMsg({
@@ -1295,9 +1374,20 @@ export default function App() {
   const handleSignInRedirect = async () => {
     setIsLoggingIn(true);
     setBannerMsg(null);
+    dismissTopToast();
     try {
+      try {
+        sessionStorage.setItem(EXPLICIT_REDIRECT_LOGIN_KEY, '1');
+      } catch {
+        // ignore storage errors
+      }
       await googleSignInWithRedirect();
     } catch (err: unknown) {
+      try {
+        sessionStorage.removeItem(EXPLICIT_REDIRECT_LOGIN_KEY);
+      } catch {
+        // ignore storage errors
+      }
       const friendly = toFriendlyGoogleAuthError(err);
       setBannerMsg({
         type: 'error',
@@ -1312,6 +1402,7 @@ export default function App() {
     email: string;
     password: string;
   }) => {
+    dismissTopToast();
     const { user: signedUpUser, verificationSent } = await emailSignUp(params);
     saveLastKnownAuthUid(signedUpUser.uid);
     setUser(signedUpUser);
@@ -1331,6 +1422,8 @@ export default function App() {
     email: string;
     password: string;
   }) => {
+    setBannerMsg(null);
+    dismissTopToast();
     const signedInUser = await emailSignIn(params);
     saveLastKnownAuthUid(signedInUser.uid);
     setUser(signedInUser);
@@ -1338,6 +1431,10 @@ export default function App() {
     setIsAuthReady(true);
     setAuthRefreshTick((t) => t + 1);
     await syncAccountWorkspaceOnAuth(signedInUser, null);
+    showTopToast(
+      `បានចូលគណនី ${getAccountDisplayName(signedInUser)} ដោយជោគជ័យ`,
+      3000
+    );
   };
 
   const handleResetPassword = async (email: string) => {
@@ -1425,10 +1522,8 @@ export default function App() {
       // ignore storage errors
     }
     applyWorkspaceDraft(signedOutDraft, null);
-    setBannerMsg({
-      type: 'success',
-      text: 'បានចាកចេញពីគណនីរួចរាល់។',
-    });
+    setBannerMsg(null);
+    showTopToast('បានចាកចេញពីគណនីរួចរាល់។', 3000);
   };
 
   const handleSaveUserProfile = async (
@@ -3498,6 +3593,38 @@ export default function App() {
         onRequestCreateSheet={(title) => openCreateSheetConfirm(title)}
         onLoadSheetById={handleLoadSheetById}
       />
+
+      {/* Top-Sliding Auth Notification (3 seconds) */}
+      {topToast && (
+        <div
+          className="fixed top-3 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-auto sm:min-w-[300px] sm:max-w-md z-50 pointer-events-none flex justify-center"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          <div
+            key={topToast.id}
+            role="status"
+            className="pointer-events-auto animate-top-banner-enter w-full sm:w-auto rounded-2xl border border-emerald-200/95 dark:border-emerald-800/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-xl shadow-emerald-950/10 dark:shadow-black/40 px-4 py-2.5 flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-7 h-7 rounded-xl bg-emerald-50 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-4 h-4" />
+              </span>
+              <span className="text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-200 truncate">
+                {topToast.text}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={dismissTopToast}
+              aria-label="បិទ"
+              className="w-6 h-6 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Non-blocking Recording / Auto-Save Toast Notification */}
       <RecordToast
