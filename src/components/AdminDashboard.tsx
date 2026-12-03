@@ -58,6 +58,7 @@ import {
 import { AppRole, AccountApprovalStatus, isSystemAdminEmail } from '../constants/admin';
 import { UserProfileData } from '../services/userProfile';
 import { ThemeMode } from '../utils/theme';
+import { NotificationBell } from './NotificationBell';
 import { UserProfileMenu } from './UserProfileMenu';
 
 type AdminTab = 'overview' | 'teachers' | 'schools' | 'security';
@@ -768,6 +769,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <BookOpen className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
               <span>ផ្ទាំងគ្រូបង្រៀន</span>
             </button>
+
+            <NotificationBell
+              user={user}
+              userProfile={userProfile}
+              isAdmin
+            />
 
             <button
               type="button"

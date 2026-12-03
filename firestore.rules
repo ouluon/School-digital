@@ -428,6 +428,78 @@ service cloud.firestore {
         data.createdAt == request.time;
     }
 
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll([
+          'title',
+          'message',
+          'priority',
+          'targetScope',
+          'senderUid',
+          'senderName',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title',
+          'message',
+          'priority',
+          'targetScope',
+          'targetUid',
+          'targetName',
+          'senderUid',
+          'senderName',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 120 &&
+        data.message is string &&
+        data.message.size() >= 1 &&
+        data.message.size() <= 1000 &&
+        data.priority is string &&
+        data.priority in ['info', 'important', 'urgent'] &&
+        data.targetScope is string &&
+        data.targetScope in ['all', 'user'] &&
+        (!('targetUid' in data) || (
+          data.targetUid is string &&
+          data.targetUid.size() <= 128 &&
+          (data.targetUid == '' || data.targetUid.matches('^[a-zA-Z0-9_\\-]+$'))
+        )) &&
+        (
+          data.targetScope == 'all' ||
+          ('targetUid' in data && data.targetUid is string && data.targetUid.size() >= 1)
+        ) &&
+        (!('targetName' in data) || (data.targetName is string && data.targetName.size() <= 100)) &&
+        data.senderUid is string &&
+        data.senderUid.size() >= 1 &&
+        data.senderUid.size() <= 128 &&
+        data.senderUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.senderName is string &&
+        data.senderName.size() >= 1 &&
+        data.senderName.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationRead(data, userId, announcementId) {
+      return data.keys().hasAll(['userId', 'announcementId', 'readAt']) &&
+        data.keys().hasOnly(['userId', 'announcementId', 'readAt']) &&
+        data.userId is string &&
+        data.userId.size() >= 1 &&
+        data.userId.size() <= 128 &&
+        data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.announcementId is string &&
+        data.announcementId.size() >= 1 &&
+        data.announcementId.size() <= 128 &&
+        data.announcementId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.announcementId == announcementId &&
+        data.readAt is timestamp &&
+        data.readAt == request.time;
+    }
+
     function hasValidPendingInviteForSelf(data) {
       return ('inviteId' in data) &&
         data.inviteId is string &&
@@ -559,6 +631,36 @@ service cloud.firestore {
 
         allow delete: if isValidId(userId) &&
           isValidId(profileId) &&
+          isVerifiedOwner(userId) &&
+          existing().userId == request.auth.uid;
+      }
+
+      // Per-User Notification Read Receipts
+      match /notificationReads/{announcementId} {
+        allow get: if isValidId(userId) &&
+          isValidId(announcementId) &&
+          isOwner(userId) &&
+          (resource == null || existing().userId == request.auth.uid);
+
+        allow list: if isOwner(userId) &&
+          existing().userId == request.auth.uid;
+
+        allow create: if isValidId(userId) &&
+          isValidId(announcementId) &&
+          isVerifiedOwner(userId) &&
+          isValidNotificationRead(incoming(), userId, announcementId) &&
+          exists(/databases/$(database)/documents/announcements/$(announcementId));
+
+        allow update: if isValidId(userId) &&
+          isValidId(announcementId) &&
+          isVerifiedOwner(userId) &&
+          isValidNotificationRead(incoming(), userId, announcementId) &&
+          incoming().userId == existing().userId &&
+          incoming().announcementId == existing().announcementId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['readAt']);
+
+        allow delete: if isValidId(userId) &&
+          isValidId(announcementId) &&
           isVerifiedOwner(userId) &&
           existing().userId == request.auth.uid;
       }
@@ -782,6 +884,53 @@ service cloud.firestore {
         );
 
       allow delete: if isValidId(inviteId) && isAdmin();
+    }
+
+    // Admin Notifications / Announcements for Teachers
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (
+        isAdmin() ||
+        (
+          isVerifiedUser() &&
+          (
+            existing().targetScope == 'all' ||
+            ('targetUid' in existing() && existing().targetUid == request.auth.uid)
+          )
+        )
+      );
+
+      allow list: if isSystemAdminToken() || (
+        isVerifiedUser() &&
+        (
+          existing().targetScope == 'all' ||
+          ('targetUid' in existing() && existing().targetUid == request.auth.uid)
+        )
+      );
+
+      allow create: if isValidId(announcementId) &&
+        isAdmin() &&
+        isValidAnnouncement(incoming()) &&
+        incoming().senderUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(announcementId) &&
+        isAdmin() &&
+        isValidAnnouncement(incoming()) &&
+        incoming().senderUid == existing().senderUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'message',
+          'priority',
+          'targetScope',
+          'targetUid',
+          'targetName',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(announcementId) && isAdmin();
     }
 
     // Append-Only Audit Log

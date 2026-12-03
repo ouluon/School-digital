@@ -113,6 +113,7 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { AccountProfileModal } from './components/AccountProfileModal';
 import { AccountSheetsModal } from './components/AccountSheetsModal';
 import { SchoolClassInfoModal } from './components/SchoolClassInfoModal';
+import { NotificationBell } from './components/NotificationBell';
 import { UserProfileMenu } from './components/UserProfileMenu';
 import { ConfirmSyncModal, PendingSyncSummary } from './components/ConfirmSyncModal';
 import { ShareExcelModal } from './components/ShareExcelModal';
@@ -3334,6 +3335,11 @@ export default function App() {
               </button>
             )}
             <PWAInstallButton />
+            <NotificationBell
+              user={user}
+              userProfile={userProfile}
+              isAdmin={isAdmin}
+            />
             <button
               type="button"
               onClick={() =>

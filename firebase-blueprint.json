@@ -522,6 +522,102 @@
         }
       },
       "required": ["uid", "email", "role", "addedByUid", "createdAt"]
+    },
+    "AdminAnnouncement": {
+      "title": "AdminAnnouncement",
+      "description": "Notification/announcement published by an Admin for all teachers or a targeted verified user.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Short notification subject/headline.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "description": "Notification body message.",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "priority": {
+          "type": "string",
+          "description": "Urgency level for notification badge and icon.",
+          "enum": ["info", "important", "urgent"]
+        },
+        "targetScope": {
+          "type": "string",
+          "description": "Whether notification is broadcast to all users or targeted to one user UID.",
+          "enum": ["all", "user"]
+        },
+        "targetUid": {
+          "type": "string",
+          "description": "Target user UID when targetScope is 'user', or empty string when 'all'.",
+          "maxLength": 128
+        },
+        "targetName": {
+          "type": "string",
+          "description": "Non-PII display name of targeted recipient or group label.",
+          "maxLength": 100
+        },
+        "senderUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the Admin who created the notification.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Display name of the sending Admin.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "message",
+        "priority",
+        "targetScope",
+        "senderUid",
+        "senderName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NotificationReadReceipt": {
+      "title": "NotificationReadReceipt",
+      "description": "Per-user read marker for an AdminAnnouncement document.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID matching request.auth.uid.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "announcementId": {
+          "type": "string",
+          "description": "Referenced AdminAnnouncement document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "readAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "announcementId", "readAt"]
     }
   },
   "firestore": {
@@ -568,6 +664,14 @@
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminMember" },
       "description": "Delegated admin authorization documents."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/AdminAnnouncement" },
+      "description": "Admin-published notifications and announcements for users."
+    },
+    "/users/{userId}/notificationReads/{announcementId}": {
+      "schema": { "$ref": "#/entities/NotificationReadReceipt" },
+      "description": "Owner-isolated notification read receipts per announcement."
     }
   }
 }

@@ -14,6 +14,8 @@
 - **Teacher Invitations**: `/teacherInvites/{inviteId}` (`TeacherInvite`) — created/managed by `isAdmin()`; invited verified user can only query their own email (`existing().email.lower() == request.auth.token.email.lower()`) and transition `status: 'pending' -> 'accepted'`.
 - **Append-Only Audit Log**: `/auditLogs/{logId}` (`AuditLogEntry`) — verified users can append logs strictly with `actorUid == request.auth.uid` and `createdAt == request.time`; readable only by Admins; updates/deletes forbidden.
 - **Delegated Admins**: `/admins/{adminUid}` (`AdminMember`) — managed strictly by `isSystemAdminToken()` (`ouluon87@gmail.com`, `ouluonit@gmail.com`).
+- **Admin Announcements**: `/announcements/{announcementId}` (`AdminAnnouncement`) — writable/deletable strictly by `isAdmin()`. Verified users can only read/list documents where `targetScope == 'all'` or `targetUid == request.auth.uid` (`isSystemAdminToken()` may list all). No email PII stored.
+- **Notification Read Receipts**: `/users/{userId}/notificationReads/{announcementId}` (`NotificationReadReceipt`) — strictly owner-isolated (`isVerifiedOwner(userId)`), verifies referenced `/announcements/{announcementId}` exists on create, timestamps validated with `request.time`.
 
 ## The "Dirty Dozen" Attack Payloads (All Must Return PERMISSION_DENIED)
 1. **Unauthenticated Read**: Anonymous client calls `getDocs(/users/teacherA/customHolidays)` or `getDocs(/teacherDirectory)`.
@@ -28,3 +30,6 @@
 10. **Denial-of-Wallet Oversized Payload**: `studentCount: 999`, `classes.size() > 40`, or malformed IDs.
 11. **Non-Admin Security Policy Mutation**: `teacherA` attempts to enable `allowPublicSignup: true` on `/systemConfig/security`.
 12. **Audit Log Tampering**: User or Admin attempts to `update` or `delete` an immutable `/auditLogs/{logId}` entry.
+13. **Non-Admin Announcement Creation**: `teacherA` attempts to create or delete `/announcements/ann_1`.
+14. **Cross-User Announcement Snooping**: `teacherB` attempts to `get` a targeted announcement (`targetScope: 'user'`, `targetUid: 'teacherA'`) or write to `/users/teacherA/notificationReads/ann_1`.
+
