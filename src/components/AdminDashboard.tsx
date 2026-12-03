@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   Activity,
@@ -44,6 +44,7 @@ import {
   deleteSchool,
   deleteTeacherDirectoryByAdmin,
   deleteTeacherInvite,
+  getSystemSecurityConfig,
   listAllInvites,
   listAuditLogs,
   listSchools,
@@ -182,6 +183,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [savingSecurityKey, setSavingSecurityKey] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
+  const onSecurityConfigUpdatedRef = useRef(onSecurityConfigUpdated);
+  onSecurityConfigUpdatedRef.current = onSecurityConfigUpdated;
+
   const actorName =
     userProfile?.displayName ||
     user.displayName ||
@@ -218,14 +222,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         listAllInvites(),
         listSchools(),
         listAuditLogs(50),
-        import('../services/adminPortal').then((m) => m.getSystemSecurityConfig()),
+        getSystemSecurityConfig(),
       ]);
       setTeachers(dirList);
       setInvites(inviteList);
       setSchools(schoolList);
       setAuditLogs(logList);
       setSecurityConfig(secCfg);
-      onSecurityConfigUpdated?.(secCfg);
+      onSecurityConfigUpdatedRef.current?.(secCfg);
     } catch (err: unknown) {
       setErrorMsg(
         err instanceof Error
@@ -236,7 +240,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [onSecurityConfigUpdated]);
+  }, []);
 
   useEffect(() => {
     void loadAllAdminData(false);
@@ -652,9 +656,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     key: 'allowPublicSignup' | 'requireAdmin2FA' | 'restrictInvitedGoogleOnly'
   ) => {
     if (savingSecurityKey) return;
+    const prevConfig = securityConfig;
     const nextConfig: SystemSecurityConfig = {
-      ...securityConfig,
-      [key]: !securityConfig[key],
+      ...prevConfig,
+      [key]: !prevConfig[key],
       updatedAtMs: Date.now(),
     };
     setSecurityConfig(nextConfig);
@@ -665,7 +670,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         requireAdmin2FA: nextConfig.requireAdmin2FA,
         restrictInvitedGoogleOnly: nextConfig.restrictInvitedGoogleOnly,
       });
-      onSecurityConfigUpdated?.(nextConfig);
+      onSecurityConfigUpdatedRef.current?.(nextConfig);
       const labelMap: Record<typeof key, string> = {
         allowPublicSignup: 'ការចុះឈ្មោះសាធារណៈ',
         requireAdmin2FA: 'ទាមទារ 2FA សម្រាប់ Admin',
@@ -679,9 +684,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         targetLabel: labelMap[key],
         details: `${nextConfig[key] ? 'បើក' : 'បិទ'} ${labelMap[key]}`,
       });
+      void listAuditLogs(50)
+        .then((logs) => setAuditLogs(logs))
+        .catch(() => {});
       showToast('បានរក្សាទុកការកំណត់សុវត្ថិភាពរួចរាល់');
     } catch (err: unknown) {
-      setSecurityConfig(securityConfig);
+      setSecurityConfig(prevConfig);
       setErrorMsg(
         err instanceof Error
           ? err.message

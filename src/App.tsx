@@ -3225,7 +3225,7 @@ export default function App() {
           onOpenSchoolInfo={() => setIsSchoolInfoModalOpen(true)}
           onOpenAccountSheets={() => setIsAccountSheetsModalOpen(true)}
           onSignOut={handleSignOut}
-          onSecurityConfigUpdated={(cfg) => setSecurityConfig(cfg)}
+          onSecurityConfigUpdated={setSecurityConfig}
         />
 
         <AccountProfileModal
