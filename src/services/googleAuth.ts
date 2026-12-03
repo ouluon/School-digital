@@ -1,5 +1,7 @@
 import { initializeApp, getApps } from 'firebase/app';
 import {
+  browserLocalPersistence,
+  browserSessionPersistence,
   createUserWithEmailAndPassword,
   getAuth,
   getRedirectResult,
@@ -7,6 +9,7 @@ import {
   onAuthStateChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
+  setPersistence,
   signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
@@ -397,6 +400,7 @@ export const emailSignUp = async (params: {
 export const emailSignIn = async (params: {
   email: string;
   password: string;
+  rememberMe?: boolean;
 }): Promise<User> => {
   const cleanEmail = params.email.trim();
   if (!cleanEmail) {
@@ -409,6 +413,12 @@ export const emailSignIn = async (params: {
   try {
     isSigningIn = true;
     cachedAccessToken = null;
+    await setPersistence(
+      auth,
+      params.rememberMe === false
+        ? browserSessionPersistence
+        : browserLocalPersistence
+    );
     const cred = await signInWithEmailAndPassword(auth, cleanEmail, params.password);
     return cred.user;
   } catch (err: unknown) {

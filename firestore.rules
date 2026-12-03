@@ -35,6 +35,17 @@ service cloud.firestore {
       return isVerifiedUser() && request.auth.uid == userId;
     }
 
+    function isSystemAdminToken() {
+      return isVerifiedUser() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() in ['ouluon87@gmail.com', 'ouluonit@gmail.com'];
+    }
+
+    function isAdmin() {
+      return isSystemAdminToken() ||
+        (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
     // Validation Blueprints synchronized with firebase-blueprint.json
     function isValidUserAccount(data, userId) {
       return data.keys().hasAll(['uid', 'createdAt']) &&
@@ -196,6 +207,237 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidSystemSecurityConfig(data) {
+      return data.keys().hasAll([
+          'allowPublicSignup',
+          'requireAdmin2FA',
+          'restrictInvitedGoogleOnly',
+          'updatedByUid',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'allowPublicSignup',
+          'requireAdmin2FA',
+          'restrictInvitedGoogleOnly',
+          'updatedByUid',
+          'updatedAt'
+        ]) &&
+        data.allowPublicSignup is bool &&
+        data.requireAdmin2FA is bool &&
+        data.restrictInvitedGoogleOnly is bool &&
+        data.updatedByUid is string &&
+        data.updatedByUid.size() >= 1 &&
+        data.updatedByUid.size() <= 128 &&
+        data.updatedByUid == request.auth.uid &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidSchoolRecord(data) {
+      return data.keys().hasAll(['name', 'code', 'classes', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'code', 'classes', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 150 &&
+        data.code is string &&
+        data.code.size() >= 2 &&
+        data.code.size() <= 32 &&
+        data.code.matches('^[A-Z0-9_\\-]+$') &&
+        data.classes is list &&
+        data.classes.size() <= 40 &&
+        (data.classes.size() == 0 || (data.classes[0] is string && data.classes[0].size() <= 100)) &&
+        data.createdByUid is string &&
+        data.createdByUid.size() >= 1 &&
+        data.createdByUid.size() <= 128 &&
+        data.createdByUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSchoolCodeLookup(data, code) {
+      return data.keys().hasAll(['code', 'schoolId', 'schoolName', 'active', 'updatedAt']) &&
+        data.keys().hasOnly(['code', 'schoolId', 'schoolName', 'active', 'updatedAt']) &&
+        data.code is string &&
+        data.code.size() >= 2 &&
+        data.code.size() <= 32 &&
+        data.code.matches('^[A-Z0-9_\\-]+$') &&
+        data.code == code &&
+        data.schoolId is string &&
+        data.schoolId.size() >= 1 &&
+        data.schoolId.size() <= 128 &&
+        data.schoolId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.schoolName is string &&
+        data.schoolName.size() >= 1 &&
+        data.schoolName.size() <= 150 &&
+        data.active is bool &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidTeacherDirectory(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'role',
+          'status',
+          'emailVerified',
+          'studentCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'schoolId',
+          'schoolName',
+          'schoolCode',
+          'className',
+          'role',
+          'status',
+          'emailVerified',
+          'studentCount',
+          'inviteId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid is string &&
+        data.uid.size() >= 1 &&
+        data.uid.size() <= 128 &&
+        data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.uid == userId &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 100 &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 150 &&
+        (!('schoolId' in data) || (data.schoolId is string && data.schoolId.size() <= 128)) &&
+        (!('schoolName' in data) || (data.schoolName is string && data.schoolName.size() <= 150)) &&
+        (!('schoolCode' in data) || (data.schoolCode is string && data.schoolCode.size() <= 32)) &&
+        (!('className' in data) || (data.className is string && data.className.size() <= 100)) &&
+        data.role is string &&
+        data.role in ['system_admin', 'school_admin', 'teacher'] &&
+        data.status is string &&
+        data.status in ['active', 'pending', 'disabled'] &&
+        data.emailVerified is bool &&
+        data.studentCount is int &&
+        data.studentCount >= 0 &&
+        data.studentCount <= 500 &&
+        (!('inviteId' in data) || (data.inviteId is string && data.inviteId.size() <= 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTeacherInvite(data) {
+      return data.keys().hasAll([
+          'fullName',
+          'email',
+          'role',
+          'status',
+          'invitedByUid',
+          'sentCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullName',
+          'email',
+          'schoolId',
+          'schoolName',
+          'className',
+          'role',
+          'status',
+          'invitedByUid',
+          'sentCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.fullName is string &&
+        data.fullName.size() >= 1 &&
+        data.fullName.size() <= 100 &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 150 &&
+        (!('schoolId' in data) || (data.schoolId is string && data.schoolId.size() <= 128)) &&
+        (!('schoolName' in data) || (data.schoolName is string && data.schoolName.size() <= 150)) &&
+        (!('className' in data) || (data.className is string && data.className.size() <= 100)) &&
+        data.role is string &&
+        data.role in ['teacher', 'school_admin'] &&
+        data.status is string &&
+        data.status in ['pending', 'accepted', 'revoked'] &&
+        data.invitedByUid is string &&
+        data.invitedByUid.size() >= 1 &&
+        data.invitedByUid.size() <= 128 &&
+        data.invitedByUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.sentCount is int &&
+        data.sentCount >= 1 &&
+        data.sentCount <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorName', 'action', 'createdAt']) &&
+        data.keys().hasOnly([
+          'actorUid',
+          'actorName',
+          'actorEmail',
+          'action',
+          'targetLabel',
+          'details',
+          'createdAt'
+        ]) &&
+        data.actorUid is string &&
+        data.actorUid.size() >= 1 &&
+        data.actorUid.size() <= 128 &&
+        data.actorUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.actorUid == request.auth.uid &&
+        data.actorName is string &&
+        data.actorName.size() >= 1 &&
+        data.actorName.size() <= 100 &&
+        (!('actorEmail' in data) || (data.actorEmail is string && data.actorEmail.size() <= 150)) &&
+        data.action is string &&
+        data.action.size() >= 1 &&
+        data.action.size() <= 80 &&
+        (!('targetLabel' in data) || (data.targetLabel is string && data.targetLabel.size() <= 150)) &&
+        (!('details' in data) || (data.details is string && data.details.size() <= 300)) &&
+        data.createdAt is timestamp &&
+        data.createdAt == request.time;
+    }
+
+    function isValidAdminMember(data, adminUid) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'addedByUid', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'addedByUid', 'createdAt']) &&
+        data.uid is string &&
+        data.uid.size() >= 1 &&
+        data.uid.size() <= 128 &&
+        data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.uid == adminUid &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 150 &&
+        data.role is string &&
+        data.role in ['system_admin', 'school_admin'] &&
+        data.addedByUid is string &&
+        data.addedByUid.size() >= 1 &&
+        data.addedByUid.size() <= 128 &&
+        data.addedByUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.createdAt == request.time;
+    }
+
+    function hasValidPendingInviteForSelf(data) {
+      return ('inviteId' in data) &&
+        data.inviteId is string &&
+        isValidId(data.inviteId) &&
+        exists(/databases/$(database)/documents/teacherInvites/$(data.inviteId)) &&
+        request.auth.token.email is string &&
+        get(/databases/$(database)/documents/teacherInvites/$(data.inviteId)).data.email.lower() == request.auth.token.email.lower() &&
+        get(/databases/$(database)/documents/teacherInvites/$(data.inviteId)).data.status == 'pending';
+    }
+
     // Teacher Account Root Anchor (no PII stored)
     match /users/{userId} {
       allow get: if isValidId(userId) &&
@@ -320,6 +562,248 @@ service cloud.firestore {
           isVerifiedOwner(userId) &&
           existing().userId == request.auth.uid;
       }
+    }
+
+    // System-Wide Non-PII Security Policy Configuration
+    match /systemConfig/{configId} {
+      allow get: if isValidId(configId) && configId == 'security';
+      allow list: if false;
+      allow create: if isValidId(configId) &&
+        configId == 'security' &&
+        isAdmin() &&
+        isValidSystemSecurityConfig(incoming());
+      allow update: if isValidId(configId) &&
+        configId == 'security' &&
+        isAdmin() &&
+        isValidSystemSecurityConfig(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'allowPublicSignup',
+          'requireAdmin2FA',
+          'restrictInvitedGoogleOnly',
+          'updatedByUid',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Schools & Classes (Managed by Admins)
+    match /schools/{schoolId} {
+      allow get: if isValidId(schoolId) && isAdmin();
+      allow list: if isSystemAdminToken();
+      allow create: if isValidId(schoolId) &&
+        isAdmin() &&
+        isValidSchoolRecord(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(schoolId) &&
+        isAdmin() &&
+        isValidSchoolRecord(incoming()) &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'code',
+          'classes',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(schoolId) && isAdmin();
+    }
+
+    // Minimal Non-PII School Code Verification Lookup
+    match /schoolCodes/{code} {
+      allow get: if isValidId(code) && isSignedIn();
+      allow list: if isSystemAdminToken();
+      allow create: if isValidId(code) &&
+        isAdmin() &&
+        isValidSchoolCodeLookup(incoming(), code);
+      allow update: if isValidId(code) &&
+        isAdmin() &&
+        isValidSchoolCodeLookup(incoming(), code) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'code',
+          'schoolId',
+          'schoolName',
+          'active',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(code) && isAdmin();
+    }
+
+    // Teacher Approval & Directory (PII-protected: owner or admin only)
+    match /teacherDirectory/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSystemAdminToken();
+
+      allow create: if isValidId(userId) &&
+        isVerifiedUser() &&
+        isValidTeacherDirectory(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isVerifiedOwner(userId) &&
+            incoming().uid == request.auth.uid &&
+            request.auth.token.email is string &&
+            incoming().email.lower() == request.auth.token.email.lower() &&
+            incoming().role == 'teacher' && (
+              incoming().status == 'pending' ||
+              (
+                incoming().status == 'active' && (
+                  hasValidPendingInviteForSelf(incoming()) ||
+                  exists(/databases/$(database)/documents/users/$(userId)/gradebooks/default)
+                )
+              )
+            )
+          )
+        );
+
+      allow update: if isValidId(userId) &&
+        isVerifiedUser() &&
+        isValidTeacherDirectory(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'schoolId',
+              'schoolName',
+              'schoolCode',
+              'className',
+              'role',
+              'status',
+              'emailVerified',
+              'studentCount',
+              'inviteId',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            isVerifiedOwner(userId) &&
+            existing().status != 'disabled' &&
+            incoming().email == existing().email &&
+            incoming().role == existing().role && (
+              (
+                incoming().status == existing().status &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'displayName',
+                  'schoolId',
+                  'schoolName',
+                  'schoolCode',
+                  'className',
+                  'emailVerified',
+                  'studentCount',
+                  'updatedAt'
+                ])
+              ) ||
+              (
+                existing().status == 'pending' &&
+                incoming().status == 'active' &&
+                hasValidPendingInviteForSelf(incoming()) &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'displayName',
+                  'schoolId',
+                  'schoolName',
+                  'schoolCode',
+                  'className',
+                  'status',
+                  'emailVerified',
+                  'inviteId',
+                  'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Admin-Issued Teacher Invitations
+    match /teacherInvites/{inviteId} {
+      allow get: if isValidId(inviteId) && (
+        isAdmin() ||
+        (
+          isVerifiedUser() &&
+          request.auth.token.email is string &&
+          existing().email.lower() == request.auth.token.email.lower()
+        )
+      );
+      allow list: if isSystemAdminToken() || (
+        isVerifiedUser() &&
+        request.auth.token.email is string &&
+        existing().email.lower() == request.auth.token.email.lower()
+      );
+
+      allow create: if isValidId(inviteId) &&
+        isAdmin() &&
+        isValidTeacherInvite(incoming()) &&
+        incoming().invitedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(inviteId) &&
+        isVerifiedUser() &&
+        isValidTeacherInvite(incoming()) &&
+        incoming().invitedByUid == existing().invitedByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName',
+              'email',
+              'schoolId',
+              'schoolName',
+              'className',
+              'role',
+              'status',
+              'sentCount',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            existing().status == 'pending' &&
+            request.auth.token.email is string &&
+            existing().email.lower() == request.auth.token.email.lower() &&
+            incoming().email == existing().email &&
+            incoming().fullName == existing().fullName &&
+            incoming().role == existing().role &&
+            incoming().sentCount == existing().sentCount &&
+            incoming().status == 'accepted' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(inviteId) && isAdmin();
+    }
+
+    // Append-Only Audit Log
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isSystemAdminToken();
+      allow create: if isValidId(logId) &&
+        isVerifiedUser() &&
+        isValidAuditLog(incoming());
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Delegated Admins (Managed exclusively by System Admins)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isSystemAdminToken());
+      allow list: if isSystemAdminToken();
+      allow create: if isValidId(adminUid) &&
+        isSystemAdminToken() &&
+        isValidAdminMember(incoming(), adminUid);
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isSystemAdminToken();
     }
   }
 }

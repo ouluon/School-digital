@@ -10,6 +10,7 @@ import {
   LogOut,
   Mail,
   School,
+  ShieldCheck,
 } from 'lucide-react';
 import { useUserProfileContext } from '../contexts/UserProfileContext';
 
@@ -74,6 +75,9 @@ interface UserProfileMenuProps {
   user: User;
   hasToken: boolean;
   autoSaveState?: 'idle' | 'saving' | 'saved_local' | 'saved_cloud' | 'synced_sheet';
+  isAdmin?: boolean;
+  workspaceMode?: 'teacher' | 'admin';
+  onSwitchWorkspaceMode?: (mode: 'teacher' | 'admin') => void;
   onEditProfile?: () => void;
   onOpenSchoolInfo?: () => void;
   onOpenAccountInfo?: () => void;
@@ -86,6 +90,9 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
   user,
   hasToken,
   autoSaveState = 'idle',
+  isAdmin = false,
+  workspaceMode = 'teacher',
+  onSwitchWorkspaceMode,
   onEditProfile,
   onOpenSchoolInfo,
   onOpenAccountInfo,
@@ -250,6 +257,25 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
           </div>
 
           <div className="p-2 space-y-1">
+            {isAdmin && onSwitchWorkspaceMode && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  onSwitchWorkspaceMode(workspaceMode === 'admin' ? 'teacher' : 'admin');
+                }}
+                className="w-full min-h-[42px] px-3 rounded-xl text-xs font-bold text-amber-900 dark:text-amber-200 bg-amber-50/90 dark:bg-amber-950/50 hover:bg-amber-100/90 dark:hover:bg-amber-900/60 border border-amber-200/70 dark:border-amber-800/60 flex items-center gap-2.5 transition-colors text-left cursor-pointer"
+              >
+                <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span>
+                  {workspaceMode === 'admin'
+                    ? 'ប្តូរទៅផ្ទាំងគ្រូបង្រៀន'
+                    : 'បើកផ្ទាំងគ្រប់គ្រង Admin'}
+                </span>
+              </button>
+            )}
+
             {onOpenAccountInfo && (
               <button
                 type="button"

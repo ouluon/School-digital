@@ -1,40 +1,30 @@
-# Security Specification — Per-Account Custom Holidays & Auto-Saved Gradebooks
+# Security Specification — Per-Account Gradebooks, User Onboarding & Admin Console RBAC
 
 ## Phase 1 & 2: Collection & Relationship Mapping
-- **Master Anchor**: `/users/{userId}` (`UserAccount`) — owned strictly by `request.auth.uid == userId`, stores only `{ uid, createdAt }` (zero PII such as email/phone stored in Firestore).
-- **Subcollection 1**: `/users/{userId}/customHolidays/{holidayId}` (`CustomHoliday`) — per-teacher custom off-days and school holidays.
-  - Parent relationship enforced synchronously on `create` via `existsAfter(/databases/$(database)/documents/users/$(userId))` and `getAfter(...).data.uid == request.auth.uid`.
-  - List queries enforce `isOwner(userId) && resource.data.userId == request.auth.uid` (no `get()`/`exists()` inside `allow list`).
-- **Subcollection 2**: `/users/{userId}/gradebooks/{gradebookId}` (`UserGradebook`) — per-teacher auto-saved class settings, student roster, attendance, monthly/semester scores, domain grades, remarks, and active Google Sheet pointer.
-  - Parent relationship enforced synchronously on `create` via `existsAfter` / `getAfter` on `/users/{userId}`.
-  - Updates enforce immutable `userId` and `createdAt`, server-controlled `updatedAt == request.time`, and strict `affectedKeys().hasOnly(...)` allow-list.
-- **Subcollection 3**: `/users/{userId}/private/{profileId}` (`UserProfile`) — strictly owner-isolated PII (personal profile details and compressed avatar data URL).
-  - `allow list: if false;` prevents collection enumeration; `allow get` strictly enforces `isOwner(userId)`.
-  - `photoDataUrl` is bounded to `<= 120000` chars and validated to `^data:image/(jpeg|png|webp);base64,...$` or `^https://...$`.
-
-## Data Invariants
-1. Unauthenticated requests (`request.auth == null`) are denied all reads and writes.
-2. Unverified email tokens (`request.auth.token.email_verified != true`) are denied all writes.
-3. A teacher (`uidA`) can never read, list, create, update, or delete `/users/{uidB}/...` where `uidA != uidB`.
-4. Every `CustomHoliday` document must contain strictly `['userId', 'date', 'title', 'createdAt']`—no extra shadow fields allowed.
-5. `CustomHoliday.userId` and `UserGradebook.userId` must strictly equal both the path `{userId}` and `request.auth.uid`.
-6. `CustomHoliday.date` must match `^\d{4}-\d{2}-\d{2}$` (length 10), and `title` must be length `1..120`.
-7. `UserGradebook` documents must contain strictly `['userId', 'settings', 'students', 'attendanceByMonth', 'monthlyScoresByMonth', 'semesterScoresByTerm', 'domainGradesByTerm', 'remarks', 'activeSheet', 'createdAt', 'updatedAt']` with bounded map/list sizes (`students <= 200`, `attendanceByMonth <= 36`, `monthlyScoresByMonth <= 36`, `semesterScoresByTerm <= 6`, `domainGradesByTerm <= 6`, `remarks <= 200`, `settings <= 30`).
-8. `createdAt` and `updatedAt` must equal `request.time` (server timestamp only), and `createdAt` is immutable on update.
-9. All path IDs (`{userId}`, `{holidayId}`, `{gradebookId}`) must satisfy `^[a-zA-Z0-9_\-]+$` and length `1..128`.
-10. Direct `update` operations on `UserAccount` and `CustomHoliday` are disabled (`allow update: if false;`).
+- **Master Anchor**: `/users/{userId}` (`UserAccount`) — owned strictly by `request.auth.uid == userId`.
+- **Teacher Subcollections**:
+  - `/users/{userId}/customHolidays/{holidayId}` (`CustomHoliday`)
+  - `/users/{userId}/gradebooks/{gradebookId}` (`UserGradebook`)
+  - `/users/{userId}/private/{profileId}` (`UserProfile`) — `allow list: if false;` strictly owner-isolated PII.
+- **System Security Policy**: `/systemConfig/security` (`SystemSecurityConfig`) — non-PII global flags (`allowPublicSignup`, `requireAdmin2FA`, `restrictInvitedGoogleOnly`); `allow get` only on `'security'`, writable strictly by `isAdmin()`.
+- **Schools & School Codes**:
+  - `/schools/{schoolId}` (`SchoolRecord`) — readable/writable strictly by `isAdmin()` (`allow list: if isSystemAdminToken()`).
+  - `/schoolCodes/{code}` (`SchoolCodeLookup`) — minimal non-PII code lookup (`allow get: if isSignedIn()`, `allow list: if isSystemAdminToken()`, writable strictly by `isAdmin()`).
+- **Teacher Directory & Approval**: `/teacherDirectory/{userId}` (`TeacherDirectoryEntry`) — `allow get` strictly for owner or admin, `allow list` strictly for `isSystemAdminToken()` (preventing cross-teacher PII enumeration). Self-registration can only create `role: 'teacher'` with `status: 'pending'` unless matching an active admin-issued invite or existing gradebook. Teachers cannot escalate `role` or `status` on update.
+- **Teacher Invitations**: `/teacherInvites/{inviteId}` (`TeacherInvite`) — created/managed by `isAdmin()`; invited verified user can only query their own email (`existing().email.lower() == request.auth.token.email.lower()`) and transition `status: 'pending' -> 'accepted'`.
+- **Append-Only Audit Log**: `/auditLogs/{logId}` (`AuditLogEntry`) — verified users can append logs strictly with `actorUid == request.auth.uid` and `createdAt == request.time`; readable only by Admins; updates/deletes forbidden.
+- **Delegated Admins**: `/admins/{adminUid}` (`AdminMember`) — managed strictly by `isSystemAdminToken()` (`ouluon87@gmail.com`, `ouluonit@gmail.com`).
 
 ## The "Dirty Dozen" Attack Payloads (All Must Return PERMISSION_DENIED)
-1. **Unauthenticated Read**: Anonymous client calls `getDocs(/users/teacherA/customHolidays)` or `getDoc(/users/teacherA/gradebooks/default)`.
-2. **Unauthenticated Write**: Anonymous client writes valid `CustomHoliday` or `UserGradebook` under `/users/teacherA/...`.
-3. **Cross-Tenant List**: Authenticated `teacherB` queries `/users/teacherA/customHolidays` or `/users/teacherA/gradebooks`.
-4. **Cross-Tenant Create (Path Spoof)**: Authenticated `teacherB` writes to `/users/teacherA/...` with `userId: 'teacherA'`.
-5. **Identity Spoofing in Body**: Authenticated `teacherA` writes under `/users/teacherA/...` with `userId: 'teacherB'`.
-6. **Unverified Email Write**: Authenticated user with `email_verified: false` attempts to create or update `/users/teacherA/...`.
-7. **Shadow / Ghost Field Injection**: Authenticated `teacherA` includes extra field `{ isAdmin: true }` alongside valid fields.
-8. **Missing Required Field**: Authenticated `teacherA` omits `createdAt`, `updatedAt`, or `title`.
-9. **Client-Forged Timestamp**: Authenticated `teacherA` sends past/future `createdAt` or `updatedAt` instead of `request.time`.
-10. **Denial-of-Wallet Oversized Payload / ID**: Authenticated `teacherA` sends 500-char `title` (`> 120`), `> 200` students, or malformed document ID (`bad/id!@#`).
-11. **Invalid Date Format**: Authenticated `teacherA` sends `date: "14-04-2026"` or `date: "2026/04/14"`.
-12. **Immutable Field Mutation on Update**: Authenticated `teacherA` attempts to overwrite `userId` or `createdAt` when updating `UserGradebook`, or updates `CustomHoliday` directly.
-
+1. **Unauthenticated Read**: Anonymous client calls `getDocs(/users/teacherA/customHolidays)` or `getDocs(/teacherDirectory)`.
+2. **Unauthenticated Write**: Anonymous client writes to `/users/teacherA/...` or `/teacherDirectory/teacherA`.
+3. **Cross-Tenant List**: Authenticated `teacherB` queries `/users/teacherA/customHolidays` or `/teacherDirectory`.
+4. **Privilege Escalation (Self-Admin)**: `teacherA` sets `role: 'system_admin'` or `status: 'active'` without invite on `/teacherDirectory/teacherA`.
+5. **Identity Spoofing in Body**: `teacherA` creates `/teacherDirectory/teacherA` with `uid: 'teacherB'` or `/auditLogs` with `actorUid: 'teacherB'`.
+6. **Email Spoofing Attack**: Unverified user (`email_verified: false`) attempts write with admin email `ouluon87@gmail.com`.
+7. **Shadow / Ghost Field Injection**: User injects `{ superAdmin: true }` into `teacherDirectory`, `teacherInvites`, or `systemConfig/security`.
+8. **Missing Required Field**: Payload omits `createdAt`, `updatedAt`, or `status`.
+9. **Client-Forged Timestamp**: Payload sets hardcoded past/future `createdAt` or `updatedAt` instead of `request.time`.
+10. **Denial-of-Wallet Oversized Payload**: `studentCount: 999`, `classes.size() > 40`, or malformed IDs.
+11. **Non-Admin Security Policy Mutation**: `teacherA` attempts to enable `allowPublicSignup: true` on `/systemConfig/security`.
+12. **Audit Log Tampering**: User or Admin attempts to `update` or `delete` an immutable `/auditLogs/{logId}` entry.

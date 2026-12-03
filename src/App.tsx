@@ -10,9 +10,9 @@ import {
   ExternalLink,
   LayoutDashboard,
   Loader2,
-  LogIn,
   Mail,
   Moon,
+  ShieldCheck,
   Sun,
   Users,
   X,
@@ -108,13 +108,32 @@ import { DashboardTab } from './components/DashboardTab';
 import { AttendanceTab } from './components/AttendanceTab';
 import { ScoresTab, ScoreScopeMode } from './components/ScoresTab';
 import { RosterAndSheetTab } from './components/RosterAndSheetTab';
-import { AuthModal, AuthModalMode } from './components/AuthModal';
+import { AuthPortalView } from './components/AuthPortalView';
+import { AdminDashboard } from './components/AdminDashboard';
 import { AccountProfileModal } from './components/AccountProfileModal';
 import { AccountSheetsModal } from './components/AccountSheetsModal';
 import { SchoolClassInfoModal } from './components/SchoolClassInfoModal';
 import { UserProfileMenu } from './components/UserProfileMenu';
 import { ConfirmSyncModal, PendingSyncSummary } from './components/ConfirmSyncModal';
 import { ShareExcelModal } from './components/ShareExcelModal';
+import {
+  AccountApprovalStatus,
+  AppRole,
+  isSystemAdminEmail,
+} from './constants/admin';
+import {
+  DEFAULT_SECURITY_CONFIG,
+  SystemSecurityConfig,
+  TeacherDirectoryEntry,
+  appendAuditLog,
+  clearPendingSignupMeta,
+  findPendingInviteForEmail,
+  getSystemSecurityConfig,
+  loadPendingSignupMeta,
+  lookupSchoolByCode,
+  savePendingSignupMeta,
+  syncSelfTeacherDirectoryOnAuth,
+} from './services/adminPortal';
 import {
   RecordToast,
   RecordToastCategory,
@@ -136,6 +155,81 @@ const DRAFT_STORAGE_KEY_V2 = 'khmer_classbook_draft_v2';
 const DRAFT_STORAGE_KEY_V1 = 'khmer_classbook_draft_v1';
 const LAST_AUTH_UID_STORAGE_KEY = 'khmer_classbook_last_uid_v1';
 const EXPLICIT_REDIRECT_LOGIN_KEY = 'khmer_classbook_explicit_redirect_login_v1';
+const ACCESS_CACHE_PREFIX = 'khmer_classbook_access_v1_';
+const WORKSPACE_MODE_PREFIX = 'khmer_classbook_workspace_mode_v1_';
+
+interface CachedAccessInfo {
+  status: AccountApprovalStatus;
+  role: AppRole;
+  schoolName?: string;
+  schoolCode?: string;
+  className?: string;
+}
+
+function loadCachedAccessInfo(uid?: string | null): CachedAccessInfo | null {
+  if (!uid) return null;
+  try {
+    const raw = localStorage.getItem(`${ACCESS_CACHE_PREFIX}${uid}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedAccessInfo>;
+    if (!parsed.status || !parsed.role) return null;
+    return {
+      status: parsed.status,
+      role: parsed.role,
+      schoolName: parsed.schoolName,
+      schoolCode: parsed.schoolCode,
+      className: parsed.className,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedAccessInfo(
+  uid: string,
+  entry: TeacherDirectoryEntry | null
+): void {
+  if (!uid) return;
+  try {
+    if (!entry) {
+      localStorage.removeItem(`${ACCESS_CACHE_PREFIX}${uid}`);
+      return;
+    }
+    const payload: CachedAccessInfo = {
+      status: entry.status,
+      role: entry.role,
+      schoolName: entry.schoolName,
+      schoolCode: entry.schoolCode,
+      className: entry.className,
+    };
+    localStorage.setItem(`${ACCESS_CACHE_PREFIX}${uid}`, JSON.stringify(payload));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function loadWorkspaceMode(uid?: string | null): 'teacher' | 'admin' {
+  if (!uid) return 'teacher';
+  try {
+    return localStorage.getItem(`${WORKSPACE_MODE_PREFIX}${uid}`) === 'admin'
+      ? 'admin'
+      : 'teacher';
+  } catch {
+    return 'teacher';
+  }
+}
+
+function saveWorkspaceMode(
+  uid: string | null | undefined,
+  mode: 'teacher' | 'admin'
+): void {
+  if (!uid) return;
+  try {
+    localStorage.setItem(`${WORKSPACE_MODE_PREFIX}${uid}`, mode);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function getLastKnownAuthUid(): string | null {
   try {
@@ -430,13 +524,39 @@ export default function App() {
   const [isHydratingAccount, setIsHydratingAccount] = useState(false);
   const [isCheckingVerification, setIsCheckingVerification] = useState(false);
   const [isResendingVerification, setIsResendingVerification] = useState(false);
-  const [authModal, setAuthModal] = useState<{
-    open: boolean;
-    mode: AuthModalMode;
-  }>({ open: false, mode: 'signup' });
+  const [isCheckingApproval, setIsCheckingApproval] = useState(false);
+  const [securityConfig, setSecurityConfig] = useState<SystemSecurityConfig>(
+    DEFAULT_SECURITY_CONFIG
+  );
+  const [directoryEntry, setDirectoryEntry] =
+    useState<TeacherDirectoryEntry | null>(null);
+  const [cachedAccess, setCachedAccess] = useState<CachedAccessInfo | null>(() =>
+    initialCachedUid ? loadCachedAccessInfo(initialCachedUid) : null
+  );
+  const [isAccessChecked, setIsAccessChecked] = useState<boolean>(() =>
+    Boolean(
+      auth.currentUser?.emailVerified &&
+        isSystemAdminEmail(auth.currentUser?.email)
+    )
+  );
+  const [workspaceMode, setWorkspaceMode] = useState<'teacher' | 'admin'>(() =>
+    initialCachedUid ? loadWorkspaceMode(initialCachedUid) : 'teacher'
+  );
   const [driveFiles, setDriveFiles] = useState<DriveSheetFile[]>([]);
   const [isLoadingFiles, setIsLoadingFiles] = useState(false);
   const isEmailVerified = Boolean(user?.emailVerified) && authRefreshTick >= 0;
+  const isSystemAdmin = Boolean(
+    user?.emailVerified && isSystemAdminEmail(user?.email)
+  );
+  const isAdmin = Boolean(
+    user?.emailVerified &&
+      (isSystemAdmin ||
+        (directoryEntry?.role === 'school_admin' &&
+          directoryEntry?.status === 'active') ||
+        (!isAccessChecked &&
+          cachedAccess?.role === 'school_admin' &&
+          cachedAccess?.status === 'active'))
+  );
 
   // Sync & Feedback state
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(
@@ -480,10 +600,21 @@ export default function App() {
     applyThemeMode(themeMode);
   }, [themeMode]);
 
+  useEffect(() => {
+    void getSystemSecurityConfig()
+      .then((cfg) => setSecurityConfig(cfg))
+      .catch(() => {});
+  }, []);
+
   const handleChangeTheme = (nextMode: ThemeMode) => {
     saveThemeMode(nextMode);
     applyThemeMode(nextMode);
     setThemeMode(nextMode);
+  };
+
+  const handleChangeWorkspaceMode = (nextMode: 'teacher' | 'admin') => {
+    setWorkspaceMode(nextMode);
+    saveWorkspaceMode(user?.uid, nextMode);
   };
 
   const { month: attendanceMonth, year: attendanceYear } = getAttendanceMonthYear(settings);
@@ -518,6 +649,7 @@ export default function App() {
   const toastIdSeqRef = useRef<number>(1);
   const topToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const topToastSeqRef = useRef<number>(1);
+  const loginAuditLoggedUidRef = useRef<string | null>(null);
 
   const latestWorkspaceRef = useRef<{
     user: User | null;
@@ -911,6 +1043,13 @@ export default function App() {
       workingDraft = loadDraft(authedUser.uid, authedUser);
       applyWorkspaceDraft(workingDraft, authedUser.uid);
       setUserProfile(loadLocalUserProfile(authedUser.uid));
+      setDirectoryEntry(null);
+      const nextCached = loadCachedAccessInfo(authedUser.uid);
+      setCachedAccess(nextCached);
+      setIsAccessChecked(
+        authedUser.emailVerified && isSystemAdminEmail(authedUser.email)
+      );
+      setWorkspaceMode(loadWorkspaceMode(authedUser.uid));
       setHasUnsavedChanges(Boolean(workingDraft.pendingSheetSync));
       setPendingSync(null);
       setDriveFiles([]);
@@ -1055,6 +1194,89 @@ export default function App() {
             activeSheet: workingDraft.activeSheet,
           });
           setAutoSaveState('saved_cloud');
+        }
+
+        // 1b. Sync teacher directory & enforce Admin onboarding / invite rules
+        if (authedUser.emailVerified) {
+          try {
+            const syncRes = await syncSelfTeacherDirectoryOnAuth({
+              user: authedUser,
+              hasExistingCloudGradebook: Boolean(cloudGradebook),
+              localSettingsSchoolName: workingDraft.settings.schoolName,
+              localSettingsClassName: workingDraft.settings.className,
+              localStudentCount: workingDraft.students.length,
+              signupMeta: loadPendingSignupMeta(authedUser.uid),
+            });
+
+            if (syncRes.blockedByGoogleInvitePolicy) {
+              await logout();
+              saveLastKnownAuthUid(null);
+              activeUidRef.current = null;
+              hydratedSessionRef.current = null;
+              setUser(null);
+              setHasToken(false);
+              setDirectoryEntry(null);
+              setCachedAccess(null);
+              setIsAccessChecked(false);
+              setBannerMsg({
+                type: 'error',
+                text: 'អ៊ីមែល Google នេះមិនទាន់ត្រូវបានអញ្ជើញដោយ Admin ទេ។ សូមទាក់ទង Admin ដើម្បីទទួលការអញ្ជើញ ឬបង្កើតគណនីដោយប្រើកូដសាលា។',
+              });
+              return;
+            }
+
+            const entry = syncRes.entry;
+            setDirectoryEntry(entry);
+            saveCachedAccessInfo(authedUser.uid, entry);
+            if (entry) {
+              setCachedAccess({
+                status: entry.status,
+                role: entry.role,
+                schoolName: entry.schoolName,
+                schoolCode: entry.schoolCode,
+                className: entry.className,
+              });
+              if (
+                (entry.schoolName &&
+                  workingDraft.settings.schoolName === DEFAULT_SETTINGS.schoolName) ||
+                (entry.className && !workingDraft.settings.className)
+              ) {
+                setSettings((prev) => ({
+                  ...prev,
+                  schoolName:
+                    entry.schoolName &&
+                    prev.schoolName === DEFAULT_SETTINGS.schoolName
+                      ? entry.schoolName
+                      : prev.schoolName,
+                  className:
+                    entry.className && !prev.className
+                      ? entry.className
+                      : prev.className,
+                }));
+              }
+              if (
+                entry.status === 'active' &&
+                loginAuditLoggedUidRef.current !== authedUser.uid
+              ) {
+                loginAuditLoggedUidRef.current = authedUser.uid;
+                void appendAuditLog({
+                  actorUid: authedUser.uid,
+                  actorName:
+                    entry.displayName || getAccountDisplayName(authedUser),
+                  actorEmail: authedUser.email || '',
+                  action: 'login',
+                  targetLabel: entry.schoolName || 'School Digital',
+                  details: 'ចូលប្រើប្រាស់កម្មវិធី',
+                });
+              }
+            }
+          } catch {
+            // Preserve cached/system-admin access on transient network issues
+          } finally {
+            setIsAccessChecked(true);
+          }
+        } else {
+          setIsAccessChecked(true);
         }
 
         if (!token) {
@@ -1302,6 +1524,10 @@ export default function App() {
           saveLastKnownAuthUid(null);
           setUser(null);
           setHasToken(false);
+          setDirectoryEntry(null);
+          setCachedAccess(null);
+          setIsAccessChecked(false);
+          loginAuditLoggedUidRef.current = null;
           if (activeUidRef.current !== null || draftOwnerUidRef.current !== null) {
             activeUidRef.current = null;
             hydratedSessionRef.current = null;
@@ -1401,9 +1627,58 @@ export default function App() {
     displayName: string;
     email: string;
     password: string;
+    schoolCode: string;
   }) => {
     dismissTopToast();
-    const { user: signedUpUser, verificationSent } = await emailSignUp(params);
+    setBannerMsg(null);
+    const { user: signedUpUser, verificationSent } = await emailSignUp({
+      displayName: params.displayName,
+      email: params.email,
+      password: params.password,
+    });
+
+    const cleanCode = params.schoolCode.trim().toUpperCase();
+    try {
+      const [matchingInvite, schoolInfo, secCfg] = await Promise.all([
+        findPendingInviteForEmail(params.email),
+        cleanCode ? lookupSchoolByCode(cleanCode) : Promise.resolve(null),
+        getSystemSecurityConfig(),
+      ]);
+      setSecurityConfig(secCfg);
+
+      if (cleanCode && !schoolInfo) {
+        try {
+          await signedUpUser.delete();
+        } catch {
+          await logout();
+        }
+        throw new Error(
+          `កូដសាលា "${cleanCode}" មិនត្រឹមត្រូវ ឬត្រូវបានបិទ។ សូមពិនិត្យម្តងទៀត ឬទុកទទេប្រសិនបើគ្មាន។`
+        );
+      }
+
+      if (!secCfg.allowPublicSignup && !matchingInvite && !schoolInfo) {
+        try {
+          await signedUpUser.delete();
+        } catch {
+          await logout();
+        }
+        throw new Error(
+          'ការចុះឈ្មោះសាធារណៈត្រូវបានបិទដោយ Admin។ សូមបញ្ចូលកូដសាលាត្រឹមត្រូវ ឬប្រើអ៊ីមែលដែលបានអញ្ជើញ។'
+        );
+      }
+
+      savePendingSignupMeta(signedUpUser.uid, {
+        displayName: params.displayName.trim(),
+        schoolCode: schoolInfo?.code || cleanCode || '',
+        schoolId: schoolInfo?.schoolId || matchingInvite?.schoolId || '',
+        schoolName: schoolInfo?.schoolName || matchingInvite?.schoolName || '',
+      });
+    } catch (err) {
+      if (err instanceof Error) throw err;
+      throw new Error('មិនអាចផ្ទៀងផ្ទាត់ព័ត៌មានចុះឈ្មោះបានទេ។');
+    }
+
     saveLastKnownAuthUid(signedUpUser.uid);
     setUser(signedUpUser);
     setHasToken(false);
@@ -1413,7 +1688,7 @@ export default function App() {
     setBannerMsg({
       type: verificationSent ? 'success' : 'warning',
       text: verificationSent
-        ? `បានបង្កើតគណនី ${signedUpUser.email} រួចរាល់! សូមបើកអ៊ីមែលរបស់អ្នក ហើយចុចតំណបញ្ជាក់ ដើម្បីរក្សាទុកទិន្នន័យលើ Cloud។`
+        ? `បានបង្កើតគណនី ${signedUpUser.email} រួចរាល់! សូមបើកអ៊ីមែលរបស់អ្នក ហើយចុចតំណបញ្ជាក់។`
         : `បានបង្កើតគណនី ${signedUpUser.email} រួចរាល់ ប៉ុន្តែមិនអាចផ្ញើអ៊ីមែលបញ្ជាក់ភ្លាមៗបានទេ។ សូមចុច «ផ្ញើតំណបញ្ជាក់ម្តងទៀត»។`,
     });
   };
@@ -1421,6 +1696,7 @@ export default function App() {
   const handleEmailSignIn = async (params: {
     email: string;
     password: string;
+    rememberMe?: boolean;
   }) => {
     setBannerMsg(null);
     dismissTopToast();
@@ -1454,7 +1730,7 @@ export default function App() {
         await flushCloudAutoSave();
         setBannerMsg({
           type: 'success',
-          text: `អ៊ីមែល ${refreshed.email} ត្រូវបានបញ្ជាក់រួចរាល់! ប្រព័ន្ធបានបើកការរក្សាទុកលើ Cloud ដោយស្វ័យប្រវត្តិ។`,
+          text: `អ៊ីមែល ${refreshed.email} ត្រូវបានបញ្ជាក់រួចរាល់!`,
         });
       } else {
         setBannerMsg({
@@ -1467,6 +1743,58 @@ export default function App() {
       setBannerMsg({ type: 'error', text: friendly.message });
     } finally {
       setIsCheckingVerification(false);
+    }
+  };
+
+  const handleCheckApprovalStatus = async () => {
+    if (!user?.uid || isCheckingApproval) return;
+    setIsCheckingApproval(true);
+    setBannerMsg(null);
+    try {
+      hydratedSessionRef.current = null;
+      await syncAccountWorkspaceOnAuth(user, getAccessToken());
+      const latestEntry = await import('./services/adminPortal').then((m) =>
+        m.getTeacherDirectoryEntry(user.uid)
+      );
+      if (latestEntry) {
+        setDirectoryEntry(latestEntry);
+        saveCachedAccessInfo(user.uid, latestEntry);
+        setCachedAccess({
+          status: latestEntry.status,
+          role: latestEntry.role,
+          schoolName: latestEntry.schoolName,
+          schoolCode: latestEntry.schoolCode,
+          className: latestEntry.className,
+        });
+        if (latestEntry.status === 'active') {
+          showTopToast(
+            `គណនី ${getAccountDisplayName(user)} ត្រូវបានអនុម័តរួចរាល់!`,
+            3000
+          );
+          return;
+        }
+        if (latestEntry.status === 'disabled') {
+          setBannerMsg({
+            type: 'error',
+            text: 'គណនីរបស់អ្នកត្រូវបានបិទការចូលប្រើ។ សូមទាក់ទង Admin សាលា។',
+          });
+          return;
+        }
+      }
+      setBannerMsg({
+        type: 'warning',
+        text: 'គណនីរបស់អ្នកកំពុងរង់ចាំ Admin អនុម័តនៅឡើយទេ។ សូមព្យាយាមពិនិត្យម្តងទៀតបន្តិចក្រោយ។',
+      });
+    } catch (err: unknown) {
+      setBannerMsg({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'មិនអាចពិនិត្យស្ថានភាពគណនីបានទេ។',
+      });
+    } finally {
+      setIsCheckingApproval(false);
     }
   };
 
@@ -1488,6 +1816,7 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
+    const signingOutUid = user?.uid;
     if (cloudSaveTimerRef.current) {
       clearTimeout(cloudSaveTimerRef.current);
       cloudSaveTimerRef.current = null;
@@ -1500,12 +1829,18 @@ export default function App() {
       await flushCloudAutoSave();
     }
     await logout();
+    clearPendingSignupMeta(signingOutUid);
     saveLastKnownAuthUid(null);
     activeUidRef.current = null;
     hydratedSessionRef.current = null;
     pendingCloudSaveRef.current = false;
+    loginAuditLoggedUidRef.current = null;
     setUser(null);
     setUserProfile(null);
+    setDirectoryEntry(null);
+    setCachedAccess(null);
+    setIsAccessChecked(false);
+    setWorkspaceMode('teacher');
     setIsProfileModalOpen(false);
     setHasToken(false);
     setAuthRefreshTick((t) => t + 1);
@@ -2675,6 +3010,37 @@ export default function App() {
   }, [activeTab]);
   const ActiveTabIcon = activeTabHeader.Icon;
 
+  const topToastNode = topToast ? (
+    <div
+      className="fixed top-3 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-auto sm:min-w-[300px] sm:max-w-md z-50 pointer-events-none flex justify-center"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      <div
+        key={topToast.id}
+        role="status"
+        className="pointer-events-auto animate-top-banner-enter w-full sm:w-auto rounded-2xl border border-emerald-200/95 dark:border-emerald-800/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-xl shadow-emerald-950/10 dark:shadow-black/40 px-4 py-2.5 flex items-center justify-between gap-3"
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-7 h-7 rounded-xl bg-emerald-50 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-4 h-4" />
+          </span>
+          <span className="text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-200 truncate">
+            {topToast.text}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={dismissTopToast}
+          aria-label="បិទ"
+          className="w-6 h-6 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   if (!isAuthReady) {
     return (
       <div
@@ -2694,6 +3060,225 @@ export default function App() {
           </div>
         </div>
       </div>
+    );
+  }
+
+  // Portal Gate 1: Unauthenticated User -> Full-Screen Login / Signup Portal
+  if (!user) {
+    return (
+      <>
+        <AuthPortalView
+          initialScreen="signin"
+          user={null}
+          allowPublicSignup={securityConfig.allowPublicSignup}
+          themeMode={themeMode}
+          onToggleTheme={() =>
+            handleChangeTheme(themeMode === 'dark' ? 'light' : 'dark')
+          }
+          isGoogleLoading={isLoggingIn}
+          externalBanner={bannerMsg}
+          onDismissExternalBanner={() => setBannerMsg(null)}
+          onEmailSignIn={handleEmailSignIn}
+          onEmailSignUp={handleEmailSignUp}
+          onResetPassword={handleResetPassword}
+          onGoogleSignIn={() => void handleSignIn(true)}
+          onGoogleRedirect={handleSignInRedirect}
+          onRefreshVerification={handleRefreshVerification}
+          onResendVerification={handleResendVerification}
+          onCheckApprovalStatus={handleCheckApprovalStatus}
+          onSignOut={handleSignOut}
+        />
+        {topToastNode}
+      </>
+    );
+  }
+
+  // Portal Gate 2: Email Not Verified -> Step 2/3 Verification Screen
+  if (!user.emailVerified) {
+    return (
+      <>
+        <AuthPortalView
+          initialScreen="verify-email"
+          user={user}
+          allowPublicSignup={securityConfig.allowPublicSignup}
+          themeMode={themeMode}
+          onToggleTheme={() =>
+            handleChangeTheme(themeMode === 'dark' ? 'light' : 'dark')
+          }
+          isCheckingVerification={isCheckingVerification}
+          isResendingVerification={isResendingVerification}
+          externalBanner={bannerMsg}
+          onDismissExternalBanner={() => setBannerMsg(null)}
+          onEmailSignIn={handleEmailSignIn}
+          onEmailSignUp={handleEmailSignUp}
+          onResetPassword={handleResetPassword}
+          onGoogleSignIn={() => void handleSignIn(true)}
+          onGoogleRedirect={handleSignInRedirect}
+          onRefreshVerification={handleRefreshVerification}
+          onResendVerification={handleResendVerification}
+          onCheckApprovalStatus={handleCheckApprovalStatus}
+          onSignOut={handleSignOut}
+        />
+        {topToastNode}
+      </>
+    );
+  }
+
+  const effectiveAccessStatus: AccountApprovalStatus | null = isSystemAdmin
+    ? 'active'
+    : directoryEntry?.status ?? cachedAccess?.status ?? null;
+
+  // Portal Gate 3: Checking onboarding approval status on cold start
+  if (!isSystemAdmin && !isAccessChecked && effectiveAccessStatus !== 'active') {
+    return (
+      <div
+        className="min-h-screen w-full app-canvas flex flex-col items-center justify-center px-6 text-slate-800 dark:text-slate-100"
+        aria-busy="true"
+        aria-live="polite"
+      >
+        <div className="flex flex-col items-center gap-4">
+          <img
+            src="/assets/aistudio/Gemini_Generated_Image_32m1mh32m1mh32m1_fc5b9cee.jpg"
+            alt="School Digital"
+            className="w-16 h-16 rounded-full object-cover ring-2 ring-slate-200 dark:ring-slate-700 shadow-md"
+          />
+          <div className="flex items-center gap-2.5 text-sm font-semibold text-slate-600 dark:text-slate-300">
+            <Loader2 className="w-4 h-4 animate-spin text-[#0c2352] dark:text-blue-400" />
+            <span>កំពុងពិនិត្យសិទ្ធិគណនី...</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Portal Gate 4: Pending Admin Approval or Disabled Account -> Step 3/3 Screen
+  if (!isAdmin && effectiveAccessStatus !== 'active') {
+    const pendingMeta = loadPendingSignupMeta(user.uid);
+    return (
+      <>
+        <AuthPortalView
+          initialScreen="pending-approval"
+          user={user}
+          pendingApprovalInfo={{
+            displayName:
+              directoryEntry?.displayName ||
+              pendingMeta?.displayName ||
+              userProfile?.displayName ||
+              user.displayName ||
+              'គ្រូបន្ទុកថ្នាក់',
+            email: directoryEntry?.email || user.email || '',
+            schoolCode:
+              directoryEntry?.schoolCode ||
+              cachedAccess?.schoolCode ||
+              pendingMeta?.schoolCode ||
+              '',
+            schoolName:
+              directoryEntry?.schoolName ||
+              cachedAccess?.schoolName ||
+              pendingMeta?.schoolName ||
+              '',
+            status: effectiveAccessStatus || 'pending',
+          }}
+          allowPublicSignup={securityConfig.allowPublicSignup}
+          themeMode={themeMode}
+          onToggleTheme={() =>
+            handleChangeTheme(themeMode === 'dark' ? 'light' : 'dark')
+          }
+          isCheckingApproval={isCheckingApproval}
+          externalBanner={bannerMsg}
+          onDismissExternalBanner={() => setBannerMsg(null)}
+          onEmailSignIn={handleEmailSignIn}
+          onEmailSignUp={handleEmailSignUp}
+          onResetPassword={handleResetPassword}
+          onGoogleSignIn={() => void handleSignIn(true)}
+          onGoogleRedirect={handleSignInRedirect}
+          onRefreshVerification={handleRefreshVerification}
+          onResendVerification={handleResendVerification}
+          onCheckApprovalStatus={handleCheckApprovalStatus}
+          onSignOut={handleSignOut}
+        />
+        {topToastNode}
+      </>
+    );
+  }
+
+  // Admin Dashboard Workspace (Switchable for ouluon87@gmail.com, ouluonit@gmail.com & School Admins)
+  if (isAdmin && workspaceMode === 'admin') {
+    return (
+      <UserProfileProvider
+        value={{
+          profile: userProfile,
+          openProfileEditor: () => setIsProfileModalOpen(true),
+        }}
+      >
+        <AdminDashboard
+          user={user}
+          userProfile={userProfile}
+          hasToken={hasToken}
+          autoSaveState={autoSaveState}
+          themeMode={themeMode}
+          onToggleTheme={() =>
+            handleChangeTheme(themeMode === 'dark' ? 'light' : 'dark')
+          }
+          onSwitchToTeacherView={() => handleChangeWorkspaceMode('teacher')}
+          onEditProfile={() => setIsProfileModalOpen(true)}
+          onOpenSchoolInfo={() => setIsSchoolInfoModalOpen(true)}
+          onOpenAccountSheets={() => setIsAccountSheetsModalOpen(true)}
+          onSignOut={handleSignOut}
+          onSecurityConfigUpdated={(cfg) => setSecurityConfig(cfg)}
+        />
+
+        <AccountProfileModal
+          open={isProfileModalOpen}
+          user={user}
+          initialProfile={userProfile}
+          defaultSchoolName={settings.schoolName}
+          defaultTeacherName={settings.teacherName}
+          onClose={() => setIsProfileModalOpen(false)}
+          onSave={handleSaveUserProfile}
+        />
+
+        <SchoolClassInfoModal
+          open={isSchoolInfoModalOpen}
+          settings={settings}
+          onClose={() => setIsSchoolInfoModalOpen(false)}
+          onSave={(next) => {
+            setSettings(next);
+            markDataEdited(true);
+            setBannerMsg({
+              type: 'success',
+              text: 'បានរក្សាទុកព័ត៌មានសាលារៀន និងថ្នាក់រៀនរួចរាល់។',
+            });
+          }}
+        />
+
+        <AccountSheetsModal
+          open={isAccountSheetsModalOpen}
+          user={user}
+          userProfile={userProfile}
+          hasToken={hasToken}
+          isLoggingIn={isLoggingIn}
+          activeSheet={activeSheet}
+          driveFiles={driveFiles}
+          isLoadingFiles={isLoadingFiles}
+          settings={settings}
+          onClose={() => setIsAccountSheetsModalOpen(false)}
+          onSignIn={() => void handleSignIn(false)}
+          onSignInRedirect={handleSignInRedirect}
+          onOpenAuthModal={() => void handleSignIn(false)}
+          onEditProfile={() => setIsProfileModalOpen(true)}
+          onResendVerification={handleResendVerification}
+          onRefreshVerification={handleRefreshVerification}
+          isCheckingVerification={isCheckingVerification}
+          onSignOut={handleSignOut}
+          onRefreshDriveFiles={() => refreshDriveFiles()}
+          onRequestCreateSheet={(title) => openCreateSheetConfirm(title)}
+          onLoadSheetById={handleLoadSheetById}
+        />
+
+        {topToastNode}
+        <OfflineIndicator />
+      </UserProfileProvider>
     );
   }
 
@@ -2723,98 +3308,70 @@ export default function App() {
             <span className="truncate">School Digital</span>
           </button>
 
-          {/* Zone 3: Single Primary Action, Install CTA, Theme Icon & User Profile */}
+          {/* Zone 3: Admin Switch, Primary Sheet Action, Install CTA, Theme Icon & User Profile */}
           <div className="flex items-center gap-2 shrink-0">
-            {!user ? (
-              <>
-                <PWAInstallButton />
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleChangeTheme(themeMode === 'dark' ? 'light' : 'dark')
-                  }
-                  aria-label={
-                    themeMode === 'dark'
-                      ? 'ប្តូរទៅរចនាបថភ្លឺ'
-                      : 'ប្តូរទៅរចនាបថងងឹត'
-                  }
-                  title={
-                    themeMode === 'dark'
-                      ? 'ប្តូរទៅរចនាបថភ្លឺ'
-                      : 'ប្តូរទៅរចនាបថងងឹត'
-                  }
-                  aria-pressed={themeMode === 'dark'}
-                  className="w-10 h-10 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-700 dark:text-amber-300 active:scale-95 transition-all shadow-xs flex items-center justify-center shrink-0 cursor-pointer"
-                >
-                  {themeMode === 'dark' ? (
-                    <Sun className="w-4.5 h-4.5" />
-                  ) : (
-                    <Moon className="w-4.5 h-4.5" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAuthModal({ open: true, mode: 'signup' })}
-                  disabled={isLoggingIn}
-                  className="btn-primary min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                >
-                  <LogIn className="w-4 h-4" />
-                  <span>ចូល / បង្កើតគណនី</span>
-                </button>
-              </>
-            ) : (
-              <>
-                {hasToken && (
-                  <button
-                    type="button"
-                    onClick={openUpdateSheetConfirm}
-                    className="btn-primary min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                  >
-                    <CloudUpload className="w-4 h-4" />
-                    <span>
-                      {activeSheet ? 'រក្សាទុក Sheet' : 'បង្កើត Sheet'}
-                      {hasUnsavedChanges ? ' *' : ''}
-                    </span>
-                  </button>
-                )}
-                <PWAInstallButton />
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleChangeTheme(themeMode === 'dark' ? 'light' : 'dark')
-                  }
-                  aria-label={
-                    themeMode === 'dark'
-                      ? 'ប្តូរទៅរចនាបថភ្លឺ'
-                      : 'ប្តូរទៅរចនាបថងងឹត'
-                  }
-                  title={
-                    themeMode === 'dark'
-                      ? 'ប្តូរទៅរចនាបថភ្លឺ'
-                      : 'ប្តូរទៅរចនាបថងងឹត'
-                  }
-                  aria-pressed={themeMode === 'dark'}
-                  className="w-10 h-10 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-700 dark:text-amber-300 active:scale-95 transition-all shadow-xs flex items-center justify-center shrink-0 cursor-pointer"
-                >
-                  {themeMode === 'dark' ? (
-                    <Sun className="w-4.5 h-4.5" />
-                  ) : (
-                    <Moon className="w-4.5 h-4.5" />
-                  )}
-                </button>
-                <UserProfileMenu
-                  user={user}
-                  hasToken={hasToken}
-                  autoSaveState={autoSaveState}
-                  onEditProfile={() => setIsProfileModalOpen(true)}
-                  onOpenSchoolInfo={() => setIsSchoolInfoModalOpen(true)}
-                  onOpenAccountInfo={() => setIsAccountSheetsModalOpen(true)}
-                  onSignOut={handleSignOut}
-                  onRefreshVerification={handleRefreshVerification}
-                  onResendVerification={handleResendVerification}
-                />
-              </>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => handleChangeWorkspaceMode('admin')}
+                className="min-h-[38px] px-2.5 sm:px-3 rounded-xl border border-amber-300/90 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 text-amber-900 dark:text-amber-200 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span>ផ្ទាំង Admin</span>
+              </button>
             )}
+            {hasToken && (
+              <button
+                type="button"
+                onClick={openUpdateSheetConfirm}
+                className="btn-primary min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <CloudUpload className="w-4 h-4" />
+                <span>
+                  {activeSheet ? 'រក្សាទុក Sheet' : 'បង្កើត Sheet'}
+                  {hasUnsavedChanges ? ' *' : ''}
+                </span>
+              </button>
+            )}
+            <PWAInstallButton />
+            <button
+              type="button"
+              onClick={() =>
+                handleChangeTheme(themeMode === 'dark' ? 'light' : 'dark')
+              }
+              aria-label={
+                themeMode === 'dark'
+                  ? 'ប្តូរទៅរចនាបថភ្លឺ'
+                  : 'ប្តូរទៅរចនាបថងងឹត'
+              }
+              title={
+                themeMode === 'dark'
+                  ? 'ប្តូរទៅរចនាបថភ្លឺ'
+                  : 'ប្តូរទៅរចនាបថងងឹត'
+              }
+              aria-pressed={themeMode === 'dark'}
+              className="w-10 h-10 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-700 dark:text-amber-300 active:scale-95 transition-all shadow-xs flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              {themeMode === 'dark' ? (
+                <Sun className="w-4.5 h-4.5" />
+              ) : (
+                <Moon className="w-4.5 h-4.5" />
+              )}
+            </button>
+            <UserProfileMenu
+              user={user}
+              hasToken={hasToken}
+              autoSaveState={autoSaveState}
+              isAdmin={isAdmin}
+              workspaceMode={workspaceMode}
+              onSwitchWorkspaceMode={handleChangeWorkspaceMode}
+              onEditProfile={() => setIsProfileModalOpen(true)}
+              onOpenSchoolInfo={() => setIsSchoolInfoModalOpen(true)}
+              onOpenAccountInfo={() => setIsAccountSheetsModalOpen(true)}
+              onSignOut={handleSignOut}
+              onRefreshVerification={handleRefreshVerification}
+              onResendVerification={handleResendVerification}
+            />
           </div>
         </div>
       </header>
@@ -3089,13 +3646,6 @@ export default function App() {
               <div className="flex flex-wrap items-center gap-2 pl-6">
                 <button
                   type="button"
-                  onClick={() => setAuthModal({ open: true, mode: 'signup' })}
-                  className="btn-primary min-h-[36px] px-3 rounded-xl text-xs font-semibold"
-                >
-                  បង្កើតគណនីដោយអ៊ីមែលជំនួស
-                </button>
-                <button
-                  type="button"
                   onClick={() => void handleSignIn(false)}
                   disabled={isLoggingIn}
                   className="btn-secondary min-h-[36px] px-3 rounded-xl text-xs font-semibold"
@@ -3154,7 +3704,7 @@ export default function App() {
               }
             }}
             onEditProfile={() => setIsProfileModalOpen(true)}
-            onSignIn={() => setAuthModal({ open: true, mode: 'signin' })}
+            onSignIn={() => void handleSignIn(false)}
           />
         )}
 
@@ -3168,7 +3718,7 @@ export default function App() {
             attendance={currentAttendance}
             attendanceReasons={currentAttendanceReasons}
             remarks={remarks}
-            onSignIn={() => setAuthModal({ open: true, mode: 'signup' })}
+            onSignIn={() => void handleSignIn(false)}
             onChangeMark={handleChangeAttendanceMark}
             onChangeLeaveReason={handleChangeLeaveReason}
             onClearDayAllPresent={handleClearDayAllPresent}
@@ -3343,7 +3893,7 @@ export default function App() {
             domainGrades={currentDomainGrades}
             remarks={remarks}
             onSignIn={() => void handleSignIn(false)}
-            onOpenAuthModal={(mode) => setAuthModal({ open: true, mode })}
+            onOpenAuthModal={() => void handleSignIn(false)}
             onAddStudent={handleAddStudent}
             onUpdateStudent={handleUpdateStudent}
             onDeleteStudent={handleDeleteStudent}
@@ -3530,19 +4080,6 @@ export default function App() {
         }
       />
 
-      {/* Email/Password Sign Up, Sign In & Google Fallback Modal */}
-      <AuthModal
-        open={authModal.open}
-        initialMode={authModal.mode}
-        isGoogleLoading={isLoggingIn}
-        onClose={() => setAuthModal((prev) => ({ ...prev, open: false }))}
-        onEmailSignUp={handleEmailSignUp}
-        onEmailSignIn={handleEmailSignIn}
-        onResetPassword={handleResetPassword}
-        onGoogleSignIn={() => void handleSignIn(true)}
-        onGoogleRedirect={handleSignInRedirect}
-      />
-
       {/* Account Personal Info & Profile Photo Modal */}
       <AccountProfileModal
         open={isProfileModalOpen}
@@ -3583,7 +4120,7 @@ export default function App() {
         onClose={() => setIsAccountSheetsModalOpen(false)}
         onSignIn={() => void handleSignIn(false)}
         onSignInRedirect={handleSignInRedirect}
-        onOpenAuthModal={(mode) => setAuthModal({ open: true, mode })}
+        onOpenAuthModal={() => void handleSignIn(false)}
         onEditProfile={() => setIsProfileModalOpen(true)}
         onResendVerification={handleResendVerification}
         onRefreshVerification={handleRefreshVerification}
@@ -3595,36 +4132,7 @@ export default function App() {
       />
 
       {/* Top-Sliding Auth Notification (3 seconds) */}
-      {topToast && (
-        <div
-          className="fixed top-3 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-auto sm:min-w-[300px] sm:max-w-md z-50 pointer-events-none flex justify-center"
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          <div
-            key={topToast.id}
-            role="status"
-            className="pointer-events-auto animate-top-banner-enter w-full sm:w-auto rounded-2xl border border-emerald-200/95 dark:border-emerald-800/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-xl shadow-emerald-950/10 dark:shadow-black/40 px-4 py-2.5 flex items-center justify-between gap-3"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-7 h-7 rounded-xl bg-emerald-50 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-4 h-4" />
-              </span>
-              <span className="text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-200 truncate">
-                {topToast.text}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={dismissTopToast}
-              aria-label="បិទ"
-              className="w-6 h-6 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
+      {topToastNode}
 
       {/* Non-blocking Recording / Auto-Save Toast Notification */}
       <RecordToast

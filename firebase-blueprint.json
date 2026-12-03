@@ -55,7 +55,7 @@
     },
     "UserGradebook": {
       "title": "UserGradebook",
-      "description": "Auto-saved classroom gradebook state (settings, roster, attendance, monthly scores, semester scores, domain grades, remarks, and linked Google Sheet info) owned by a teacher account.",
+      "description": "Auto-saved classroom gradebook state owned by a teacher account.",
       "type": "object",
       "properties": {
         "userId": {
@@ -67,7 +67,7 @@
         },
         "settings": {
           "type": "object",
-          "description": "Class settings map including class name, academic year, active periods, semester months, and per-account customSubjectLabels / customSemesterSubjectLabels / hiddenMonthlySubjectKeys / hiddenSemesterSubjectKeys."
+          "description": "Class settings map."
         },
         "students": {
           "type": "array",
@@ -79,7 +79,7 @@
         },
         "attendanceReasonsByMonth": {
           "type": "object",
-          "description": "Monthly excused-leave ('ច្ប') reasons indexed by YYYY-MM -> studentId -> day."
+          "description": "Monthly excused-leave reasons indexed by YYYY-MM."
         },
         "monthlyScoresByMonth": {
           "type": "object",
@@ -87,19 +87,19 @@
         },
         "competencyRubricsByMonth": {
           "type": "object",
-          "description": "Monthly indicator rubric evaluations for បំណិនសម្បទា and ចរិយាសម្បទា indexed by YYYY-MM -> studentId."
+          "description": "Monthly competency rubric evaluations."
         },
         "semesterScoresByTerm": {
           "type": "object",
-          "description": "Semester exam scores indexed by semester number string."
+          "description": "Semester exam scores indexed by semester string."
         },
         "competencyRubricsByTerm": {
           "type": "object",
-          "description": "Semester indicator rubric evaluations for បំណិនសម្បទា and ចរិយាសម្បទា indexed by semester term string -> studentId."
+          "description": "Semester competency rubric evaluations."
         },
         "domainGradesByTerm": {
           "type": "object",
-          "description": "Semester evaluation domain grades indexed by semester number string."
+          "description": "Semester domain grades indexed by semester string."
         },
         "remarks": {
           "type": "object",
@@ -107,7 +107,7 @@
         },
         "activeSheet": {
           "type": "object",
-          "description": "Linked Google Spreadsheet metadata or null if not yet created."
+          "description": "Linked Google Spreadsheet metadata or null."
         },
         "createdAt": {
           "type": "string",
@@ -200,6 +200,328 @@
         }
       },
       "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "SystemSecurityConfig": {
+      "title": "SystemSecurityConfig",
+      "description": "Global authentication and access-control policies managed by System Admins.",
+      "type": "object",
+      "properties": {
+        "allowPublicSignup": {
+          "type": "boolean",
+          "description": "Whether public self-registration without an invite is allowed."
+        },
+        "requireAdmin2FA": {
+          "type": "boolean",
+          "description": "Whether admin security confirmation is enforced."
+        },
+        "restrictInvitedGoogleOnly": {
+          "type": "boolean",
+          "description": "Whether Google Sign-In is restricted to invited or pre-approved accounts."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "UID of the admin who updated security policy.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when security policy was last updated."
+        }
+      },
+      "required": [
+        "allowPublicSignup",
+        "requireAdmin2FA",
+        "restrictInvitedGoogleOnly",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    },
+    "SchoolRecord": {
+      "title": "SchoolRecord",
+      "description": "Registered school and class list managed by System Admins.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Official school name.",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "code": {
+          "type": "string",
+          "description": "Unique uppercase school code shared by Admin with teachers.",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "classes": {
+          "type": "array",
+          "description": "Classes under this school (max 40)."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "UID of creating admin.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "code", "classes", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "SchoolCodeLookup": {
+      "title": "SchoolCodeLookup",
+      "description": "Minimal non-PII school code verification lookup keyed by uppercase school code.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "schoolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "schoolId", "schoolName", "active", "updatedAt"]
+    },
+    "TeacherDirectoryEntry": {
+      "title": "TeacherDirectoryEntry",
+      "description": "Admin-managed teacher directory and approval status record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "schoolId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "schoolName": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "schoolCode": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "className": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["system_admin", "school_admin", "teacher"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "pending", "disabled"]
+        },
+        "emailVerified": {
+          "type": "boolean"
+        },
+        "studentCount": {
+          "type": "number"
+        },
+        "inviteId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "role",
+        "status",
+        "emailVerified",
+        "studentCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TeacherInvite": {
+      "title": "TeacherInvite",
+      "description": "Admin-issued teacher invitation allowing immediate account activation.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "schoolId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "schoolName": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "className": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["teacher", "school_admin"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "revoked"]
+        },
+        "invitedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sentCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fullName",
+        "email",
+        "role",
+        "status",
+        "invitedByUid",
+        "sentCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Append-only activity and audit log entry visible to System Admins.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "actorEmail": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "targetLabel": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["actorUid", "actorName", "action", "createdAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Delegated admin record managed exclusively by System Admins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "role": {
+          "type": "string",
+          "enum": ["system_admin", "school_admin"]
+        },
+        "addedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "addedByUid", "createdAt"]
     }
   },
   "firestore": {
@@ -213,11 +535,39 @@
     },
     "/users/{userId}/gradebooks/{gradebookId}": {
       "schema": { "$ref": "#/entities/UserGradebook" },
-      "description": "Auto-saved per-teacher class gradebook (students, attendance, monthly/semester scores, remarks, settings)."
+      "description": "Auto-saved per-teacher class gradebook."
     },
     "/users/{userId}/private/{profileId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Strictly owner-isolated teacher personal information and profile photo."
+    },
+    "/systemConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SystemSecurityConfig" },
+      "description": "Global authentication and access control settings managed by System Admins."
+    },
+    "/schools/{schoolId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "Registered schools and classes managed by System Admins."
+    },
+    "/schoolCodes/{code}": {
+      "schema": { "$ref": "#/entities/SchoolCodeLookup" },
+      "description": "Minimal non-PII school code verification documents."
+    },
+    "/teacherDirectory/{userId}": {
+      "schema": { "$ref": "#/entities/TeacherDirectoryEntry" },
+      "description": "Teacher approval, status, role, and school assignment directory."
+    },
+    "/teacherInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/TeacherInvite" },
+      "description": "Admin-issued teacher invitations."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Append-only system activity and admin audit logs."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Delegated admin authorization documents."
     }
   }
 }
