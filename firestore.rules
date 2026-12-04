@@ -500,6 +500,15 @@ service cloud.firestore {
         data.readAt == request.time;
     }
 
+    function isValidRegisteredAccountCheck(data) {
+      return data.keys().hasAll(['registered', 'updatedAt']) &&
+        data.keys().hasOnly(['registered', 'updatedAt']) &&
+        data.registered is bool &&
+        data.registered == true &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
     function hasValidPendingInviteForSelf(data) {
       return ('inviteId' in data) &&
         data.inviteId is string &&
@@ -664,6 +673,43 @@ service cloud.firestore {
           isVerifiedOwner(userId) &&
           existing().userId == request.auth.uid;
       }
+    }
+
+    // Privacy-Preserving Email Registration Check (SHA-256 Hash ID, Zero PII)
+    match /registeredAccountChecks/{emailHash} {
+      allow get: if isValidId(emailHash) &&
+        emailHash.size() == 64 &&
+        emailHash.matches('^[a-f0-9]{64}$');
+      allow list: if false;
+      allow create: if isValidId(emailHash) &&
+        emailHash.size() == 64 &&
+        emailHash.matches('^[a-f0-9]{64}$') &&
+        isValidRegisteredAccountCheck(incoming()) &&
+        (
+          isAdmin() ||
+          (
+            isVerifiedUser() &&
+            request.auth.token.email is string &&
+            hashing.sha256(request.auth.token.email.lower().toUtf8()).toHexString().lower() == emailHash
+          )
+        );
+      allow update: if isValidId(emailHash) &&
+        emailHash.size() == 64 &&
+        emailHash.matches('^[a-f0-9]{64}$') &&
+        isValidRegisteredAccountCheck(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['registered', 'updatedAt']) &&
+        (
+          isAdmin() ||
+          (
+            isVerifiedUser() &&
+            request.auth.token.email is string &&
+            hashing.sha256(request.auth.token.email.lower().toUtf8()).toHexString().lower() == emailHash
+          )
+        );
+      allow delete: if isValidId(emailHash) &&
+        emailHash.size() == 64 &&
+        emailHash.matches('^[a-f0-9]{64}$') &&
+        isAdmin();
     }
 
     // System-Wide Non-PII Security Policy Configuration

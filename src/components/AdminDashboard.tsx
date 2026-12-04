@@ -41,6 +41,7 @@ import {
   appendAuditLog,
   createSchool,
   createTeacherInvite,
+  deleteRegisteredAccountCheckByAdmin,
   deleteSchool,
   deleteTeacherDirectoryByAdmin,
   deleteTeacherInvite,
@@ -52,10 +53,16 @@ import {
   resendTeacherInvite,
   sanitizeSchoolCode,
   saveSystemSecurityConfig,
+  syncRegisteredAccountChecksForEmails,
   updateSchoolClasses,
   updateTeacherDirectoryByAdmin,
 } from '../services/adminPortal';
-import { AppRole, AccountApprovalStatus, isSystemAdminEmail } from '../constants/admin';
+import {
+  AppRole,
+  AccountApprovalStatus,
+  SYSTEM_ADMIN_EMAILS,
+  isSystemAdminEmail,
+} from '../constants/admin';
 import { UserProfileData } from '../services/userProfile';
 import { ThemeMode } from '../utils/theme';
 import { NotificationBell } from './NotificationBell';
@@ -226,6 +233,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         getSystemSecurityConfig(),
       ]);
       setTeachers(dirList);
+      void syncRegisteredAccountChecksForEmails([
+        ...dirList.map((t) => t.email),
+        ...SYSTEM_ADMIN_EMAILS,
+      ]);
       setInvites(inviteList);
       setSchools(schoolList);
       setAuditLogs(logList);
@@ -408,6 +419,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setBusyActionId(teacher.uid);
     try {
       await deleteTeacherDirectoryByAdmin(teacher.uid);
+      void deleteRegisteredAccountCheckByAdmin(teacher.email);
       await appendAuditLog({
         actorUid: user.uid,
         actorName,

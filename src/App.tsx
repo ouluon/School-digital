@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   AlertCircle,
@@ -10,6 +10,7 @@ import {
   ExternalLink,
   LayoutDashboard,
   Loader2,
+  LogOut,
   Mail,
   Moon,
   ShieldCheck,
@@ -127,6 +128,7 @@ import {
   SystemSecurityConfig,
   TeacherDirectoryEntry,
   appendAuditLog,
+  checkEmailRegisteredInApp,
   clearPendingSignupMeta,
   findPendingInviteForEmail,
   getSystemSecurityConfig,
@@ -596,6 +598,19 @@ export default function App() {
     text: string;
   } | null>(null);
   const [recordToast, setRecordToast] = useState<RecordToastState | null>(null);
+  const [isSignOutConfirmOpen, setIsSignOutConfirmOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  useEffect(() => {
+    if (!isSignOutConfirmOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSigningOut) {
+        setIsSignOutConfirmOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isSignOutConfirmOpen, isSigningOut]);
 
   useEffect(() => {
     applyThemeMode(themeMode);
@@ -1714,7 +1729,18 @@ export default function App() {
     );
   };
 
+  const handleCheckRegisteredEmail = useCallback(
+    (targetEmail: string) => checkEmailRegisteredInApp(targetEmail),
+    []
+  );
+
   const handleResetPassword = async (email: string) => {
+    const isRegistered = await checkEmailRegisteredInApp(email);
+    if (!isRegistered) {
+      throw new Error(
+        'អ៊ីមែលនេះមិនធ្លាប់បានបង្កើតគណនីជាមួយកម្មវិធី School Digital ទេ។'
+      );
+    }
     await sendPasswordReset(email);
   };
 
@@ -1816,7 +1842,7 @@ export default function App() {
     }
   };
 
-  const handleSignOut = async () => {
+  const executeSignOut = async () => {
     const signingOutUid = user?.uid;
     if (cloudSaveTimerRef.current) {
       clearTimeout(cloudSaveTimerRef.current);
@@ -1860,6 +1886,22 @@ export default function App() {
     applyWorkspaceDraft(signedOutDraft, null);
     setBannerMsg(null);
     showTopToast('បានចាកចេញពីគណនីរួចរាល់។', 3000);
+  };
+
+  const handleSignOut = async () => {
+    if (isSigningOut) return;
+    setIsSignOutConfirmOpen(true);
+  };
+
+  const handleConfirmSignOut = async () => {
+    if (isSigningOut) return;
+    setIsSigningOut(true);
+    try {
+      await executeSignOut();
+      setIsSignOutConfirmOpen(false);
+    } finally {
+      setIsSigningOut(false);
+    }
   };
 
   const handleSaveUserProfile = async (
@@ -3042,6 +3084,73 @@ export default function App() {
     </div>
   ) : null;
 
+  const signOutConfirmNode = isSignOutConfirmOpen ? (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 dark:bg-slate-950/80 backdrop-blur-xs p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="signout-confirm-title"
+      onClick={() => {
+        if (!isSigningOut) setIsSignOutConfirmOpen(false);
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-5 space-y-4 animate-modal-enter"
+      >
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200/80 dark:border-rose-800/70 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+            <LogOut className="w-5 h-5" />
+          </div>
+          <div className="min-w-0 flex-1 space-y-1">
+            <h3
+              id="signout-confirm-title"
+              className="text-base font-bold text-slate-900 dark:text-white"
+            >
+              បញ្ជាក់ការចាកចេញពីគណនី
+            </h3>
+            <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
+              តើអ្នកពិតជាចង់ចាកចេញពីគណនី
+              {user?.email ? (
+                <>
+                  {' '}
+                  <span className="font-semibold font-mono-num text-slate-900 dark:text-slate-100">
+                    {user.email}
+                  </span>
+                </>
+              ) : null}{' '}
+              មែនទេ?
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 pt-1">
+          <button
+            type="button"
+            disabled={isSigningOut}
+            onClick={() => setIsSignOutConfirmOpen(false)}
+            className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+          >
+            បោះបង់
+          </button>
+          <button
+            type="button"
+            disabled={isSigningOut}
+            onClick={() => void handleConfirmSignOut()}
+            className="min-h-[40px] px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+          >
+            {isSigningOut ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <LogOut className="w-3.5 h-3.5" />
+            )}
+            <span>{isSigningOut ? 'កំពុងចាកចេញ...' : 'ចាកចេញ'}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   if (!isAuthReady) {
     return (
       <div
@@ -3082,6 +3191,7 @@ export default function App() {
           onEmailSignIn={handleEmailSignIn}
           onEmailSignUp={handleEmailSignUp}
           onResetPassword={handleResetPassword}
+          onCheckRegisteredEmail={handleCheckRegisteredEmail}
           onGoogleSignIn={() => void handleSignIn(true)}
           onGoogleRedirect={handleSignInRedirect}
           onRefreshVerification={handleRefreshVerification}
@@ -3113,6 +3223,7 @@ export default function App() {
           onEmailSignIn={handleEmailSignIn}
           onEmailSignUp={handleEmailSignUp}
           onResetPassword={handleResetPassword}
+          onCheckRegisteredEmail={handleCheckRegisteredEmail}
           onGoogleSignIn={() => void handleSignIn(true)}
           onGoogleRedirect={handleSignInRedirect}
           onRefreshVerification={handleRefreshVerification}
@@ -3121,6 +3232,7 @@ export default function App() {
           onSignOut={handleSignOut}
         />
         {topToastNode}
+        {signOutConfirmNode}
       </>
     );
   }
@@ -3191,6 +3303,7 @@ export default function App() {
           onEmailSignIn={handleEmailSignIn}
           onEmailSignUp={handleEmailSignUp}
           onResetPassword={handleResetPassword}
+          onCheckRegisteredEmail={handleCheckRegisteredEmail}
           onGoogleSignIn={() => void handleSignIn(true)}
           onGoogleRedirect={handleSignInRedirect}
           onRefreshVerification={handleRefreshVerification}
@@ -3199,6 +3312,7 @@ export default function App() {
           onSignOut={handleSignOut}
         />
         {topToastNode}
+        {signOutConfirmNode}
       </>
     );
   }
@@ -3278,6 +3392,7 @@ export default function App() {
         />
 
         {topToastNode}
+        {signOutConfirmNode}
         <OfflineIndicator />
       </UserProfileProvider>
     );
@@ -4139,6 +4254,9 @@ export default function App() {
 
       {/* Top-Sliding Auth Notification (3 seconds) */}
       {topToastNode}
+
+      {/* Sign-Out Confirmation Modal */}
+      {signOutConfirmNode}
 
       {/* Non-blocking Recording / Auto-Save Toast Notification */}
       <RecordToast

@@ -326,5 +326,38 @@ export const DIRTY_DOZEN_SECURITY_CASES: DirtyDozenCase[] = [
     auth: { uid: 'teacherA', emailVerified: true },
     expectedOutcome: 'PERMISSION_DENIED',
   },
+  {
+    id: 26,
+    name: 'Registered Account Checks List Enumeration Attempt',
+    operation: 'list',
+    path: 'registeredAccountChecks',
+    auth: { uid: null, emailVerified: false },
+    expectedOutcome: 'PERMISSION_DENIED',
+  },
+  {
+    id: 27,
+    name: 'Unauthenticated Registered Account Check Write Attempt',
+    operation: 'create',
+    path: `registeredAccountChecks/${'a'.repeat(64)}`,
+    auth: { uid: null, emailVerified: false },
+    payload: {
+      registered: true,
+      updatedAt: 'REQUEST_TIME',
+    },
+    expectedOutcome: 'PERMISSION_DENIED',
+  },
+  {
+    id: 28,
+    name: 'Registered Account Check Shadow PII Field Injection',
+    operation: 'create',
+    path: `registeredAccountChecks/${'b'.repeat(64)}`,
+    auth: { uid: 'teacherA', emailVerified: true },
+    payload: {
+      registered: true,
+      email: 'teachera@example.com',
+      updatedAt: 'REQUEST_TIME',
+    },
+    expectedOutcome: 'PERMISSION_DENIED',
+  },
 ];
 

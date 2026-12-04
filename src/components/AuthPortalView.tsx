@@ -71,6 +71,7 @@ interface AuthPortalViewProps {
     schoolCode: string;
   }) => Promise<void>;
   onResetPassword: (email: string) => Promise<void>;
+  onCheckRegisteredEmail: (email: string) => Promise<boolean>;
   onGoogleSignIn: () => void;
   onGoogleRedirect?: () => void;
   onRefreshVerification: () => Promise<void>;
@@ -78,6 +79,13 @@ interface AuthPortalViewProps {
   onCheckApprovalStatus: () => Promise<void>;
   onSignOut: () => Promise<void>;
 }
+
+type EmailLookupStatus =
+  | 'idle'
+  | 'checking'
+  | 'registered'
+  | 'unregistered'
+  | 'error';
 
 const REMEMBER_EMAIL_KEY = 'khmer_classbook_remember_email_v1';
 
@@ -172,6 +180,7 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
   onEmailSignIn,
   onEmailSignUp,
   onResetPassword,
+  onCheckRegisteredEmail,
   onGoogleSignIn,
   onGoogleRedirect,
   onRefreshVerification,
@@ -200,11 +209,56 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [resetSentEmail, setResetSentEmail] = useState<string | null>(null);
   const [resendCooldownSec, setResendCooldownSec] = useState<number>(0);
+  const [resetLookupStatus, setResetLookupStatus] =
+    useState<EmailLookupStatus>('idle');
+  const [resetLookupError, setResetLookupError] = useState<string | null>(null);
 
   useEffect(() => {
     setScreen(initialScreen);
     setErrorMsg(null);
   }, [initialScreen]);
+
+  // Debounced lookup checking whether email belongs to a registered School Digital account
+  useEffect(() => {
+    if (screen !== 'reset') {
+      setResetLookupStatus('idle');
+      setResetLookupError(null);
+      return;
+    }
+
+    const trimmedEmail = email.trim().toLowerCase();
+    setResetLookupError(null);
+
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setResetLookupStatus('idle');
+      return;
+    }
+
+    let cancelled = false;
+    setResetLookupStatus('checking');
+
+    const timer = setTimeout(() => {
+      void onCheckRegisteredEmail(trimmedEmail)
+        .then((isRegistered) => {
+          if (cancelled) return;
+          setResetLookupStatus(isRegistered ? 'registered' : 'unregistered');
+        })
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          setResetLookupStatus('error');
+          setResetLookupError(
+            err instanceof Error
+              ? err.message
+              : 'មិនអាចផ្ទៀងផ្ទាត់អ៊ីមែលបានទេ។ សូមព្យាយាមម្តងទៀត។'
+          );
+        });
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [screen, email, onCheckRegisteredEmail]);
 
   // Start 45s cooldown when entering verify-email screen
   useEffect(() => {
@@ -329,7 +383,7 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
 
   const handleResetSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || resetLookupStatus !== 'registered') return;
     setErrorMsg(null);
 
     const cleanEmail = email.trim();
@@ -340,6 +394,11 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
 
     setIsSubmitting(true);
     try {
+      const stillRegistered = await onCheckRegisteredEmail(cleanEmail);
+      if (!stillRegistered) {
+        setResetLookupStatus('unregistered');
+        return;
+      }
       await onResetPassword(cleanEmail);
       setResetSentEmail(cleanEmail);
     } catch (err: unknown) {
@@ -899,7 +958,9 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
         )}
 
         {/* RESET PASSWORD SCREEN */}
-        {screen === 'reset' && (
+        {screen === 'reset' && (() => {
+          const canSendReset = resetLookupStatus === 'registered' && !isSubmitting;
+          return (
           <div className="space-y-4">
             <div className="flex items-center gap-3">
               <button
@@ -916,7 +977,7 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
                   កំណត់ពាក្យសម្ងាត់ថ្មី
                 </h1>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  បញ្ចូលអ៊ីមែល ដើម្បីទទួលតំណផ្លាស់ប្តូរពាក្យសម្ងាត់
+                  បញ្ចូលអ៊ីមែលដែលធ្លាប់បានចុះឈ្មោះក្នុង School Digital ដើម្បីទទួលតំណផ្លាស់ប្តូរពាក្យសម្ងាត់
                 </p>
               </div>
             </div>
@@ -955,7 +1016,11 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
                     <input
                       type="email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (resetSentEmail) setResetSentEmail(null);
+                        if (errorMsg) setErrorMsg(null);
+                      }}
                       placeholder="teacher@example.com"
                       autoComplete="email"
                       inputMode="email"
@@ -966,10 +1031,62 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
                   </div>
                 </label>
 
+                {resetLookupStatus === 'checking' && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    <span>កំពុងផ្ទៀងផ្ទាត់អ៊ីមែលក្នុងប្រព័ន្ធ...</span>
+                  </p>
+                )}
+
+                {resetLookupStatus === 'registered' && (
+                  <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>រកឃើញគណនីក្នុង School Digital · អាចផ្ញើតំណកំណត់ពាក្យសម្ងាត់ថ្មីបាន</span>
+                  </p>
+                )}
+
+                {resetLookupStatus === 'unregistered' && (
+                  <div
+                    role="status"
+                    className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/50 px-3 py-2.5 text-xs font-medium text-amber-900 dark:text-amber-200 space-y-1.5"
+                  >
+                    <div className="flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                      <span>
+                        អ៊ីមែលនេះមិនធ្លាប់បានបង្កើតគណនីជាមួយកម្មវិធី School Digital ទេ។
+                        មិនអាចផ្ញើតំណកំណត់ពាក្យសម្ងាត់ថ្មីបានឡើយ។
+                      </span>
+                    </div>
+                    {allowPublicSignup && (
+                      <div className="pl-6">
+                        <button
+                          type="button"
+                          onClick={() => switchScreen('signup')}
+                          className="font-bold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                        >
+                          បង្កើតគណនីគ្រូថ្មី
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {resetLookupStatus === 'error' && resetLookupError && (
+                  <p className="text-xs font-medium text-rose-600 dark:text-rose-400 flex items-start gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>{resetLookupError}</span>
+                  </p>
+                )}
+
                 <button
                   type="submit"
-                  disabled={isSubmitting}
-                  className="w-full min-h-[46px] px-4 rounded-xl bg-gradient-to-b from-[#2563eb] to-[#1d4ed8] text-white text-sm font-bold shadow-md shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                  disabled={!canSendReset}
+                  aria-disabled={!canSendReset}
+                  className={`w-full min-h-[46px] px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-colors ${
+                    canSendReset
+                      ? 'bg-gradient-to-b from-[#2563eb] to-[#1d4ed8] text-white shadow-md shadow-blue-600/25 hover:brightness-105 cursor-pointer'
+                      : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-300/80 dark:border-slate-700 shadow-none cursor-not-allowed'
+                  }`}
                 >
                   {isSubmitting ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -983,7 +1100,8 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
               </form>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* SCREEN 3: STEP 2 / 3 EMAIL VERIFICATION */}
         {screen === 'verify-email' && (

@@ -16,6 +16,7 @@
 - **Delegated Admins**: `/admins/{adminUid}` (`AdminMember`) — managed strictly by `isSystemAdminToken()` (`ouluon87@gmail.com`, `ouluonit@gmail.com`).
 - **Admin Announcements**: `/announcements/{announcementId}` (`AdminAnnouncement`) — writable/deletable strictly by `isAdmin()`. Verified users can only read/list documents where `targetScope == 'all'` or `targetUid == request.auth.uid` (`isSystemAdminToken()` may list all). No email PII stored.
 - **Notification Read Receipts**: `/users/{userId}/notificationReads/{announcementId}` (`NotificationReadReceipt`) — strictly owner-isolated (`isVerifiedOwner(userId)`), verifies referenced `/announcements/{announcementId}` exists on create, timestamps validated with `request.time`.
+- **Password Reset Email Registration Check**: `/registeredAccountChecks/{emailHash}` (`RegisteredAccountCheck`) — zero-PII existence flag keyed by lowercase 64-char SHA-256 hex digest of normalized email. `allow list: if false;` prevents enumeration; `allow get` permitted only for valid 64-char hex SHA-256 document IDs; `create`/`update` allowed strictly for Admins (`isAdmin()`) or verified users writing strictly their own token email's SHA-256 hash (`hashing.sha256(request.auth.token.email.lower().toUtf8()).toHexString().lower() == emailHash`).
 
 ## The "Dirty Dozen" Attack Payloads (All Must Return PERMISSION_DENIED)
 1. **Unauthenticated Read**: Anonymous client calls `getDocs(/users/teacherA/customHolidays)` or `getDocs(/teacherDirectory)`.
@@ -32,4 +33,4 @@
 12. **Audit Log Tampering**: User or Admin attempts to `update` or `delete` an immutable `/auditLogs/{logId}` entry.
 13. **Non-Admin Announcement Creation**: `teacherA` attempts to create or delete `/announcements/ann_1`.
 14. **Cross-User Announcement Snooping**: `teacherB` attempts to `get` a targeted announcement (`targetScope: 'user'`, `targetUid: 'teacherA'`) or write to `/users/teacherA/notificationReads/ann_1`.
-
+15. **Registered Email Enumeration / Hash Spoof**: Anonymous or non-admin user calls `getDocs(/registeredAccountChecks)` or writes a mismatched email hash or shadow PII field (`email`) to `/registeredAccountChecks/{emailHash}`.

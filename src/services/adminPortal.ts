@@ -27,6 +27,9 @@ import { db, handleFirestoreError, OperationType } from './firebase';
 const UID_REGEX = /^[a-zA-Z0-9_-]+$/;
 const SCHOOL_CODE_REGEX = /^[A-Z0-9_-]+$/;
 const PENDING_SIGNUP_META_PREFIX = 'khmer_classbook_pending_signup_meta_v1_';
+const REG_EMAIL_CHECKS_CACHE_KEY = 'khmer_classbook_reg_email_checks_v1';
+const BASIC_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const SHA256_HEX_REGEX = /^[a-f0-9]{64}$/;
 
 export interface SystemSecurityConfig {
   allowPublicSignup: boolean;
@@ -157,6 +160,146 @@ export function clearPendingSignupMeta(uid?: string | null): void {
     localStorage.removeItem(`${PENDING_SIGNUP_META_PREFIX}${uid}`);
   } catch {
     // ignore storage errors
+  }
+}
+
+// ---------- Registered Account Email Check (SHA-256 Zero-PII) ----------
+export function isValidEmailSyntax(email?: string | null): boolean {
+  const normalized = normalizeEmail(email);
+  return Boolean(normalized && normalized.length <= 150 && BASIC_EMAIL_REGEX.test(normalized));
+}
+
+export async function hashEmailSha256(email: string): Promise<string> {
+  const normalized = normalizeEmail(email);
+  if (!normalized || !globalThis.crypto?.subtle) {
+    throw new Error('កម្មវិធីរុករកមិនគាំទ្រការផ្ទៀងផ្ទាត់សុវត្ថិភាពអ៊ីមែល (SHA-256) ទេ។');
+  }
+  const bytes = new TextEncoder().encode(normalized);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function loadSyncedHashCache(): Record<string, true> {
+  try {
+    const raw = localStorage.getItem(REG_EMAIL_CHECKS_CACHE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return {};
+    const out: Record<string, true> = {};
+    for (const item of parsed) {
+      if (typeof item === 'string' && SHA256_HEX_REGEX.test(item)) {
+        out[item] = true;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function saveSyncedHashCache(map: Record<string, true>): void {
+  try {
+    const keys = Object.keys(map).slice(-1000);
+    localStorage.setItem(REG_EMAIL_CHECKS_CACHE_KEY, JSON.stringify(keys));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function checkEmailRegisteredInApp(email: string): Promise<boolean> {
+  const normalized = normalizeEmail(email);
+  if (!isValidEmailSyntax(normalized)) return false;
+  const emailHash = await hashEmailSha256(normalized);
+  if (!SHA256_HEX_REGEX.test(emailHash)) return false;
+  try {
+    const snap = await getDoc(doc(db, 'registeredAccountChecks', emailHash));
+    return snap.exists() && snap.data()?.registered === true;
+  } catch {
+    throw new Error('មិនអាចផ្ទៀងផ្ទាត់អ៊ីមែលបានទេ។ សូមពិនិត្យអ៊ីនធឺណិត ហើយព្យាយាមម្តងទៀត។');
+  }
+}
+
+export async function registerVerifiedEmailAccountCheck(
+  email?: string | null
+): Promise<void> {
+  const normalized = normalizeEmail(email);
+  if (!isValidEmailSyntax(normalized)) return;
+  try {
+    const emailHash = await hashEmailSha256(normalized);
+    if (!SHA256_HEX_REGEX.test(emailHash)) return;
+    const cache = loadSyncedHashCache();
+    if (cache[emailHash]) return;
+    await setDoc(doc(db, 'registeredAccountChecks', emailHash), {
+      registered: true,
+      updatedAt: serverTimestamp(),
+    });
+    cache[emailHash] = true;
+    saveSyncedHashCache(cache);
+  } catch {
+    // Non-blocking sync
+  }
+}
+
+export async function syncRegisteredAccountChecksForEmails(
+  emails: string[]
+): Promise<void> {
+  try {
+    const uniqueNormalized = Array.from(
+      new Set(emails.map((e) => normalizeEmail(e)).filter((e) => isValidEmailSyntax(e)))
+    );
+    if (uniqueNormalized.length === 0) return;
+
+    const cache = loadSyncedHashCache();
+    const pendingHashes: string[] = [];
+
+    for (const email of uniqueNormalized) {
+      const emailHash = await hashEmailSha256(email);
+      if (SHA256_HEX_REGEX.test(emailHash) && !cache[emailHash]) {
+        pendingHashes.push(emailHash);
+      }
+    }
+
+    if (pendingHashes.length === 0) return;
+
+    const chunkSize = 400;
+    for (let i = 0; i < pendingHashes.length; i += chunkSize) {
+      const chunk = pendingHashes.slice(i, i + chunkSize);
+      const batch = writeBatch(db);
+      for (const emailHash of chunk) {
+        batch.set(doc(db, 'registeredAccountChecks', emailHash), {
+          registered: true,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+      for (const emailHash of chunk) {
+        cache[emailHash] = true;
+      }
+    }
+    saveSyncedHashCache(cache);
+  } catch {
+    // Non-blocking background backfill
+  }
+}
+
+export async function deleteRegisteredAccountCheckByAdmin(
+  email?: string | null
+): Promise<void> {
+  const normalized = normalizeEmail(email);
+  if (!isValidEmailSyntax(normalized)) return;
+  try {
+    const emailHash = await hashEmailSha256(normalized);
+    if (!SHA256_HEX_REGEX.test(emailHash)) return;
+    await deleteDoc(doc(db, 'registeredAccountChecks', emailHash));
+    const cache = loadSyncedHashCache();
+    if (cache[emailHash]) {
+      delete cache[emailHash];
+      saveSyncedHashCache(cache);
+    }
+  } catch {
+    // Non-blocking cleanup
   }
 }
 
@@ -557,6 +700,7 @@ export async function syncSelfTeacherDirectoryOnAuth(params: {
   }
 
   const email = normalizeEmail(user.email);
+  void registerVerifiedEmailAccountCheck(email);
   const systemAdmin = isSystemAdminEmail(email);
   const existing = await getTeacherDirectoryEntry(user.uid);
   const pendingMeta = params.signupMeta || loadPendingSignupMeta(user.uid);

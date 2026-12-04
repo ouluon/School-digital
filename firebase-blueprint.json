@@ -618,6 +618,23 @@
         }
       },
       "required": ["userId", "announcementId", "readAt"]
+    },
+    "RegisteredAccountCheck": {
+      "title": "RegisteredAccountCheck",
+      "description": "Privacy-preserving non-PII existence marker keyed by lowercase SHA-256 hex digest of a registered user email address, used strictly on single-document get for password-reset eligibility.",
+      "type": "object",
+      "properties": {
+        "registered": {
+          "type": "boolean",
+          "description": "True when the hashed email address belongs to an account created in School Digital."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the registration marker was recorded or verified."
+        }
+      },
+      "required": ["registered", "updatedAt"]
     }
   },
   "firestore": {
@@ -672,6 +689,10 @@
     "/users/{userId}/notificationReads/{announcementId}": {
       "schema": { "$ref": "#/entities/NotificationReadReceipt" },
       "description": "Owner-isolated notification read receipts per announcement."
+    },
+    "/registeredAccountChecks/{emailHash}": {
+      "schema": { "$ref": "#/entities/RegisteredAccountCheck" },
+      "description": "Non-PII SHA-256 email hash existence marker (allow get by exact hash only; list forbidden)."
     }
   }
 }
