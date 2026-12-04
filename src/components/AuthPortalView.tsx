@@ -822,43 +822,6 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
                 </div>
               )}
 
-              {/* Primary Google & Scan QR Options */}
-              <div className="space-y-2.5">
-                <button
-                  type="button"
-                  onClick={onGoogleSignIn}
-                  disabled={isGoogleLoading || isSubmitting}
-                  className="w-full min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-slate-100 text-sm font-semibold flex items-center justify-center gap-2.5 shadow-xs transition-all active:scale-[0.99] disabled:opacity-60 cursor-pointer"
-                >
-                  {isGoogleLoading ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
-                  ) : (
-                    <GoogleLogoSvg />
-                  )}
-                  <span>
-                    {isGoogleLoading ? 'កំពុងភ្ជាប់ Google...' : 'បន្តជាមួយ Google'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => switchScreen('qr-scan')}
-                  disabled={isGoogleLoading || isSubmitting}
-                  className="w-full min-h-[44px] px-4 rounded-xl border border-blue-200/90 dark:border-blue-800/70 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100/80 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-sm font-semibold flex items-center justify-center gap-2 shadow-xs transition-all active:scale-[0.99] disabled:opacity-60 cursor-pointer"
-                >
-                  <QrCode className="w-4 h-4 shrink-0" />
-                  <span>Scan QR</span>
-                </button>
-              </div>
-
-              <div className="relative flex items-center py-0.5">
-                <div className="flex-1 border-t border-slate-200 dark:border-slate-700" />
-                <span className="px-3 text-xs text-slate-400 dark:text-slate-500">
-                  ឬចូលដោយអ៊ីមែល
-                </span>
-                <div className="flex-1 border-t border-slate-200 dark:border-slate-700" />
-              </div>
-
               {/* Email / Password Form */}
               <form onSubmit={handleSignInSubmit} className="space-y-3.5">
                 <label className="block space-y-1.5">
@@ -942,6 +905,43 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
                   <span>{isSubmitting ? 'កំពុងចូលគណនី...' : 'ចូលគណនី'}</span>
                 </button>
               </form>
+
+              <div className="relative flex items-center py-0.5">
+                <div className="flex-1 border-t border-slate-200 dark:border-slate-700" />
+                <span className="px-3 text-xs text-slate-400 dark:text-slate-500">
+                  ឬ
+                </span>
+                <div className="flex-1 border-t border-slate-200 dark:border-slate-700" />
+              </div>
+
+              {/* Scan QR & Google Sign-In Options */}
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => switchScreen('qr-scan')}
+                  disabled={isGoogleLoading || isSubmitting}
+                  className="w-full min-h-[44px] px-4 rounded-xl border border-blue-200/90 dark:border-blue-800/70 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100/80 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-sm font-semibold flex items-center justify-center gap-2 shadow-xs transition-all active:scale-[0.99] disabled:opacity-60 cursor-pointer"
+                >
+                  <QrCode className="w-4 h-4 shrink-0" />
+                  <span>Scan QR</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onGoogleSignIn}
+                  disabled={isGoogleLoading || isSubmitting}
+                  className="w-full min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-slate-100 text-sm font-semibold flex items-center justify-center gap-2.5 shadow-xs transition-all active:scale-[0.99] disabled:opacity-60 cursor-pointer"
+                >
+                  {isGoogleLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+                  ) : (
+                    <GoogleLogoSvg />
+                  )}
+                  <span>
+                    {isGoogleLoading ? 'កំពុងភ្ជាប់ Google...' : 'បន្តជាមួយ Google'}
+                  </span>
+                </button>
+              </div>
             </div>
 
             <div className="text-center text-xs sm:text-sm text-slate-600 dark:text-slate-400">
