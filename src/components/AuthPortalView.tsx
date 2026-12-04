@@ -469,9 +469,11 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
           <div className="space-y-5">
             {/* Brand Lockup */}
             <div className="flex flex-col items-center text-center">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#2563eb] to-[#1d4ed8] text-white shadow-lg shadow-blue-600/25 flex items-center justify-center mb-3">
-                <BookOpen className="w-7 h-7" />
-              </div>
+              <img
+                src="/assets/aistudio/Gemini_Generated_Image_32m1mh32m1mh32m1_fc5b9cee.jpg"
+                alt="School Digital"
+                className="w-16 h-16 rounded-full object-cover ring-2 ring-slate-200 dark:ring-slate-700 shadow-md mb-3"
+              />
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                 School Digital
               </h1>
