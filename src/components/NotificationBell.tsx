@@ -52,6 +52,57 @@ function formatKhmerRelativeTime(ms: number): string {
   return new Date(ms).toLocaleDateString('km-KH');
 }
 
+const MESSAGE_PREVIEW_GRAPHEMES = 75;
+
+function splitGraphemes(text: string): string[] {
+  try {
+    const SegmenterCtor = (
+      Intl as unknown as {
+        Segmenter?: new (
+          locale: string,
+          opts: { granularity: 'grapheme' }
+        ) => { segment: (input: string) => Iterable<{ segment: string }> };
+      }
+    ).Segmenter;
+    if (SegmenterCtor) {
+      const segmenter = new SegmenterCtor('km', { granularity: 'grapheme' });
+      return Array.from(segmenter.segment(text), (s) => s.segment);
+    }
+  } catch {
+    // Fallback to code points below
+  }
+  return Array.from(text);
+}
+
+function getNotificationMessagePreview(rawMessage: string): {
+  previewText: string;
+  canExpand: boolean;
+} {
+  const trimmed = rawMessage.trim();
+  const hasMultipleLines = /\r?\n/.test(trimmed);
+  const singleLine = trimmed.replace(/\s*\r?\n\s*/g, ' ').trim();
+  const graphemes = splitGraphemes(singleLine);
+
+  if (graphemes.length <= MESSAGE_PREVIEW_GRAPHEMES && !hasMultipleLines) {
+    return {
+      previewText: trimmed,
+      canExpand: false,
+    };
+  }
+
+  if (graphemes.length <= MESSAGE_PREVIEW_GRAPHEMES && hasMultipleLines) {
+    return {
+      previewText: singleLine,
+      canExpand: true,
+    };
+  }
+
+  return {
+    previewText: graphemes.slice(0, MESSAGE_PREVIEW_GRAPHEMES).join('').trimEnd(),
+    canExpand: true,
+  };
+}
+
 function getPriorityMeta(priority: AnnouncementPriority): {
   label: string;
   Icon: React.ComponentType<{ className?: string }>;
@@ -113,8 +164,9 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
   );
   const [loadingTeachers, setLoadingTeachers] = useState(false);
 
-  // Inline delete confirm state & busy action state
+  // Inline delete confirm state, expanded messages & busy action state
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
 
@@ -173,6 +225,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
       ) {
         setIsOpen(false);
         setConfirmDeleteId(null);
+        setExpandedIds(new Set());
       }
     };
 
@@ -180,6 +233,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
       if (e.key === 'Escape') {
         setIsOpen(false);
         setConfirmDeleteId(null);
+        setExpandedIds(new Set());
       }
     };
 
@@ -242,6 +296,18 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
     } catch {
       // Cached locally even if offline
     }
+  };
+
+  const toggleExpandMessage = (id: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
   };
 
   const handleMarkAllRead = async () => {
@@ -347,6 +413,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
           type="button"
           onClick={() => {
             setConfirmDeleteId(null);
+            if (isOpen) setExpandedIds(new Set());
             setIsOpen((prev) => !prev);
           }}
           aria-label={
@@ -415,7 +482,10 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => setIsOpen(false)}
+                  onClick={() => {
+                    setIsOpen(false);
+                    setExpandedIds(new Set());
+                  }}
                   aria-label="បិទផ្ទាំងសារជូនដំណឹង"
                   className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
@@ -463,6 +533,9 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                   const meta = getPriorityMeta(item.priority);
                   const PriorityIcon = meta.Icon;
                   const isConfirmingDelete = confirmDeleteId === item.id;
+                  const isExpanded = expandedIds.has(item.id);
+                  const { previewText, canExpand } =
+                    getNotificationMessagePreview(item.message);
 
                   return (
                     <div
@@ -572,7 +645,42 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                           </h4>
 
                           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line break-words">
-                            {item.message}
+                            {isExpanded || !canExpand ? (
+                              <>
+                                {item.message}
+                                {canExpand && (
+                                  <>
+                                    {' '}
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        toggleExpandMessage(item.id);
+                                      }}
+                                      className="text-slate-500 dark:text-slate-400 font-semibold hover:underline inline cursor-pointer"
+                                    >
+                                      បង្រួម
+                                    </button>
+                                  </>
+                                )}
+                              </>
+                            ) : (
+                              <>
+                                {previewText}
+                                {'... '}
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleMarkSingleRead(item);
+                                    toggleExpandMessage(item.id);
+                                  }}
+                                  className="text-blue-600 dark:text-blue-400 font-semibold hover:underline inline cursor-pointer"
+                                >
+                                  អានទាំងអស់
+                                </button>
+                              </>
+                            )}
                           </p>
 
                           <div className="pt-0.5 flex items-center gap-1.5 text-[11px] font-mono-num text-slate-400 dark:text-slate-500">
