@@ -3183,7 +3183,7 @@ export default function App() {
           />
           <div className="flex items-center gap-2.5 text-sm font-semibold text-slate-600 dark:text-slate-300">
             <Loader2 className="w-4 h-4 animate-spin text-[#0c2352] dark:text-blue-400" />
-            <span>កំពុងបើកកម្មវិធី...</span>
+            <span>កំពុងផ្ទុក...</span>
           </div>
         </div>
       </div>
