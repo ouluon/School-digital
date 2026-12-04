@@ -20,6 +20,7 @@ import {
   ProfileGender,
   UserProfileData,
 } from '../services/userProfile';
+import { AccountQrCard } from './AccountQrCard';
 import { UserAvatar } from './UserProfileMenu';
 
 interface AccountProfileModalProps {
@@ -448,6 +449,14 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
               />
             </label>
           </div>
+
+          {user.emailVerified && (
+            <AccountQrCard
+              user={user}
+              displayName={displayName.trim() || user.displayName}
+              variant="compact"
+            />
+          )}
 
           <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 cursor-pointer">
             <input

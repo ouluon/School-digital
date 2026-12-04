@@ -91,6 +91,7 @@ import {
   loadUserGradebookFromCloud,
   saveUserGradebookToCloud,
 } from './services/gradebookCloud';
+import { authenticateWithScannedQrCode } from './services/qrAuth';
 import {
   loadLocalUserProfile,
   loadUserProfileFromCloud,
@@ -1729,6 +1730,22 @@ export default function App() {
     );
   };
 
+  const handleQrSignIn = async (rawQrText: string) => {
+    setBannerMsg(null);
+    dismissTopToast();
+    const signedInUser = await authenticateWithScannedQrCode(rawQrText);
+    saveLastKnownAuthUid(signedInUser.uid);
+    setUser(signedInUser);
+    setHasToken(false);
+    setIsAuthReady(true);
+    setAuthRefreshTick((t) => t + 1);
+    await syncAccountWorkspaceOnAuth(signedInUser, null);
+    showTopToast(
+      `បានចូលគណនី ${getAccountDisplayName(signedInUser)} ដោយជោគជ័យ`,
+      3000
+    );
+  };
+
   const handleCheckRegisteredEmail = useCallback(
     (targetEmail: string) => checkEmailRegisteredInApp(targetEmail),
     []
@@ -3192,6 +3209,7 @@ export default function App() {
           onEmailSignUp={handleEmailSignUp}
           onResetPassword={handleResetPassword}
           onCheckRegisteredEmail={handleCheckRegisteredEmail}
+          onQrSignIn={handleQrSignIn}
           onGoogleSignIn={() => void handleSignIn(true)}
           onGoogleRedirect={handleSignInRedirect}
           onRefreshVerification={handleRefreshVerification}
@@ -3224,6 +3242,7 @@ export default function App() {
           onEmailSignUp={handleEmailSignUp}
           onResetPassword={handleResetPassword}
           onCheckRegisteredEmail={handleCheckRegisteredEmail}
+          onQrSignIn={handleQrSignIn}
           onGoogleSignIn={() => void handleSignIn(true)}
           onGoogleRedirect={handleSignInRedirect}
           onRefreshVerification={handleRefreshVerification}
@@ -3304,6 +3323,7 @@ export default function App() {
           onEmailSignUp={handleEmailSignUp}
           onResetPassword={handleResetPassword}
           onCheckRegisteredEmail={handleCheckRegisteredEmail}
+          onQrSignIn={handleQrSignIn}
           onGoogleSignIn={() => void handleSignIn(true)}
           onGoogleRedirect={handleSignInRedirect}
           onRefreshVerification={handleRefreshVerification}

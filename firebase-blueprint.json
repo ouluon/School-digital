@@ -635,6 +635,91 @@
         }
       },
       "required": ["registered", "updatedAt"]
+    },
+    "UserQrPass": {
+      "title": "UserQrPass",
+      "description": "Owner-isolated active QR login pass reference and decryption key for regenerating/downloading the account QR code.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tokenId": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "qrKey": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authMode": {
+          "type": "string",
+          "enum": ["qr_credential", "user_password"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "tokenId", "qrKey", "authMode", "createdAt", "updatedAt"]
+    },
+    "QrLoginPass": {
+      "title": "QrLoginPass",
+      "description": "Split-knowledge AES-256-GCM encrypted QR login envelope keyed by high-entropy tokenId (zero plaintext PII stored).",
+      "type": "object",
+      "properties": {
+        "tokenId": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "iv": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "encryptedCred": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 1024,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authMode": {
+          "type": "string",
+          "enum": ["qr_credential", "user_password"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["tokenId", "userId", "iv", "encryptedCred", "authMode", "active", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -653,6 +738,10 @@
     "/users/{userId}/private/{profileId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Strictly owner-isolated teacher personal information and profile photo."
+    },
+    "/users/{userId}/qrPasses/{passId}": {
+      "schema": { "$ref": "#/entities/UserQrPass" },
+      "description": "Strictly owner-isolated active QR login pass metadata for rendering and downloading the user's QR code."
     },
     "/systemConfig/{configId}": {
       "schema": { "$ref": "#/entities/SystemSecurityConfig" },
@@ -693,6 +782,10 @@
     "/registeredAccountChecks/{emailHash}": {
       "schema": { "$ref": "#/entities/RegisteredAccountCheck" },
       "description": "Non-PII SHA-256 email hash existence marker (allow get by exact hash only; list forbidden)."
+    },
+    "/qrLoginPasses/{tokenId}": {
+      "schema": { "$ref": "#/entities/QrLoginPass" },
+      "description": "Encrypted split-knowledge QR login envelopes (allow get by high-entropy tokenId only; list forbidden; immutable)."
     }
   }
 }

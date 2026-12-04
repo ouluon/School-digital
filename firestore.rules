@@ -509,6 +509,60 @@ service cloud.firestore {
         data.updatedAt == request.time;
     }
 
+    function isValidUserQrPass(data, userId) {
+      return data.keys().hasAll(['userId', 'tokenId', 'qrKey', 'authMode', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'tokenId', 'qrKey', 'authMode', 'createdAt', 'updatedAt']) &&
+        data.userId is string &&
+        data.userId.size() >= 1 &&
+        data.userId.size() <= 128 &&
+        data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.tokenId is string &&
+        data.tokenId.size() >= 32 &&
+        data.tokenId.size() <= 64 &&
+        data.tokenId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.qrKey is string &&
+        data.qrKey.size() >= 32 &&
+        data.qrKey.size() <= 128 &&
+        data.qrKey.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.authMode is string &&
+        data.authMode in ['qr_credential', 'user_password'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQrLoginPass(data, tokenId) {
+      return data.keys().hasAll(['tokenId', 'userId', 'iv', 'encryptedCred', 'authMode', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['tokenId', 'userId', 'iv', 'encryptedCred', 'authMode', 'active', 'createdAt', 'updatedAt']) &&
+        data.tokenId is string &&
+        data.tokenId.size() >= 32 &&
+        data.tokenId.size() <= 64 &&
+        data.tokenId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.tokenId == tokenId &&
+        data.userId is string &&
+        data.userId.size() >= 1 &&
+        data.userId.size() <= 128 &&
+        data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId == request.auth.uid &&
+        data.iv is string &&
+        data.iv.size() >= 12 &&
+        data.iv.size() <= 32 &&
+        data.iv.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.encryptedCred is string &&
+        data.encryptedCred.size() >= 32 &&
+        data.encryptedCred.size() <= 1024 &&
+        data.encryptedCred.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.authMode is string &&
+        data.authMode in ['qr_credential', 'user_password'] &&
+        data.active is bool &&
+        data.active == true &&
+        data.createdAt is timestamp &&
+        data.createdAt == request.time &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
     function hasValidPendingInviteForSelf(data) {
       return ('inviteId' in data) &&
         data.inviteId is string &&
@@ -644,6 +698,44 @@ service cloud.firestore {
           existing().userId == request.auth.uid;
       }
 
+      // Per-Teacher Private QR Login Pass Metadata (Owner-Isolated)
+      match /qrPasses/{passId} {
+        allow get: if isValidId(userId) &&
+          isValidId(passId) &&
+          isOwner(userId) &&
+          (resource == null || existing().userId == request.auth.uid);
+
+        allow list: if false;
+
+        allow create: if isValidId(userId) &&
+          isValidId(passId) &&
+          isVerifiedOwner(userId) &&
+          isValidUserQrPass(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/users/$(userId)) &&
+          getAfter(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+
+        allow update: if isValidId(userId) &&
+          isValidId(passId) &&
+          isVerifiedOwner(userId) &&
+          isValidUserQrPass(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'tokenId',
+            'qrKey',
+            'authMode',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) &&
+          isValidId(passId) &&
+          isVerifiedOwner(userId) &&
+          existing().userId == request.auth.uid;
+      }
+
       // Per-User Notification Read Receipts
       match /notificationReads/{announcementId} {
         allow get: if isValidId(userId) &&
@@ -710,6 +802,27 @@ service cloud.firestore {
         emailHash.size() == 64 &&
         emailHash.matches('^[a-f0-9]{64}$') &&
         isAdmin();
+    }
+
+    // Encrypted Split-Knowledge QR Login Pass Envelopes (Zero Plaintext PII)
+    match /qrLoginPasses/{tokenId} {
+      allow get: if isValidId(tokenId) &&
+        tokenId.size() >= 32 &&
+        tokenId.size() <= 64;
+      allow list: if false;
+      allow create: if isValidId(tokenId) &&
+        tokenId.size() >= 32 &&
+        tokenId.size() <= 64 &&
+        isVerifiedUser() &&
+        isValidQrLoginPass(incoming(), tokenId) &&
+        existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.uid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(tokenId) &&
+        tokenId.size() >= 32 &&
+        tokenId.size() <= 64 &&
+        isVerifiedUser() &&
+        (existing().userId == request.auth.uid || isAdmin());
     }
 
     // System-Wide Non-PII Security Policy Configuration

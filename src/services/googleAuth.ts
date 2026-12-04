@@ -3,16 +3,21 @@ import {
   browserLocalPersistence,
   browserSessionPersistence,
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
+  linkWithCredential,
   onAuthStateChanged,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
   sendEmailVerification,
   sendPasswordResetEmail,
   setPersistence,
   signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
+  updatePassword,
   updateProfile,
   User,
 } from 'firebase/auth';
@@ -278,8 +283,19 @@ function clearPendingRedirect(): void {
 
 let isSigningIn = false;
 let inFlightSignIn: Promise<{ user: User; accessToken: string } | null> | null = null;
-// Strictly in-memory token caching per security guidelines (never localStorage/sessionStorage)
+// Strictly in-memory token & session credential caching per security guidelines (never localStorage/sessionStorage)
 let cachedAccessToken: string | null = null;
+let sessionPasswordSecret: string | null = null;
+
+function generateRandomQrSecret(): string {
+  const bytes = new Uint8Array(24);
+  globalThis.crypto.getRandomValues(bytes);
+  const b64 = btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+  return `SdQr#${b64}9aA!`;
+}
 
 export const initAuth = (
   onAuthSuccess?: (user: User, token: string) => void,
@@ -379,6 +395,7 @@ export const emailSignUp = async (params: {
     isSigningIn = true;
     cachedAccessToken = null;
     const cred = await createUserWithEmailAndPassword(auth, cleanEmail, params.password);
+    sessionPasswordSecret = params.password;
     if (cleanName) {
       await updateProfile(cred.user, { displayName: cleanName });
     }
@@ -420,6 +437,7 @@ export const emailSignIn = async (params: {
         : browserLocalPersistence
     );
     const cred = await signInWithEmailAndPassword(auth, cleanEmail, params.password);
+    sessionPasswordSecret = params.password;
     return cred.user;
   } catch (err: unknown) {
     throw toFriendlyGoogleAuthError(err);
@@ -524,6 +542,169 @@ export const googleSignIn = async (options?: {
   return inFlightSignIn;
 };
 
+export const verifyAndPrepareQrAuthCredential = async (
+  user: User,
+  options?: {
+    currentPassword?: string;
+    modeOverride?: 'qr_credential' | 'user_password';
+    oldQrSecret?: string | null;
+  }
+): Promise<{
+  email: string;
+  secret: string;
+  authMode: 'qr_credential' | 'user_password';
+}> => {
+  const cleanEmail = (user.email || '').trim();
+  if (!cleanEmail || !user.emailVerified) {
+    throw new GoogleAuthError(
+      'សូមបញ្ជាក់អ៊ីមែលរបស់អ្នកជាមុនសិន មុននឹងបង្កើត QR Code ចូលគណនី។',
+      'qr/email-not-verified'
+    );
+  }
+
+  const hasPassword = isPasswordAccount(user);
+  const googleLinked = hasGoogleProvider(user);
+
+  // Branch A: Google-only user with no password provider linked yet -> link a dedicated random QR credential
+  if (!hasPassword) {
+    const qrSecret = generateRandomQrSecret();
+    const cred = EmailAuthProvider.credential(cleanEmail, qrSecret);
+    try {
+      await linkWithCredential(user, cred);
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (code === 'auth/requires-recent-login' && googleLinked) {
+        await reauthenticateWithPopup(user, createGoogleProvider(cleanEmail));
+        await linkWithCredential(user, cred);
+      } else {
+        throw toFriendlyGoogleAuthError(err);
+      }
+    }
+    sessionPasswordSecret = qrSecret;
+    return { email: cleanEmail, secret: qrSecret, authMode: 'qr_credential' };
+  }
+
+  // Branch B: Account previously linked a QR-managed credential (Google user rotating QR)
+  if (options?.modeOverride === 'qr_credential') {
+    const newSecret = generateRandomQrSecret();
+    const priorSecret = options.oldQrSecret || sessionPasswordSecret;
+    try {
+      if (priorSecret) {
+        await reauthenticateWithCredential(
+          user,
+          EmailAuthProvider.credential(cleanEmail, priorSecret)
+        );
+      } else if (googleLinked) {
+        await reauthenticateWithPopup(user, createGoogleProvider(cleanEmail));
+      } else {
+        throw new GoogleAuthError(
+          'សូមបញ្ចូលពាក្យសម្ងាត់បច្ចុប្បន្ន ដើម្បីបង្កើត QR Code ថ្មី។',
+          'qr/password-required'
+        );
+      }
+      await updatePassword(user, newSecret);
+      sessionPasswordSecret = newSecret;
+      return { email: cleanEmail, secret: newSecret, authMode: 'qr_credential' };
+    } catch (err: unknown) {
+      if (err instanceof GoogleAuthError) throw err;
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (code === 'auth/requires-recent-login' && googleLinked) {
+        await reauthenticateWithPopup(user, createGoogleProvider(cleanEmail));
+        await updatePassword(user, newSecret);
+        sessionPasswordSecret = newSecret;
+        return { email: cleanEmail, secret: newSecret, authMode: 'qr_credential' };
+      }
+      throw toFriendlyGoogleAuthError(err);
+    }
+  }
+
+  // Branch C: Standard Email/Password user -> verify current password without altering it
+  const candidatePassword = options?.currentPassword ?? sessionPasswordSecret;
+  if (!candidatePassword) {
+    throw new GoogleAuthError(
+      'សូមបញ្ចូលពាក្យសម្ងាត់គណនីរបស់អ្នក ដើម្បីបង្កើត QR Code។',
+      'qr/password-required'
+    );
+  }
+
+  try {
+    await reauthenticateWithCredential(
+      user,
+      EmailAuthProvider.credential(cleanEmail, candidatePassword)
+    );
+    sessionPasswordSecret = candidatePassword;
+    return {
+      email: cleanEmail,
+      secret: candidatePassword,
+      authMode: 'user_password',
+    };
+  } catch (err: unknown) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code || '')
+        : '';
+    if (
+      code === 'auth/invalid-credential' ||
+      code === 'auth/wrong-password'
+    ) {
+      if (!options?.currentPassword && sessionPasswordSecret) {
+        sessionPasswordSecret = null;
+        throw new GoogleAuthError(
+          'សូមបញ្ចូលពាក្យសម្ងាត់គណនីរបស់អ្នក ដើម្បីបង្កើត QR Code។',
+          'qr/password-required'
+        );
+      }
+      throw new GoogleAuthError(
+        'ពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ។ សូមពិនិត្យហើយសាកល្បងម្តងទៀត។',
+        'auth/wrong-password'
+      );
+    }
+    throw toFriendlyGoogleAuthError(err);
+  }
+};
+
+export const signInWithQrCredentials = async (params: {
+  email: string;
+  secret: string;
+}): Promise<User> => {
+  try {
+    isSigningIn = true;
+    cachedAccessToken = null;
+    await setPersistence(auth, browserLocalPersistence);
+    const cred = await signInWithEmailAndPassword(
+      auth,
+      params.email.trim(),
+      params.secret
+    );
+    sessionPasswordSecret = params.secret;
+    return cred.user;
+  } catch (err: unknown) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code || '')
+        : '';
+    if (
+      code === 'auth/invalid-credential' ||
+      code === 'auth/wrong-password' ||
+      code === 'auth/user-not-found'
+    ) {
+      throw new GoogleAuthError(
+        'QR Code នេះហួសសុពលភាព ឬពាក្យសម្ងាត់ត្រូវបានផ្លាស់ប្តូរ។ សូមចូលគណនីដោយអ៊ីមែល ឬ Google រួចបង្កើត QR Code ថ្មី។',
+        'qr/expired-credential'
+      );
+    }
+    throw toFriendlyGoogleAuthError(err);
+  } finally {
+    isSigningIn = false;
+  }
+};
+
 export const getAccessToken = (): string | null => cachedAccessToken;
 
 export const clearAccessToken = () => {
@@ -534,4 +715,5 @@ export const logout = async () => {
   clearPendingRedirect();
   await auth.signOut();
   cachedAccessToken = null;
+  sessionPasswordSecret = null;
 };

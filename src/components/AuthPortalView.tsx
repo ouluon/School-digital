@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
+import jsQR from 'jsqr';
 import {
   AlertCircle,
   ArrowLeft,
   BookOpen,
+  Camera,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -13,19 +15,23 @@ import {
   EyeOff,
   HelpCircle,
   Hourglass,
+  Image as ImageIcon,
   KeyRound,
   Loader2,
   Lock,
   LogOut,
   Mail,
   Moon,
+  QrCode,
   RefreshCw,
   ShieldAlert,
   Sun,
   User as UserIcon,
+  VideoOff,
   X,
 } from 'lucide-react';
 import { canUseRedirectFlow, isInAppBrowser, isInIframe } from '../services/googleAuth';
+import { decodeQrFromImageFile } from '../services/qrAuth';
 import { ThemeMode } from '../utils/theme';
 import { AccountApprovalStatus } from '../constants/admin';
 
@@ -33,6 +39,7 @@ export type AuthPortalScreen =
   | 'signin'
   | 'signup'
   | 'reset'
+  | 'qr-scan'
   | 'verify-email'
   | 'pending-approval';
 
@@ -72,6 +79,7 @@ interface AuthPortalViewProps {
   }) => Promise<void>;
   onResetPassword: (email: string) => Promise<void>;
   onCheckRegisteredEmail: (email: string) => Promise<boolean>;
+  onQrSignIn: (rawQrText: string) => Promise<void>;
   onGoogleSignIn: () => void;
   onGoogleRedirect?: () => void;
   onRefreshVerification: () => Promise<void>;
@@ -181,6 +189,7 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
   onEmailSignUp,
   onResetPassword,
   onCheckRegisteredEmail,
+  onQrSignIn,
   onGoogleSignIn,
   onGoogleRedirect,
   onRefreshVerification,
@@ -213,10 +222,48 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
     useState<EmailLookupStatus>('idle');
   const [resetLookupError, setResetLookupError] = useState<string | null>(null);
 
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const scanCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const scanRafRef = useRef<number | null>(null);
+  const qrFileInputRef = useRef<HTMLInputElement | null>(null);
+  const qrAuthInFlightRef = useRef<boolean>(false);
+  const [isCameraActive, setIsCameraActive] = useState(false);
+  const [isCameraStarting, setIsCameraStarting] = useState(false);
+  const [isQrAuthenticating, setIsQrAuthenticating] = useState(false);
+
+  const stopCamera = useCallback(() => {
+    if (scanRafRef.current !== null) {
+      cancelAnimationFrame(scanRafRef.current);
+      scanRafRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setIsCameraActive(false);
+    setIsCameraStarting(false);
+  }, []);
+
   useEffect(() => {
     setScreen(initialScreen);
     setErrorMsg(null);
   }, [initialScreen]);
+
+  useEffect(() => {
+    if (screen !== 'qr-scan') {
+      stopCamera();
+    }
+  }, [screen, stopCamera]);
+
+  useEffect(() => {
+    return () => {
+      stopCamera();
+    };
+  }, [stopCamera]);
 
   // Debounced lookup checking whether email belongs to a registered School Digital account
   useEffect(() => {
@@ -289,9 +336,187 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [screen, onRefreshVerification]);
 
+  const submitScannedQrPayload = useCallback(
+    async (rawQrText: string) => {
+      if (qrAuthInFlightRef.current) return;
+      qrAuthInFlightRef.current = true;
+      setIsQrAuthenticating(true);
+      setErrorMsg(null);
+      try {
+        await onQrSignIn(rawQrText);
+      } catch (err: unknown) {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : 'មិនអាចចូលគណនីតាម QR Code នេះបានទេ។'
+        );
+      } finally {
+        qrAuthInFlightRef.current = false;
+        setIsQrAuthenticating(false);
+      }
+    },
+    [onQrSignIn]
+  );
+
+  useEffect(() => {
+    if (!isCameraActive || screen !== 'qr-scan') return;
+    const videoEl = videoRef.current;
+    const stream = streamRef.current;
+    if (!videoEl || !stream) return;
+
+    let cancelled = false;
+    videoEl.srcObject = stream;
+    void videoEl.play().catch(() => {
+      if (!cancelled) {
+        stopCamera();
+        setErrorMsg('មិនអាចចាក់រូបភាពកាមេរ៉ាបានទេ។ សូមសាកល្បងជ្រើសរូបភាព QR ជំនួសវិញ។');
+      }
+    });
+
+    if (!scanCanvasRef.current) {
+      scanCanvasRef.current = document.createElement('canvas');
+    }
+
+    let lastScanAt = 0;
+    let frameIndex = 0;
+
+    const tick = (now: number) => {
+      if (cancelled) return;
+      if (
+        !qrAuthInFlightRef.current &&
+        videoEl.readyState >= 2 &&
+        videoEl.videoWidth > 0 &&
+        videoEl.videoHeight > 0 &&
+        now - lastScanAt >= 120
+      ) {
+        lastScanAt = now;
+        frameIndex += 1;
+
+        const maxDim = 640;
+        const vw = videoEl.videoWidth;
+        const vh = videoEl.videoHeight;
+        const scale = Math.min(1, maxDim / Math.max(vw, vh));
+        const cw = Math.max(1, Math.round(vw * scale));
+        const ch = Math.max(1, Math.round(vh * scale));
+
+        const canvas = scanCanvasRef.current;
+        if (canvas) {
+          if (canvas.width !== cw) canvas.width = cw;
+          if (canvas.height !== ch) canvas.height = ch;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          if (ctx) {
+            ctx.drawImage(videoEl, 0, 0, cw, ch);
+            const imgData = ctx.getImageData(0, 0, cw, ch);
+            const detected = jsQR(imgData.data, cw, ch, {
+              inversionAttempts: frameIndex % 4 === 0 ? 'attemptBoth' : 'dontInvert',
+            });
+            if (detected?.data) {
+              stopCamera();
+              void submitScannedQrPayload(detected.data);
+              return;
+            }
+          }
+        }
+      }
+      scanRafRef.current = requestAnimationFrame(tick);
+    };
+
+    scanRafRef.current = requestAnimationFrame(tick);
+
+    return () => {
+      cancelled = true;
+      if (scanRafRef.current !== null) {
+        cancelAnimationFrame(scanRafRef.current);
+        scanRafRef.current = null;
+      }
+    };
+  }, [isCameraActive, screen, stopCamera, submitScannedQrPayload]);
+
+  const handleToggleCamera = async () => {
+    if (isQrAuthenticating) return;
+    if (isCameraActive || isCameraStarting) {
+      stopCamera();
+      return;
+    }
+
+    setErrorMsg(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setErrorMsg(
+        'កម្មវិធីរុករកនេះមិនគាំទ្រការបើកកាមេរ៉ាដោយផ្ទាល់ទេ។ សូមចុច «ជ្រើសរើសរូបភាព QR» ជំនួសវិញ។'
+      );
+      return;
+    }
+
+    setIsCameraStarting(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setIsCameraActive(true);
+    } catch (err: unknown) {
+      stopCamera();
+      const errName =
+        typeof err === 'object' && err !== null && 'name' in err
+          ? String((err as { name?: unknown }).name || '')
+          : '';
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+        setErrorMsg(
+          'អ្នកមិនទាន់បានអនុញ្ញាតសិទ្ធិប្រើកាមេរ៉ាទេ។ សូមអនុញ្ញាតកាមេរ៉ាក្នុង Browser ឬចុច «ជ្រើសរើសរូបភាព QR»។'
+        );
+      } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+        setErrorMsg(
+          'រកមិនឃើញកាមេរ៉ានៅលើឧបករណ៍នេះទេ។ សូមប្រើប៊ូតុង «ជ្រើសរើសរូបភាព QR» ជំនួសវិញ។'
+        );
+      } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
+        setErrorMsg(
+          'កាមេរ៉ាកំពុងត្រូវបានប្រើប្រាស់ដោយកម្មវិធីផ្សេង។ សូមបិទកម្មវិធីនោះ ឬជ្រើសរូបភាព QR ជំនួសវិញ។'
+        );
+      } else {
+        setErrorMsg(
+          'មិនអាចបើកកាមេរ៉ាបានទេ។ សូមប្រើប៊ូតុង «ជ្រើសរើសរូបភាព QR» ជំនួសវិញ។'
+        );
+      }
+    } finally {
+      setIsCameraStarting(false);
+    }
+  };
+
+  const handleQrImageSelected = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    stopCamera();
+    setErrorMsg(null);
+    setIsQrAuthenticating(true);
+    try {
+      const decodedPayload = await decodeQrFromImageFile(file);
+      await onQrSignIn(decodedPayload);
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'មិនអាចអាន QR Code ពីរូបភាពនេះបានទេ។'
+      );
+    } finally {
+      setIsQrAuthenticating(false);
+    }
+  };
+
   const strength = useMemo(() => computePasswordStrength(password), [password]);
 
   const switchScreen = (next: AuthPortalScreen) => {
+    if (next !== 'qr-scan') {
+      stopCamera();
+    }
     setScreen(next);
     setErrorMsg(null);
     setResetSentEmail(null);
@@ -597,22 +822,34 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
                 </div>
               )}
 
-              {/* Primary Google Button */}
-              <button
-                type="button"
-                onClick={onGoogleSignIn}
-                disabled={isGoogleLoading || isSubmitting}
-                className="w-full min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-slate-100 text-sm font-semibold flex items-center justify-center gap-2.5 shadow-xs transition-all active:scale-[0.99] disabled:opacity-60 cursor-pointer"
-              >
-                {isGoogleLoading ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
-                ) : (
-                  <GoogleLogoSvg />
-                )}
-                <span>
-                  {isGoogleLoading ? 'កំពុងភ្ជាប់ Google...' : 'បន្តជាមួយ Google'}
-                </span>
-              </button>
+              {/* Primary Google & Scan QR Options */}
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={onGoogleSignIn}
+                  disabled={isGoogleLoading || isSubmitting}
+                  className="w-full min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-slate-100 text-sm font-semibold flex items-center justify-center gap-2.5 shadow-xs transition-all active:scale-[0.99] disabled:opacity-60 cursor-pointer"
+                >
+                  {isGoogleLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+                  ) : (
+                    <GoogleLogoSvg />
+                  )}
+                  <span>
+                    {isGoogleLoading ? 'កំពុងភ្ជាប់ Google...' : 'បន្តជាមួយ Google'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => switchScreen('qr-scan')}
+                  disabled={isGoogleLoading || isSubmitting}
+                  className="w-full min-h-[44px] px-4 rounded-xl border border-blue-200/90 dark:border-blue-800/70 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100/80 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-sm font-semibold flex items-center justify-center gap-2 shadow-xs transition-all active:scale-[0.99] disabled:opacity-60 cursor-pointer"
+                >
+                  <QrCode className="w-4 h-4 shrink-0" />
+                  <span>Scan QR</span>
+                </button>
+              </div>
 
               <div className="relative flex items-center py-0.5">
                 <div className="flex-1 border-t border-slate-200 dark:border-slate-700" />
@@ -1102,6 +1339,142 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
           </div>
           );
         })()}
+
+        {/* QR SCAN LOGIN SCREEN */}
+        {screen === 'qr-scan' && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => switchScreen('signin')}
+                disabled={isQrAuthenticating}
+                aria-label="ត្រឡប់ក្រោយ"
+                className="w-9 h-9 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+              <div className="min-w-0">
+                <h1 className="text-lg font-bold text-slate-900 dark:text-white">
+                  ចូលគណនីដោយ Scan QR
+                </h1>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  ស្កេនតាមកាមេរ៉ា ឬជ្រើសរើសរូបភាព QR Code ពីព័ត៌មានគណនី
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white/95 dark:bg-slate-900/95 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-[0_14px_40px_-18px_rgba(30,58,138,0.22)] dark:shadow-black/50 p-5 sm:p-6 space-y-4">
+              {activeError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/60 px-3.5 py-2.5 text-xs font-medium text-rose-900 dark:text-rose-200 flex items-start gap-2"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span className="leading-relaxed">{activeError}</span>
+                </div>
+              )}
+
+              {isQrAuthenticating && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-blue-200 dark:border-blue-800/70 bg-blue-50 dark:bg-blue-950/50 px-3.5 py-2.5 text-xs font-semibold text-blue-800 dark:text-blue-200 flex items-center gap-2"
+                >
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  <span>កំពុងផ្ទៀងផ្ទាត់ QR Code និងចូលគណនី...</span>
+                </div>
+              )}
+
+              {/* Camera Viewport / QR Placeholder */}
+              <div className="relative aspect-square max-h-[280px] w-full mx-auto rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-950 flex items-center justify-center">
+                {isCameraActive ? (
+                  <>
+                    <video
+                      ref={videoRef}
+                      playsInline
+                      muted
+                      autoPlay
+                      className="w-full h-full object-cover"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                    >
+                      <div className="w-48 h-48 rounded-2xl border-2 border-blue-400/90 shadow-[0_0_0_9999px_rgba(15,23,42,0.42)]" />
+                    </div>
+                    <div className="pointer-events-none absolute bottom-3 inset-x-3 text-center">
+                      <span className="inline-block px-3 py-1 rounded-lg bg-slate-900/75 text-white text-[11px] font-medium backdrop-blur-xs">
+                        តម្រង់ QR Code ឱ្យនៅចំកណ្តាលស៊ុម
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="w-full h-full bg-slate-50 dark:bg-slate-800/80 flex flex-col items-center justify-center p-5 text-center space-y-2.5">
+                    <div className="w-16 h-16 rounded-2xl bg-blue-100/90 dark:bg-blue-950/70 border border-blue-200/80 dark:border-blue-800/70 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                      <QrCode className="w-8 h-8" />
+                    </div>
+                    <div className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">
+                      ត្រៀមស្កេន QR Code គណនី
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed max-w-[260px]">
+                      ជ្រើសរើស «បើកកាមេរ៉ា» ដើម្បីស្កេនផ្ទាល់ ឬ «ជ្រើសរើសរូបភាព QR» ដែលបានទាញយក។
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <input
+                ref={qrFileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/*"
+                onChange={(e) => void handleQrImageSelected(e)}
+                className="hidden"
+              />
+
+              {/* Two Action Buttons: Open Camera & Choose QR Image */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => void handleToggleCamera()}
+                  disabled={isQrAuthenticating || isCameraStarting}
+                  className={`min-h-[46px] px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-60 cursor-pointer ${
+                    isCameraActive
+                      ? 'bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60'
+                      : 'bg-gradient-to-b from-[#2563eb] to-[#1d4ed8] hover:brightness-105 text-white shadow-md shadow-blue-600/25'
+                  }`}
+                >
+                  {isCameraStarting ? (
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  ) : isCameraActive ? (
+                    <VideoOff className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <Camera className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>
+                    {isCameraStarting
+                      ? 'កំពុងបើកកាមេរ៉ា...'
+                      : isCameraActive
+                      ? 'បិទកាមេរ៉ា'
+                      : 'បើកកាមេរ៉ា'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => qrFileInputRef.current?.click()}
+                  disabled={isQrAuthenticating}
+                  className="min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs transition-all active:scale-[0.99] disabled:opacity-60 cursor-pointer"
+                >
+                  <ImageIcon className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <span>ជ្រើសរើសរូបភាព QR</span>
+                </button>
+              </div>
+
+              <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 leading-relaxed pt-0.5">
+                គន្លឹះ៖ អ្នកអាចបង្កើត និងទាញយក QR Code គណនីនៅក្នុងម៉ឺនុយ «ព័ត៌មានគណនី» ពេលចូលគណនីរួច។
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* SCREEN 3: STEP 2 / 3 EMAIL VERIFICATION */}
         {screen === 'verify-email' && (

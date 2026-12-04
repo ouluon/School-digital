@@ -23,6 +23,7 @@ import { canUseRedirectFlow, isInAppBrowser } from '../services/googleAuth';
 import { DriveSheetFile } from '../services/googleSheets';
 import { UserProfileData } from '../services/userProfile';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { AccountQrCard } from './AccountQrCard';
 import { UserAvatar } from './UserProfileMenu';
 
 interface AccountSheetsModalProps {
@@ -239,6 +240,13 @@ export const AccountSheetsModal: React.FC<AccountSheetsModalProps> = ({
                 </div>
               )}
 
+              {user && user.emailVerified && (
+                <AccountQrCard
+                  user={user}
+                  displayName={userProfile?.displayName || user.displayName}
+                />
+              )}
+
               {user && !user.emailVerified && (
                 <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-xl p-3 space-y-2.5">
                   <p className="text-xs text-amber-950 dark:text-amber-100 leading-relaxed">
@@ -408,6 +416,13 @@ export const AccountSheetsModal: React.FC<AccountSheetsModalProps> = ({
                     </div>
                   )}
                 </div>
+              )}
+
+              {user && user.emailVerified && (
+                <AccountQrCard
+                  user={user}
+                  displayName={userProfile?.displayName || user.displayName}
+                />
               )}
 
               {activeSheet ? (
