@@ -720,15 +720,14 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
                     }`}
                   >
                     <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                      <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold font-mono-num flex items-center justify-center shrink-0">
+                      <span className="hidden sm:flex w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold font-mono-num items-center justify-center shrink-0">
                         {idx + 1}
                       </span>
                       <StudentAvatar
                         name={stu.name}
                         gender={stu.gender}
                         photoUrl={studentPhotos[stu.id]}
-                        size="sm"
-                        className="sm:w-10 sm:h-10 sm:text-sm"
+                        size="list"
                       />
                       <div className="min-w-0">
                         <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
@@ -852,15 +851,14 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
                     className="w-full min-h-[64px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
                   >
                     <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                      <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold font-mono-num flex items-center justify-center shrink-0">
+                      <span className="hidden sm:flex w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold font-mono-num items-center justify-center shrink-0">
                         {idx + 1}
                       </span>
                       <StudentAvatar
                         name={stu.name}
                         gender={stu.gender}
                         photoUrl={studentPhotos[stu.id]}
-                        size="sm"
-                        className="sm:w-10 sm:h-10 sm:text-sm"
+                        size="list"
                       />
                       <div className="min-w-0">
                         <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">

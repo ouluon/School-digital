@@ -956,16 +956,15 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                     className="px-2.5 sm:px-3.5 py-2.5 space-y-2 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
-                        <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] sm:text-xs font-bold font-mono-num flex items-center justify-center shrink-0">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <span className="hidden sm:flex w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold font-mono-num items-center justify-center shrink-0">
                           {idx + 1}
                         </span>
                         <StudentAvatar
                           name={stu.name}
                           gender={stu.gender}
                           photoUrl={studentPhotos[stu.id]}
-                          size="sm"
-                          className="sm:w-10 sm:h-10 sm:text-sm"
+                          size="list"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 truncate">

@@ -17,7 +17,7 @@ export interface StudentAvatarProps {
   name: string;
   gender: Gender;
   photoUrl?: string;
-  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'list';
   className?: string;
 }
 
@@ -27,6 +27,7 @@ const SIZE_CLASSES: Record<NonNullable<StudentAvatarProps['size']>, string> = {
   md: 'w-10 h-10 text-sm',
   lg: 'w-14 h-14 text-lg',
   xl: 'w-20 h-20 text-2xl',
+  list: 'w-12 h-12 text-base sm:w-10 sm:h-10 sm:text-sm',
 };
 
 export const StudentAvatar: React.FC<StudentAvatarProps> = ({
