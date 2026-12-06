@@ -1,7 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  Camera,
   Eye,
   FileSpreadsheet,
+  Loader2,
   LogIn,
   Pencil,
   Search,
@@ -40,10 +42,17 @@ import {
   triggerExcelDownload,
 } from '../services/excelExport';
 
+import {
+  compressStudentPhoto,
+  StudentPhotosMap,
+} from '../services/studentPhotos';
+import { StudentAvatar } from './StudentAvatar';
+
 interface RosterAndSheetTabProps {
   user: User | null;
   settings: ClassSettings;
   students: Student[];
+  studentPhotos?: StudentPhotosMap;
   attendance: AttendanceMap;
   monthlyScores: ScoreMap;
   monthlyScoresByMonth: MonthlyScoresByMonth;
@@ -52,11 +61,16 @@ interface RosterAndSheetTabProps {
   remarks: RemarksMap;
   onSignIn: () => void;
   onOpenAuthModal?: (mode: 'signin' | 'signup') => void;
-  onAddStudent: (studentData: Omit<Student, 'id'>, remark: string) => void;
+  onAddStudent: (
+    studentData: Omit<Student, 'id'>,
+    remark: string,
+    photoDataUrl?: string
+  ) => void;
   onUpdateStudent: (
     studentId: string,
-    updates: Omit<Student, 'id'> & { remark: string }
+    updates: Omit<Student, 'id'> & { remark: string; photoDataUrl?: string }
   ) => void;
+  onUpdateStudentPhoto?: (studentId: string, photoDataUrl: string) => void;
   onDeleteStudent: (studentId: string) => void;
   onImportExcelStudents: (
     students: Omit<Student, 'id'>[],
@@ -69,6 +83,7 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
   user,
   settings,
   students,
+  studentPhotos = {},
   attendance,
   monthlyScores,
   monthlyScoresByMonth,
@@ -79,6 +94,7 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
   onOpenAuthModal,
   onAddStudent,
   onUpdateStudent,
+  onUpdateStudentPhoto,
   onDeleteStudent,
   onImportExcelStudents,
   onNotify,
@@ -90,6 +106,8 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
   const monMonthLabel =
     KHMER_MONTHS.find((m) => m.value === monMonth)?.label || '';
   const excelInputRef = useRef<HTMLInputElement | null>(null);
+  const formPhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const quickPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
   const [isImportingExcel, setIsImportingExcel] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -107,6 +125,10 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
 
   // Preview, Add & Edit student modals (aligned with Excel bio template)
   const [previewStudentId, setPreviewStudentId] = useState<string | null>(null);
+  const [quickPhotoStudentId, setQuickPhotoStudentId] = useState<string | null>(
+    null
+  );
+  const [isUpdatingQuickPhoto, setIsUpdatingQuickPhoto] = useState(false);
   const [studentFormMode, setStudentFormMode] = useState<
     { mode: 'add' } | { mode: 'edit'; studentId: string } | null
   >(null);
@@ -126,6 +148,9 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
   const [formEthnicity, setFormEthnicity] = useState('');
   const [formSpecialCondition, setFormSpecialCondition] = useState('');
   const [formRemark, setFormRemark] = useState('');
+  const [formPhotoDataUrl, setFormPhotoDataUrl] = useState('');
+  const [isCompressingFormPhoto, setIsCompressingFormPhoto] = useState(false);
+  const [formPhotoError, setFormPhotoError] = useState<string | null>(null);
 
   const previewIndex = previewStudentId
     ? students.findIndex((s) => s.id === previewStudentId)
@@ -220,6 +245,58 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
     }
   };
 
+  const handleFormPhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setFormPhotoError(null);
+    setIsCompressingFormPhoto(true);
+    try {
+      const compressed = await compressStudentPhoto(file);
+      setFormPhotoDataUrl(compressed);
+    } catch (err: unknown) {
+      setFormPhotoError(
+        err instanceof Error
+          ? err.message
+          : 'មិនអាចបញ្ចូលរូបថតសិស្សបានទេ។'
+      );
+    } finally {
+      setIsCompressingFormPhoto(false);
+    }
+  };
+
+  const triggerQuickPhotoUpload = (studentId: string) => {
+    if (!onUpdateStudentPhoto || isUpdatingQuickPhoto) return;
+    setQuickPhotoStudentId(studentId);
+    quickPhotoInputRef.current?.click();
+  };
+
+  const handleQuickPhotoChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    const targetId = quickPhotoStudentId;
+    setQuickPhotoStudentId(null);
+    if (!file || !targetId || !onUpdateStudentPhoto) return;
+
+    setIsUpdatingQuickPhoto(true);
+    try {
+      const compressed = await compressStudentPhoto(file);
+      onUpdateStudentPhoto(targetId, compressed);
+      onNotify?.('success', 'បានបញ្ចូលរូបថតសិស្សរួចរាល់។');
+    } catch (err: unknown) {
+      onNotify?.(
+        'error',
+        err instanceof Error
+          ? err.message
+          : 'មិនអាចបញ្ចូលរូបថតសិស្សបានទេ។'
+      );
+    } finally {
+      setIsUpdatingQuickPhoto(false);
+    }
+  };
+
   const openAddStudentModal = () => {
     setStudentFormMode({ mode: 'add' });
     setFormCode('');
@@ -238,6 +315,8 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
     setFormEthnicity('');
     setFormSpecialCondition('');
     setFormRemark('');
+    setFormPhotoDataUrl('');
+    setFormPhotoError(null);
   };
 
   const openEditStudent = (stu: Student) => {
@@ -259,11 +338,13 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
     setFormEthnicity(stu.ethnicity || '');
     setFormSpecialCondition(stu.specialCondition || '');
     setFormRemark(remarks[stu.id] || '');
+    setFormPhotoDataUrl(studentPhotos[stu.id] || '');
+    setFormPhotoError(null);
   };
 
   const handleStudentFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!studentFormMode) return;
+    if (!studentFormMode || isCompressingFormPhoto) return;
     const ln = formLastName.trim();
     const fn = formFirstName.trim();
     const combinedName = [ln, fn].filter(Boolean).join(' ');
@@ -289,11 +370,16 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
     };
 
     if (studentFormMode.mode === 'add') {
-      onAddStudent(studentPayload, formRemark.trim());
+      onAddStudent(
+        studentPayload,
+        formRemark.trim(),
+        formPhotoDataUrl || undefined
+      );
     } else {
       onUpdateStudent(studentFormMode.studentId, {
         ...studentPayload,
         remark: formRemark.trim(),
+        photoDataUrl: formPhotoDataUrl,
       });
     }
     setStudentFormMode(null);
@@ -338,6 +424,13 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
               type="file"
               accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
               onChange={(e) => void handleImportExcelFile(e)}
+              className="hidden"
+            />
+            <input
+              ref={quickPhotoInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => void handleQuickPhotoChange(e)}
               className="hidden"
             />
             <button
@@ -435,30 +528,66 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
               <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 max-h-[520px] overflow-y-auto">
                 {filteredStudents.map((stu) => {
                   const idx = students.findIndex((s) => s.id === stu.id);
+                  const photoUrl = studentPhotos[stu.id];
                   return (
                     <div
                       key={stu.id}
                       className="px-3 py-2 flex items-center justify-between gap-2 hover:bg-slate-50 dark:hover:bg-slate-800/70"
                     >
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold font-mono-num flex items-center justify-center shrink-0">
+                        <span className="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold font-mono-num flex items-center justify-center shrink-0">
                           {idx + 1}
                         </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                      {stu.name}
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                      <span>{stu.gender}</span>
-                      {stu.studentCode && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono-num">{stu.studentCode}</span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                        <button
+                          type="button"
+                          onClick={() => triggerQuickPhotoUpload(stu.id)}
+                          disabled={!onUpdateStudentPhoto || isUpdatingQuickPhoto}
+                          title={
+                            photoUrl
+                              ? `ប្តូររូបថត ${stu.name}`
+                              : `បញ្ចូលរូបថត ${stu.name}`
+                          }
+                          aria-label={
+                            photoUrl
+                              ? `ប្តូររូបថត ${stu.name}`
+                              : `បញ្ចូលរូបថត ${stu.name}`
+                          }
+                          className="relative group shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer disabled:cursor-default"
+                        >
+                          <StudentAvatar
+                            name={stu.name}
+                            gender={stu.gender}
+                            photoUrl={photoUrl}
+                            size="md"
+                          />
+                          {onUpdateStudentPhoto && (
+                            <span
+                              aria-hidden="true"
+                              className="w-4 h-4 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 flex items-center justify-center absolute -bottom-0.5 -right-0.5 shadow-xs"
+                            >
+                              <Camera className="w-2.5 h-2.5" />
+                            </span>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewStudentId(stu.id)}
+                          className="min-w-0 flex-1 text-left cursor-pointer focus:outline-none"
+                        >
+                          <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                            {stu.name}
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                            <span>{stu.gender}</span>
+                            {stu.studentCode && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-mono-num">{stu.studentCode}</span>
+                              </>
+                            )}
+                          </div>
+                        </button>
+                      </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
@@ -507,29 +636,51 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
         >
           <div className="w-full sm:max-w-lg bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden flex flex-col max-h-[88vh]">
             {/* Modal Header */}
-            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                  <span className="font-mono-num">ល.រ {previewIndex + 1}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{previewStudent.gender}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono-num">
-                    អត្តលេខ {previewStudent.studentCode || 'គ្មាន'}
-                  </span>
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="relative shrink-0">
+                  <StudentAvatar
+                    name={previewStudent.name}
+                    gender={previewStudent.gender}
+                    photoUrl={studentPhotos[previewStudent.id]}
+                    size="lg"
+                  />
+                  {onUpdateStudentPhoto && (
+                    <button
+                      type="button"
+                      onClick={() => triggerQuickPhotoUpload(previewStudent.id)}
+                      disabled={isUpdatingQuickPhoto}
+                      title="បញ្ចូល ឬប្តូររូបថតសិស្ស"
+                      aria-label="បញ្ចូល ឬប្តូររូបថតសិស្ស"
+                      className="w-6 h-6 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 flex items-center justify-center absolute -bottom-1 -right-1 shadow-xs cursor-pointer"
+                    >
+                      <Camera className="w-3 h-3" />
+                    </button>
+                  )}
                 </div>
-                <h3
-                  id="preview-student-title"
-                  className="text-lg font-bold text-slate-900 dark:text-slate-100 truncate mt-0.5"
-                >
-                  {previewStudent.name}
-                </h3>
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap">
+                    <span className="font-mono-num">ល.រ {previewIndex + 1}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{previewStudent.gender}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-num">
+                      អត្តលេខ {previewStudent.studentCode || 'គ្មាន'}
+                    </span>
+                  </div>
+                  <h3
+                    id="preview-student-title"
+                    className="text-lg font-bold text-slate-900 dark:text-slate-100 truncate mt-0.5"
+                  >
+                    {previewStudent.name}
+                  </h3>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setPreviewStudentId(null)}
                 aria-label="បិទផ្ទាំងមើលព័ត៌មាន"
-                className="min-w-[44px] min-h-[44px] -mr-2 -mt-1 flex items-center justify-center text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 rounded-xl"
+                className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 rounded-xl shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -917,6 +1068,74 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
             </div>
 
             <div className="p-5 space-y-3.5 overflow-y-auto flex-1">
+              {/* Student Photo Picker */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 p-3.5 flex flex-col sm:flex-row sm:items-center gap-3.5">
+                <div className="relative self-center sm:self-auto shrink-0">
+                  <StudentAvatar
+                    name={[formLastName.trim(), formFirstName.trim()]
+                      .filter(Boolean)
+                      .join(' ') || 'សិស្ស'}
+                    gender={formGender}
+                    photoUrl={formPhotoDataUrl}
+                    size="xl"
+                  />
+                  {isCompressingFormPhoto && (
+                    <div className="absolute inset-0 rounded-full bg-slate-900/50 flex items-center justify-center">
+                      <Loader2 className="w-5 h-5 text-white animate-spin" />
+                    </div>
+                  )}
+                </div>
+                <div className="flex-1 min-w-0 space-y-2 text-center sm:text-left">
+                  <div>
+                    <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      រូបថតសិស្ស
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      គាំទ្រ JPG, PNG ឬ WebP (បង្រួមរាងការ៉េ 1:1 ដោយស្វ័យប្រវត្តិ)
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                    <input
+                      ref={formPhotoInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => void handleFormPhotoChange(e)}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => formPhotoInputRef.current?.click()}
+                      disabled={isCompressingFormPhoto}
+                      className="btn-secondary min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Camera className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <span>
+                        {formPhotoDataUrl ? 'ប្តូររូបថត' : 'បញ្ចូលរូបថត'}
+                      </span>
+                    </button>
+                    {formPhotoDataUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFormPhotoDataUrl('');
+                          setFormPhotoError(null);
+                        }}
+                        disabled={isCompressingFormPhoto}
+                        className="min-h-[38px] px-3 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>លុបរូប</span>
+                      </button>
+                    )}
+                  </div>
+                  {formPhotoError && (
+                    <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {formPhotoError}
+                    </p>
+                  )}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block space-y-1">
                   <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -1167,9 +1386,14 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
               </button>
               <button
                 type="submit"
-                className="btn-primary flex-1 min-h-[44px] rounded-xl text-sm font-semibold"
+                disabled={isCompressingFormPhoto}
+                className="btn-primary flex-1 min-h-[44px] rounded-xl text-sm font-semibold disabled:opacity-60"
               >
-                {studentFormMode.mode === 'add' ? 'បន្ថែមសិស្សថ្មី' : 'រក្សាទុក'}
+                {isCompressingFormPhoto
+                  ? 'កំពុងបង្រួមរូបថត...'
+                  : studentFormMode.mode === 'add'
+                    ? 'បន្ថែមសិស្សថ្មី'
+                    : 'រក្សាទុក'}
               </button>
             </div>
           </form>

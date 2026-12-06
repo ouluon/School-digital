@@ -563,6 +563,28 @@ service cloud.firestore {
         data.updatedAt == request.time;
     }
 
+    function isValidStudentPhoto(data, userId, studentId) {
+      return data.keys().hasAll(['userId', 'studentId', 'photoDataUrl', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'studentId', 'photoDataUrl', 'createdAt', 'updatedAt']) &&
+        data.userId is string &&
+        data.userId.size() >= 1 &&
+        data.userId.size() <= 128 &&
+        data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.studentId is string &&
+        data.studentId.size() >= 1 &&
+        data.studentId.size() <= 128 &&
+        data.studentId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.studentId == studentId &&
+        data.photoDataUrl is string &&
+        data.photoDataUrl.size() >= 1 &&
+        data.photoDataUrl.size() <= 45000 &&
+        data.photoDataUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function hasValidPendingInviteForSelf(data) {
       return ('inviteId' in data) &&
         data.inviteId is string &&
@@ -732,6 +754,44 @@ service cloud.firestore {
 
         allow delete: if isValidId(userId) &&
           isValidId(passId) &&
+          isVerifiedOwner(userId) &&
+          existing().userId == request.auth.uid;
+      }
+
+      // Per-Teacher Student Roster Photos (Owner-Isolated)
+      match /studentPhotos/{studentId} {
+        allow get: if isValidId(userId) &&
+          isValidId(studentId) &&
+          isOwner(userId) &&
+          (resource == null || existing().userId == request.auth.uid);
+
+        allow list: if isOwner(userId) &&
+          existing().userId == request.auth.uid;
+
+        allow create: if isValidId(userId) &&
+          isValidId(studentId) &&
+          isVerifiedOwner(userId) &&
+          isValidStudentPhoto(incoming(), userId, studentId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/users/$(userId)) &&
+          getAfter(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+
+        allow update: if isValidId(userId) &&
+          isValidId(studentId) &&
+          isVerifiedOwner(userId) &&
+          isValidStudentPhoto(incoming(), userId, studentId) &&
+          incoming().userId == existing().userId &&
+          incoming().studentId == existing().studentId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'photoDataUrl',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) &&
+          isValidId(studentId) &&
           isVerifiedOwner(userId) &&
           existing().userId == request.auth.uid;
       }

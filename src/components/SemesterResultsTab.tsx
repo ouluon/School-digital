@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { CompetencyRubricModal } from './CompetencyRubricModal';
 import { HorizontalScrollStrip } from './HorizontalScrollStrip';
+import { StudentAvatar } from './StudentAvatar';
+import { StudentPhotosMap } from '../services/studentPhotos';
 import {
   COMPETENCY_STATUS_LABELS,
   CompetencyType,
@@ -48,6 +50,7 @@ import {
 interface SemesterResultsTabProps {
   settings: ClassSettings;
   students: Student[];
+  studentPhotos?: StudentPhotosMap;
   monthlyScoresByMonth: MonthlyScoresByMonth;
   semesterScores: ScoreMap;
   competencyRubrics: CompetencyRubricMap;
@@ -94,6 +97,7 @@ const DOMAIN_OPTIONS = ['', 'A', 'B', 'C', 'D', 'E', 'F'];
 export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
   settings,
   students,
+  studentPhotos = {},
   monthlyScoresByMonth,
   semesterScores,
   competencyRubrics,
@@ -1030,10 +1034,17 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                         : ''
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                       <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold font-mono-num flex items-center justify-center shrink-0">
                         {idx + 1}
                       </span>
+                      <StudentAvatar
+                        name={stu.name}
+                        gender={stu.gender}
+                        photoUrl={studentPhotos[stu.id]}
+                        size="sm"
+                        className="sm:w-10 sm:h-10 sm:text-sm"
+                      />
                       <div className="min-w-0">
                         <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                           {stu.name}
@@ -1170,10 +1181,17 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                     onClick={() => setActiveStudent(stu)}
                     className="w-full min-h-[64px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold font-mono-num flex items-center justify-center shrink-0">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                      <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold font-mono-num flex items-center justify-center shrink-0">
                         {idx + 1}
                       </span>
+                      <StudentAvatar
+                        name={stu.name}
+                        gender={stu.gender}
+                        photoUrl={studentPhotos[stu.id]}
+                        size="sm"
+                        className="sm:w-10 sm:h-10 sm:text-sm"
+                      />
                       <div className="min-w-0">
                         <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                           {stu.name}
@@ -1484,7 +1502,15 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                         {idx + 1}
                       </td>
                       <td className="border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-left font-medium sticky left-0 bg-white dark:bg-slate-900 z-10 whitespace-nowrap">
-                        {stu.name}
+                        <div className="flex items-center gap-2">
+                          <StudentAvatar
+                            name={stu.name}
+                            gender={stu.gender}
+                            photoUrl={studentPhotos[stu.id]}
+                            size="xs"
+                          />
+                          <span>{stu.name}</span>
+                        </div>
                       </td>
                       <td className="border border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center">
                         {stu.gender}
@@ -1611,24 +1637,32 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
           <div className="w-full sm:max-w-lg max-h-[88vh] flex flex-col bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden">
             <div className="sm:hidden w-10 h-1.5 bg-slate-300 dark:bg-slate-600 rounded-full mx-auto mt-3 shrink-0" />
             <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                  {activeStudent.name} · {semesterLabel}
-                </h3>
-                <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 font-mono-num flex-wrap">
-                  <span className="text-red-600 dark:text-red-400 font-bold">
-                    ម. ប្រចាំឆមាស {semesterResults[activeStudent.id]?.semesterAverage.toFixed(2) ?? '0.00'}
-                  </span>
-                  <span>·</span>
-                  <span>និទ្ទេស {semesterResults[activeStudent.id]?.grade ?? 'F'}</span>
-                  {isSem2 && (
-                    <>
-                      <span>·</span>
-                      <span className="text-blue-700 dark:text-blue-400 font-bold">
-                        ប្រចាំឆ្នាំ {annualResults[activeStudent.id]?.annualAverage.toFixed(2) ?? '0.00'} ({annualResults[activeStudent.id]?.grade ?? 'F'})
-                      </span>
-                    </>
-                  )}
+              <div className="flex items-center gap-3 min-w-0">
+                <StudentAvatar
+                  name={activeStudent.name}
+                  gender={activeStudent.gender}
+                  photoUrl={studentPhotos[activeStudent.id]}
+                  size="md"
+                />
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+                    {activeStudent.name} · {semesterLabel}
+                  </h3>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 font-mono-num flex-wrap">
+                    <span className="text-red-600 dark:text-red-400 font-bold">
+                      ម. ប្រចាំឆមាស {semesterResults[activeStudent.id]?.semesterAverage.toFixed(2) ?? '0.00'}
+                    </span>
+                    <span>·</span>
+                    <span>និទ្ទេស {semesterResults[activeStudent.id]?.grade ?? 'F'}</span>
+                    {isSem2 && (
+                      <>
+                        <span>·</span>
+                        <span className="text-blue-700 dark:text-blue-400 font-bold">
+                          ប្រចាំឆ្នាំ {annualResults[activeStudent.id]?.annualAverage.toFixed(2) ?? '0.00'} ({annualResults[activeStudent.id]?.grade ?? 'F'})
+                        </span>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
               <button
@@ -2301,6 +2335,9 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
         open={rubricModalState.open}
         type={rubricModalState.type}
         student={rubricModalState.student}
+        studentPhotoUrl={
+          rubricModalState.student ? studentPhotos[rubricModalState.student.id] : undefined
+        }
         settings={settings}
         monthLabel={rubricModalState.scope === 'annual' ? 'ប្រចាំឆ្នាំ' : semesterLabel}
         year={settings.year}

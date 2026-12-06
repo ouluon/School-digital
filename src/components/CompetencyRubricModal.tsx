@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Clock, FileSpreadsheet, Loader2, RotateCcw, Sparkles, X } from 'lucide-react';
 import { ClassSettings, Student } from '../types/gradebook';
 import { downloadCompetencyExcel } from '../services/competencyExcelExport';
+import { StudentAvatar } from './StudentAvatar';
 import {
   ATTITUDE_COMPETENCY_SECTIONS,
   ATTITUDE_ITEM_IDS,
@@ -17,6 +18,7 @@ interface CompetencyRubricModalProps {
   open: boolean;
   type: CompetencyType;
   student: Student | null;
+  studentPhotoUrl?: string;
   settings: ClassSettings;
   monthLabel: string;
   year: number;
@@ -35,6 +37,7 @@ export const CompetencyRubricModal: React.FC<CompetencyRubricModalProps> = ({
   open,
   type,
   student,
+  studentPhotoUrl,
   settings,
   monthLabel,
   year,
@@ -153,22 +156,31 @@ export const CompetencyRubricModal: React.FC<CompetencyRubricModalProps> = ({
 
         {/* Header */}
         <div className="px-4 sm:px-6 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3 shrink-0">
-          <div className="min-w-0">
-            <div className="text-[11px] font-semibold text-blue-700 dark:text-blue-400">
-              ការអនុវត្តកម្មវិធីក្រៅម៉ោងសិក្សា · {periodLabel || `ខែ${monthLabel} ${year}`}
-            </div>
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 mt-0.5">
-              {title}
-            </h3>
-            <div className="text-xs text-slate-600 dark:text-slate-300 mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <span>
-                ឈ្មោះសិស្ស៖{' '}
-                <strong className="text-slate-900 dark:text-slate-100">{student.name}</strong>
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>ភេទ {student.gender}</span>
-              <span aria-hidden="true">·</span>
-              <span>{settings.className}</span>
+          <div className="flex items-start gap-3 min-w-0">
+            <StudentAvatar
+              name={student.name}
+              gender={student.gender}
+              photoUrl={studentPhotoUrl}
+              size="md"
+              className="mt-0.5"
+            />
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold text-blue-700 dark:text-blue-400">
+                ការអនុវត្តកម្មវិធីក្រៅម៉ោងសិក្សា · {periodLabel || `ខែ${monthLabel} ${year}`}
+              </div>
+              <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 mt-0.5">
+                {title}
+              </h3>
+              <div className="text-xs text-slate-600 dark:text-slate-300 mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span>
+                  ឈ្មោះសិស្ស៖{' '}
+                  <strong className="text-slate-900 dark:text-slate-100">{student.name}</strong>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>ភេទ {student.gender}</span>
+                <span aria-hidden="true">·</span>
+                <span>{settings.className}</span>
+              </div>
             </div>
           </div>
 

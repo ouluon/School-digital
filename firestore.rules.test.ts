@@ -393,5 +393,41 @@ export const DIRTY_DOZEN_SECURITY_CASES: DirtyDozenCase[] = [
     auth: { uid: 'teacherB', emailVerified: true },
     expectedOutcome: 'PERMISSION_DENIED',
   },
+  {
+    id: 32,
+    name: 'Cross-User Student Photo List Attempt',
+    operation: 'list',
+    path: 'users/teacherA/studentPhotos',
+    auth: { uid: 'teacherB', emailVerified: true },
+    expectedOutcome: 'PERMISSION_DENIED',
+  },
+  {
+    id: 33,
+    name: 'Student Photo Invalid Data URL Protocol Injection',
+    operation: 'create',
+    path: 'users/teacherA/studentPhotos/stu_1',
+    auth: { uid: 'teacherA', emailVerified: true },
+    payload: {
+      userId: 'teacherA',
+      studentId: 'stu_1',
+      photoDataUrl: 'javascript:alert(1)',
+      createdAt: 'REQUEST_TIME',
+      updatedAt: 'REQUEST_TIME',
+    },
+    expectedOutcome: 'PERMISSION_DENIED',
+  },
+  {
+    id: 34,
+    name: 'Student Photo Immutable studentId Mutation Attempt',
+    operation: 'update',
+    path: 'users/teacherA/studentPhotos/stu_1',
+    auth: { uid: 'teacherA', emailVerified: true },
+    payload: {
+      studentId: 'stu_2',
+      photoDataUrl: 'data:image/jpeg;base64,/9j/4AAQ',
+      updatedAt: 'REQUEST_TIME',
+    },
+    expectedOutcome: 'PERMISSION_DENIED',
+  },
 ];
 

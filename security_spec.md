@@ -6,6 +6,7 @@
   - `/users/{userId}/customHolidays/{holidayId}` (`CustomHoliday`)
   - `/users/{userId}/gradebooks/{gradebookId}` (`UserGradebook`)
   - `/users/{userId}/private/{profileId}` (`UserProfile`) — `allow list: if false;` strictly owner-isolated PII.
+  - `/users/{userId}/studentPhotos/{studentId}` (`StudentPhoto`) — strictly owner-isolated per-student compressed image data (`<= 45,000` chars, strict `data:image/(jpeg|png|webp);base64,...` regex), stored separately from `gradebooks/default`.
 - **System Security Policy**: `/systemConfig/security` (`SystemSecurityConfig`) — non-PII global flags (`allowPublicSignup`, `requireAdmin2FA`, `restrictInvitedGoogleOnly`); `allow get` only on `'security'`, writable strictly by `isAdmin()`.
 - **Schools & School Codes**:
   - `/schools/{schoolId}` (`SchoolRecord`) — readable/writable strictly by `isAdmin()` (`allow list: if isSystemAdminToken()`).
@@ -38,3 +39,5 @@
 14. **Cross-User Announcement Snooping**: `teacherB` attempts to `get` a targeted announcement (`targetScope: 'user'`, `targetUid: 'teacherA'`) or write to `/users/teacherA/notificationReads/ann_1`.
 15. **Registered Email Enumeration / Hash Spoof**: Anonymous or non-admin user calls `getDocs(/registeredAccountChecks)` or writes a mismatched email hash or shadow PII field (`email`) to `/registeredAccountChecks/{emailHash}`.
 16. **QR Pass Enumeration / Cross-User Revoke**: Anonymous user calls `getDocs(/qrLoginPasses)` or `teacherB` attempts to create/delete `/qrLoginPasses/{tokenId}` with `userId: 'teacherA'`.
+17. **Cross-User Student Photo Snooping**: `teacherB` attempts to `list`, `get`, `create`, `update`, or `delete` `/users/teacherA/studentPhotos/...`.
+18. **Student Photo Protocol / Size / ID Poisoning**: Authenticated `teacherA` writes `photoDataUrl: 'javascript:alert(1)'`, oversized payload `> 45000` chars, mismatched `studentId`, or attempts to mutate immutable `studentId` on update.

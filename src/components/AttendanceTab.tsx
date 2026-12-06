@@ -21,6 +21,8 @@ import {
 import { AnnualHolidaysModal } from './AnnualHolidaysModal';
 import { AttendanceCalendarView } from './AttendanceCalendarView';
 import { HorizontalScrollStrip } from './HorizontalScrollStrip';
+import { StudentAvatar } from './StudentAvatar';
+import { StudentPhotosMap } from '../services/studentPhotos';
 import {
   CambodiaHoliday,
   CustomHolidayEntry,
@@ -79,6 +81,7 @@ interface AttendanceTabProps {
   isLoggingIn?: boolean;
   settings: ClassSettings;
   students: Student[];
+  studentPhotos?: StudentPhotosMap;
   attendance: AttendanceMap;
   attendanceReasons: AttendanceReasonMap;
   remarks: RemarksMap;
@@ -94,6 +97,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   isLoggingIn = false,
   settings,
   students,
+  studentPhotos = {},
   attendance,
   attendanceReasons,
   remarks,
@@ -952,10 +956,17 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                     className="px-2.5 sm:px-3.5 py-2.5 space-y-2 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                      <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
                         <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] sm:text-xs font-bold font-mono-num flex items-center justify-center shrink-0">
                           {idx + 1}
                         </span>
+                        <StudentAvatar
+                          name={stu.name}
+                          gender={stu.gender}
+                          photoUrl={studentPhotos[stu.id]}
+                          size="sm"
+                          className="sm:w-10 sm:h-10 sm:text-sm"
+                        />
                         <div className="min-w-0 flex-1">
                           <div className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 truncate">
                             {stu.name}
@@ -1246,7 +1257,15 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                         {stu.studentCode}
                       </td>
                       <td className="border border-slate-300 dark:border-slate-700 px-2 py-1 text-left font-medium sticky left-0 bg-white dark:bg-slate-900 z-10 whitespace-nowrap">
-                        {stu.name}
+                        <div className="flex items-center gap-2">
+                          <StudentAvatar
+                            name={stu.name}
+                            gender={stu.gender}
+                            photoUrl={studentPhotos[stu.id]}
+                            size="xs"
+                          />
+                          <span>{stu.name}</span>
+                        </div>
                       </td>
                       <td className="border border-slate-300 dark:border-slate-700 px-1.5 py-1 text-center">
                         {stu.gender}
@@ -1702,16 +1721,24 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
               <div className="w-full sm:max-w-lg max-h-[88vh] flex flex-col bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden">
                 <div className="sm:hidden w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mt-3 shrink-0" />
                 <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
-                  <div className="min-w-0">
-                    <h3
-                      id="leave-reason-modal-title"
-                      className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate"
-                    >
-                      មូលហេតុសុំច្បាប់ — {targetStudent.name}
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      ខែ{monthLabel} {activeYear} · ចំនួន {leaveDays.length} ថ្ងៃសុំច្បាប់ (ច្ប)
-                    </p>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <StudentAvatar
+                      name={targetStudent.name}
+                      gender={targetStudent.gender}
+                      photoUrl={studentPhotos[targetStudent.id]}
+                      size="md"
+                    />
+                    <div className="min-w-0">
+                      <h3
+                        id="leave-reason-modal-title"
+                        className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate"
+                      >
+                        មូលហេតុសុំច្បាប់ — {targetStudent.name}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        ខែ{monthLabel} {activeYear} · ចំនួន {leaveDays.length} ថ្ងៃសុំច្បាប់ (ច្ប)
+                      </p>
+                    </div>
                   </div>
                   <button
                     type="button"

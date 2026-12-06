@@ -74,6 +74,7 @@ import {
 import { toKhmerDigits } from '../utils/khmerCalendar';
 import { MonthlyScoresTab } from './MonthlyScoresTab';
 import { SemesterResultsTab } from './SemesterResultsTab';
+import { StudentPhotosMap } from '../services/studentPhotos';
 
 export type ScoreScopeMode = 'monthly' | 'semester';
 
@@ -82,6 +83,7 @@ interface ScoresTabProps {
   onChangeScopeMode: (mode: ScoreScopeMode) => void;
   settings: ClassSettings;
   students: Student[];
+  studentPhotos?: StudentPhotosMap;
   monthlyScores: ScoreMap;
   monthlyScoresByMonth: MonthlyScoresByMonth;
   competencyRubrics: CompetencyRubricMap;
@@ -213,6 +215,7 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
   onChangeScopeMode,
   settings,
   students,
+  studentPhotos = {},
   monthlyScores,
   monthlyScoresByMonth,
   competencyRubrics,
@@ -962,6 +965,7 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
           openEditLabelsRequest={monthlyEditLabelsReq}
           settings={settings}
           students={students}
+          studentPhotos={studentPhotos}
           monthlyScores={monthlyScores}
           competencyRubrics={competencyRubrics}
           remarks={remarks}
@@ -984,6 +988,7 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
           openEditLabelsRequest={semesterEditLabelsReq}
           settings={settings}
           students={students}
+          studentPhotos={studentPhotos}
           monthlyScoresByMonth={monthlyScoresByMonth}
           semesterScores={semesterScores}
           competencyRubrics={semesterCompetencyRubrics}

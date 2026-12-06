@@ -100,6 +100,14 @@ import {
   updateAuthProfileName,
   UserProfileData,
 } from './services/userProfile';
+import {
+  deleteStudentPhotoFromCloud,
+  loadLocalStudentPhotos,
+  loadStudentPhotosFromCloud,
+  saveLocalStudentPhotos,
+  saveStudentPhotoToCloud,
+  StudentPhotosMap,
+} from './services/studentPhotos';
 import { UserProfileProvider } from './contexts/UserProfileContext';
 import {
   getCalendarYearForAcademicMonth,
@@ -518,6 +526,9 @@ export default function App() {
   const [isAuthReady, setIsAuthReady] = useState<boolean>(() => Boolean(auth.currentUser));
   const [userProfile, setUserProfile] = useState<UserProfileData | null>(() =>
     initialCachedUid ? loadLocalUserProfile(initialCachedUid) : null
+  );
+  const [studentPhotos, setStudentPhotos] = useState<StudentPhotosMap>(() =>
+    loadLocalStudentPhotos(initialCachedUid)
   );
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isSchoolInfoModalOpen, setIsSchoolInfoModalOpen] = useState(false);
@@ -1060,6 +1071,7 @@ export default function App() {
       workingDraft = loadDraft(authedUser.uid, authedUser);
       applyWorkspaceDraft(workingDraft, authedUser.uid);
       setUserProfile(loadLocalUserProfile(authedUser.uid));
+      setStudentPhotos(loadLocalStudentPhotos(authedUser.uid));
       setDirectoryEntry(null);
       const nextCached = loadCachedAccessInfo(authedUser.uid);
       setCachedAccess(nextCached);
@@ -1137,6 +1149,26 @@ export default function App() {
               // ignore secondary profile sync error during hydration
             }
           }
+        }
+
+        // Reconcile per-student roster photos from dedicated subcollection
+        try {
+          const localPhotos = loadLocalStudentPhotos(authedUser.uid);
+          const cloudPhotos = await loadStudentPhotosFromCloud(authedUser.uid);
+          const mergedPhotos: StudentPhotosMap = { ...localPhotos, ...cloudPhotos };
+          setStudentPhotos(mergedPhotos);
+          saveLocalStudentPhotos(authedUser.uid, mergedPhotos);
+          if (authedUser.emailVerified) {
+            for (const [stuId, dataUrl] of Object.entries(localPhotos)) {
+              if (!cloudPhotos[stuId] && dataUrl) {
+                void saveStudentPhotoToCloud(authedUser.uid, stuId, dataUrl).catch(
+                  () => {}
+                );
+              }
+            }
+          }
+        } catch {
+          // keep local cached student photos when offline
         }
 
         let cloudGradebook: Awaited<ReturnType<typeof loadUserGradebookFromCloud>> = null;
@@ -1549,6 +1581,7 @@ export default function App() {
             activeUidRef.current = null;
             hydratedSessionRef.current = null;
             setUserProfile(null);
+            setStudentPhotos(loadLocalStudentPhotos(null));
             setIsProfileModalOpen(false);
             setDriveFiles([]);
             setPendingSync(null);
@@ -1881,6 +1914,7 @@ export default function App() {
     loginAuditLoggedUidRef.current = null;
     setUser(null);
     setUserProfile(null);
+    setStudentPhotos(loadLocalStudentPhotos(null));
     setDirectoryEntry(null);
     setCachedAccess(null);
     setIsAccessChecked(false);
@@ -2842,7 +2876,38 @@ export default function App() {
     );
   };
 
-  const handleAddStudent = (studentData: Omit<Student, 'id'>, remark: string) => {
+  const persistStudentPhoto = (studentId: string, photoDataUrl: string) => {
+    const ownerUid = user?.uid || null;
+    const cleanPhoto = photoDataUrl.trim();
+    setStudentPhotos((prev) => {
+      const next = { ...prev };
+      if (cleanPhoto) {
+        next[studentId] = cleanPhoto;
+      } else {
+        delete next[studentId];
+      }
+      saveLocalStudentPhotos(ownerUid, next);
+      return next;
+    });
+    if (user?.uid && user.emailVerified) {
+      void (
+        cleanPhoto
+          ? saveStudentPhotoToCloud(user.uid, studentId, cleanPhoto)
+          : deleteStudentPhotoFromCloud(user.uid, studentId)
+      ).catch(() => {
+        setBannerMsg({
+          type: 'warning',
+          text: 'បានរក្សាទុករូបថតសិស្សលើឧបករណ៍ ប៉ុន្តែមិនទាន់អាច Sync ទៅ Cloud បានទេ។',
+        });
+      });
+    }
+  };
+
+  const handleAddStudent = (
+    studentData: Omit<Student, 'id'>,
+    remark: string,
+    photoDataUrl?: string
+  ) => {
     const newId = `stu-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const newStu: Student = {
       id: newId,
@@ -2855,6 +2920,9 @@ export default function App() {
         [newId]: remark.trim(),
       }));
     }
+    if (photoDataUrl?.trim()) {
+      persistStudentPhoto(newId, photoDataUrl);
+    }
     markDataEdited(true);
     setBannerMsg({
       type: 'success',
@@ -2864,9 +2932,9 @@ export default function App() {
 
   const handleUpdateStudent = (
     studentId: string,
-    updates: Omit<Student, 'id'> & { remark: string }
+    updates: Omit<Student, 'id'> & { remark: string; photoDataUrl?: string }
   ) => {
-    const { remark, ...studentFields } = updates;
+    const { remark, photoDataUrl, ...studentFields } = updates;
     setStudents((prev) =>
       prev.map((s) =>
         s.id === studentId
@@ -2881,11 +2949,17 @@ export default function App() {
       ...prev,
       [studentId]: remark,
     }));
+    if (photoDataUrl !== undefined) {
+      persistStudentPhoto(studentId, photoDataUrl);
+    }
     markDataEdited(true);
   };
 
   const handleDeleteStudent = (studentId: string) => {
     setStudents((prev) => prev.filter((s) => s.id !== studentId));
+    if (studentPhotos[studentId]) {
+      persistStudentPhoto(studentId, '');
+    }
     markDataEdited(true);
   };
 
@@ -3856,6 +3930,7 @@ export default function App() {
             isLoggingIn={isLoggingIn}
             settings={settings}
             students={students}
+            studentPhotos={studentPhotos}
             attendance={currentAttendance}
             attendanceReasons={currentAttendanceReasons}
             remarks={remarks}
@@ -3884,6 +3959,7 @@ export default function App() {
             onChangeScopeMode={setScoreScope}
             settings={settings}
             students={students}
+            studentPhotos={studentPhotos}
             monthlyScores={currentMonthlyScores}
             monthlyScoresByMonth={monthlyScoresByMonth}
             competencyRubrics={currentCompetencyRubrics}
@@ -4027,6 +4103,7 @@ export default function App() {
             user={user}
             settings={settings}
             students={students}
+            studentPhotos={studentPhotos}
             attendance={currentAttendance}
             monthlyScores={currentMonthlyScores}
             monthlyScoresByMonth={monthlyScoresByMonth}
@@ -4037,6 +4114,7 @@ export default function App() {
             onOpenAuthModal={() => void handleSignIn(false)}
             onAddStudent={handleAddStudent}
             onUpdateStudent={handleUpdateStudent}
+            onUpdateStudentPhoto={persistStudentPhoto}
             onDeleteStudent={handleDeleteStudent}
             onImportExcelStudents={handleImportExcelStudents}
             onNotify={(type, text) => setBannerMsg({ type, text })}
