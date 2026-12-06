@@ -1,14 +1,44 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Atom,
+  Award,
+  BarChart3,
+  BookOpen,
+  BookOpenCheck,
+  Brain,
+  Calculator,
   Calendar,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Compass,
   EyeOff,
+  FileText,
+  FlaskConical,
+  Globe,
+  Hash,
+  Headphones,
+  HeartHandshake,
+  HeartPulse,
+  Landmark,
+  Languages,
+  Lightbulb,
+  MessageSquare,
+  Palette,
+  PenLine,
   Pencil,
+  Ruler,
+  Scale,
+  ScrollText,
+  Shapes,
+  Sigma,
   Smartphone,
+  Sparkles,
+  Sprout,
   Table2,
+  Trophy,
   UserCheck,
+  Wrench,
   X,
 } from 'lucide-react';
 import {
@@ -105,6 +135,77 @@ interface ScoresTabProps {
 function formatStatNumber(val: number): string {
   if (!Number.isFinite(val) || val === 0) return '0';
   return Number.isInteger(val) ? String(val) : Number(val.toFixed(2)).toString();
+}
+
+type SubjectIconComponent = React.ComponentType<{ className?: string }>;
+
+const SUBJECT_ICON_MAP: Record<
+  string,
+  { Icon: SubjectIconComponent; colorClass: string }
+> = {
+  // Monthly Groups
+  khmer: { Icon: BookOpen, colorClass: 'text-blue-600 dark:text-blue-400' },
+  math: { Icon: Calculator, colorClass: 'text-indigo-600 dark:text-indigo-400' },
+  science: { Icon: FlaskConical, colorClass: 'text-emerald-600 dark:text-emerald-400' },
+  social: { Icon: Landmark, colorClass: 'text-amber-600 dark:text-amber-400' },
+  health: { Icon: HeartPulse, colorClass: 'text-rose-600 dark:text-rose-400' },
+  life_skill: { Icon: Lightbulb, colorClass: 'text-orange-500 dark:text-orange-400' },
+  foreign_lang: { Icon: Languages, colorClass: 'text-cyan-600 dark:text-cyan-400' },
+  three_competencies: { Icon: Award, colorClass: 'text-purple-600 dark:text-purple-400' },
+  annual_comp: { Icon: Trophy, colorClass: 'text-blue-600 dark:text-blue-400' },
+
+  // Monthly Sub-subjects
+  kh_listen: { Icon: Headphones, colorClass: 'text-blue-600 dark:text-blue-400' },
+  kh_write: { Icon: PenLine, colorClass: 'text-blue-600 dark:text-blue-400' },
+  kh_read: { Icon: BookOpenCheck, colorClass: 'text-blue-600 dark:text-blue-400' },
+  kh_speak: { Icon: MessageSquare, colorClass: 'text-blue-600 dark:text-blue-400' },
+  math_num: { Icon: Hash, colorClass: 'text-indigo-600 dark:text-indigo-400' },
+  math_meas: { Icon: Ruler, colorClass: 'text-indigo-600 dark:text-indigo-400' },
+  math_geo: { Icon: Shapes, colorClass: 'text-indigo-600 dark:text-indigo-400' },
+  math_alg: { Icon: Sigma, colorClass: 'text-indigo-600 dark:text-indigo-400' },
+  math_stat: { Icon: BarChart3, colorClass: 'text-indigo-600 dark:text-indigo-400' },
+  sci_phys: { Icon: Atom, colorClass: 'text-emerald-600 dark:text-emerald-400' },
+  sci_chem: { Icon: FlaskConical, colorClass: 'text-emerald-600 dark:text-emerald-400' },
+  sci_bio: { Icon: Sprout, colorClass: 'text-emerald-600 dark:text-emerald-400' },
+  sci_earth: { Icon: Globe, colorClass: 'text-emerald-600 dark:text-emerald-400' },
+  soc_moral: { Icon: Scale, colorClass: 'text-amber-600 dark:text-amber-400' },
+  soc_geo: { Icon: Compass, colorClass: 'text-amber-600 dark:text-amber-400' },
+  soc_hist: { Icon: ScrollText, colorClass: 'text-amber-600 dark:text-amber-400' },
+  soc_art: { Icon: Palette, colorClass: 'text-amber-600 dark:text-amber-400' },
+  hlth_pe: { Icon: HeartPulse, colorClass: 'text-rose-600 dark:text-rose-400' },
+  hlth_hyg: { Icon: Sparkles, colorClass: 'text-rose-500 dark:text-rose-400' },
+
+  // Competencies
+  comp_knowledge: { Icon: Brain, colorClass: 'text-purple-600 dark:text-purple-400' },
+  comp_skills: { Icon: Wrench, colorClass: 'text-purple-600 dark:text-purple-400' },
+  comp_attitude: { Icon: HeartHandshake, colorClass: 'text-purple-600 dark:text-purple-400' },
+
+  // Semester Exam Subjects
+  sem_read: { Icon: BookOpenCheck, colorClass: 'text-blue-600 dark:text-blue-400' },
+  sem_listen_speak: { Icon: Headphones, colorClass: 'text-blue-600 dark:text-blue-400' },
+  sem_dictation: { Icon: PenLine, colorClass: 'text-blue-600 dark:text-blue-400' },
+  sem_essay: { Icon: FileText, colorClass: 'text-blue-600 dark:text-blue-400' },
+  sem_math: { Icon: Calculator, colorClass: 'text-indigo-600 dark:text-indigo-400' },
+  sem_science: { Icon: FlaskConical, colorClass: 'text-emerald-600 dark:text-emerald-400' },
+  sem_moral: { Icon: Scale, colorClass: 'text-amber-600 dark:text-amber-400' },
+  sem_geo: { Icon: Compass, colorClass: 'text-amber-600 dark:text-amber-400' },
+  sem_hist: { Icon: ScrollText, colorClass: 'text-amber-600 dark:text-amber-400' },
+  sem_art: { Icon: Palette, colorClass: 'text-amber-600 dark:text-amber-400' },
+  sem_pe_health: { Icon: HeartPulse, colorClass: 'text-rose-600 dark:text-rose-400' },
+  sem_life: { Icon: Lightbulb, colorClass: 'text-orange-500 dark:text-orange-400' },
+  sem_foreign: { Icon: Languages, colorClass: 'text-cyan-600 dark:text-cyan-400' },
+};
+
+function getSubjectIconMeta(key: string): {
+  Icon: SubjectIconComponent;
+  colorClass: string;
+} {
+  return (
+    SUBJECT_ICON_MAP[key] || {
+      Icon: BookOpen,
+      colorClass: 'text-blue-600 dark:text-blue-400',
+    }
+  );
 }
 
 export const ScoresTab: React.FC<ScoresTabProps> = ({
@@ -694,7 +795,10 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
               <span className="flex items-center gap-2.5 min-w-0">
                 <Calendar className="w-4.5 h-4.5 text-rose-500 shrink-0" />
                 <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                  ខែ{monthlyMonthLabel} {toKhmerDigits(activeMonthlyYear)}
+                  ប្រឡងខែ{monthlyMonthLabel}{' '}
+                  <span className="font-semibold text-slate-400 dark:text-slate-500">
+                    ({toKhmerDigits(activeMonthlyYear)})
+                  </span>
                 </span>
               </span>
               <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
@@ -754,33 +858,50 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
                 aria-label="ជ្រើសរើសមុខវិជ្ជា"
                 className="w-full min-h-[46px] px-3.5 rounded-xl border border-blue-200 dark:border-blue-800/80 bg-blue-50/45 dark:bg-blue-950/35 hover:border-blue-400 dark:hover:border-blue-600 transition-colors flex items-center justify-between gap-2 text-left cursor-pointer"
               >
-                <span className="text-xs sm:text-sm truncate">
-                  {scopeMode === 'monthly' ? (
-                    <>
-                      <span className="font-bold text-blue-700 dark:text-blue-300">
-                        {activeMonthlyGroup.subjects.length > 1 ||
-                        (!activeMonthlyGroup.standalone &&
-                          !activeMonthlyGroup.isCompetencyGroup)
-                          ? `${activeMonthlyGroup.label} > ${activeMonthlySubject.label}`
-                          : activeMonthlyGroup.label}
-                      </span>{' '}
-                      <span className="text-slate-500 dark:text-slate-400 font-medium">
-                        (ខែ{monthlyMonthLabel} {toKhmerDigits(activeMonthlyYear)})
+                {(() => {
+                  const activeIconKey =
+                    scopeMode === 'monthly'
+                      ? activeMonthlySubject.key
+                      : isAnnualCompSelected || isSemesterCompGroupSelected
+                      ? activeSemesterCompSubject.key
+                      : activeSemesterExamSubject.key;
+                  const { Icon: ActiveSubjectIcon, colorClass } =
+                    getSubjectIconMeta(activeIconKey);
+                  return (
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <ActiveSubjectIcon
+                        className={`w-4.5 h-4.5 shrink-0 ${colorClass}`}
+                      />
+                      <span className="text-xs sm:text-sm truncate">
+                        {scopeMode === 'monthly' ? (
+                          <>
+                            <span className="font-bold text-blue-700 dark:text-blue-300">
+                              {activeMonthlyGroup.subjects.length > 1 ||
+                              (!activeMonthlyGroup.standalone &&
+                                !activeMonthlyGroup.isCompetencyGroup)
+                                ? `${activeMonthlyGroup.label} > ${activeMonthlySubject.label}`
+                                : activeMonthlyGroup.label}
+                            </span>{' '}
+                            <span className="text-slate-500 dark:text-slate-400 font-medium">
+                              (ខែ{monthlyMonthLabel} {toKhmerDigits(activeMonthlyYear)})
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-bold text-blue-700 dark:text-blue-300">
+                              {isAnnualCompSelected || isSemesterCompGroupSelected
+                                ? activeSemesterCompSubject.label
+                                : activeSemesterExamSubject.label}
+                            </span>{' '}
+                            <span className="text-slate-500 dark:text-slate-400 font-medium">
+                              ( {isAnnualCompSelected ? 'ប្រចាំឆ្នាំ' : semesterSpacedLabel} )
+                            </span>
+                          </>
+                        )}
                       </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="font-bold text-blue-700 dark:text-blue-300">
-                        {isAnnualCompSelected || isSemesterCompGroupSelected
-                          ? activeSemesterCompSubject.label
-                          : activeSemesterExamSubject.label}
-                      </span>{' '}
-                      <span className="text-slate-500 dark:text-slate-400 font-medium">
-                        ( {isAnnualCompSelected ? 'ប្រចាំឆ្នាំ' : semesterSpacedLabel} )
-                      </span>
-                    </>
-                  )}
-                </span>
+                    </span>
+                  );
+                })()}
                 <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
               </button>
             </div>
@@ -1066,6 +1187,7 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
                     <div className="flex flex-wrap gap-2">
                       {visibleMonthlyGroups.map((grp) => {
                         const isActive = draftMonthlyGroup.key === grp.key;
+                        const { Icon: GrpIcon, colorClass } = getSubjectIconMeta(grp.key);
                         return (
                           <button
                             key={grp.key}
@@ -1076,13 +1198,18 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
                                 setDraftMonthlySubjectKey(grp.subjects[0].key);
                               }
                             }}
-                            className={`min-h-[42px] px-3.5 rounded-xl text-xs font-semibold border transition-all active:scale-95 whitespace-nowrap cursor-pointer ${
+                            className={`min-h-[42px] px-3.5 rounded-xl text-xs font-semibold border transition-all active:scale-95 whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
                               isActive
                                 ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
                                 : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500'
                             }`}
                           >
-                            {grp.label}
+                            <GrpIcon
+                              className={`w-3.5 h-3.5 shrink-0 ${
+                                isActive ? 'text-white' : colorClass
+                              }`}
+                            />
+                            <span>{grp.label}</span>
                           </button>
                         );
                       })}
@@ -1123,18 +1250,24 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
                       <div className="flex flex-wrap gap-2">
                         {draftMonthlyGroup.subjects.map((sub) => {
                           const isActive = draftMonthlySubjectKey === sub.key;
+                          const { Icon: SubIcon, colorClass } = getSubjectIconMeta(sub.key);
                           return (
                             <button
                               key={sub.key}
                               type="button"
                               onClick={() => setDraftMonthlySubjectKey(sub.key)}
-                              className={`min-h-[40px] px-3.5 rounded-xl text-xs font-semibold border transition-all active:scale-95 whitespace-nowrap cursor-pointer ${
+                              className={`min-h-[40px] px-3.5 rounded-xl text-xs font-semibold border transition-all active:scale-95 whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
                                 isActive
                                   ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-xs'
                                   : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-500'
                               }`}
                             >
-                              {sub.label}
+                              <SubIcon
+                                className={`w-3.5 h-3.5 shrink-0 ${
+                                  isActive ? 'text-white' : colorClass
+                                }`}
+                              />
+                              <span>{sub.label}</span>
                             </button>
                           );
                         })}
@@ -1182,57 +1315,79 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
                     <div className="flex flex-wrap gap-2">
                       {visibleExamSubjects.map((sub) => {
                         const isActive = draftSemesterSubKey === sub.key;
+                        const { Icon: ExamIcon, colorClass } = getSubjectIconMeta(sub.key);
                         return (
                           <button
                             key={sub.key}
                             type="button"
                             onClick={() => setDraftSemesterSubKey(sub.key)}
-                            className={`min-h-[42px] px-3.5 rounded-xl text-xs font-semibold border transition-all active:scale-95 whitespace-nowrap cursor-pointer ${
+                            className={`min-h-[42px] px-3.5 rounded-xl text-xs font-semibold border transition-all active:scale-95 whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
                               isActive
                                 ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
                                 : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500'
                             }`}
                           >
-                            {sub.label}
+                            <ExamIcon
+                              className={`w-3.5 h-3.5 shrink-0 ${
+                                isActive ? 'text-white' : colorClass
+                              }`}
+                            />
+                            <span>{sub.label}</span>
                           </button>
                         );
                       })}
 
-                      {visibleCompSubjects.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!isDraftSemCompGroup) {
-                              setDraftSemesterSubKey(visibleCompSubjects[0].key);
-                            }
-                          }}
-                          className={`min-h-[42px] px-3.5 rounded-xl text-xs font-semibold border transition-all active:scale-95 whitespace-nowrap cursor-pointer ${
-                            isDraftSemCompGroup
-                              ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                              : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500'
-                          }`}
-                        >
-                          សម្បទាទាំង៣
-                        </button>
-                      )}
+                      {visibleCompSubjects.length > 0 && (() => {
+                        const { Icon: CompGrpIcon, colorClass } = getSubjectIconMeta('three_competencies');
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!isDraftSemCompGroup) {
+                                setDraftSemesterSubKey(visibleCompSubjects[0].key);
+                              }
+                            }}
+                            className={`min-h-[42px] px-3.5 rounded-xl text-xs font-semibold border transition-all active:scale-95 whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
+                              isDraftSemCompGroup
+                                ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                                : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500'
+                            }`}
+                          >
+                            <CompGrpIcon
+                              className={`w-3.5 h-3.5 shrink-0 ${
+                                isDraftSemCompGroup ? 'text-white' : colorClass
+                              }`}
+                            />
+                            <span>សម្បទាទាំង៣</span>
+                          </button>
+                        );
+                      })()}
 
-                      {isSem2 && visibleAnnualCompSubjects.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!isDraftSemAnnualComp) {
-                              setDraftSemesterSubKey(`annual_${visibleAnnualCompSubjects[0].key}`);
-                            }
-                          }}
-                          className={`min-h-[42px] px-3.5 rounded-xl text-xs font-semibold border transition-all active:scale-95 whitespace-nowrap cursor-pointer ${
-                            isDraftSemAnnualComp
-                              ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                              : 'bg-blue-50/80 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-800/70 hover:bg-blue-100 dark:hover:bg-blue-900/60'
-                          }`}
-                        >
-                          ប្រចាំឆ្នាំ (សម្បទាទាំង៣)
-                        </button>
-                      )}
+                      {isSem2 && visibleAnnualCompSubjects.length > 0 && (() => {
+                        const { Icon: AnnualIcon, colorClass } = getSubjectIconMeta('annual_comp');
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!isDraftSemAnnualComp) {
+                                setDraftSemesterSubKey(`annual_${visibleAnnualCompSubjects[0].key}`);
+                              }
+                            }}
+                            className={`min-h-[42px] px-3.5 rounded-xl text-xs font-semibold border transition-all active:scale-95 whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
+                              isDraftSemAnnualComp
+                                ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                                : 'bg-blue-50/80 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-800/70 hover:bg-blue-100 dark:hover:bg-blue-900/60'
+                            }`}
+                          >
+                            <AnnualIcon
+                              className={`w-3.5 h-3.5 shrink-0 ${
+                                isDraftSemAnnualComp ? 'text-white' : colorClass
+                              }`}
+                            />
+                            <span>ប្រចាំឆ្នាំ (សម្បទាទាំង៣)</span>
+                          </button>
+                        );
+                      })()}
                     </div>
                   </div>
 
@@ -1243,20 +1398,29 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
                         មុខវិជ្ជារង (សម្បទាទាំង៣)
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        {visibleCompSubjects.map((sub) => (
-                          <button
-                            key={sub.key}
-                            type="button"
-                            onClick={() => setDraftSemesterSubKey(sub.key)}
-                            className={`min-h-[40px] px-3.5 rounded-xl text-xs font-semibold border transition-all active:scale-95 whitespace-nowrap cursor-pointer ${
-                              draftSemesterSubKey === sub.key
-                                ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-xs'
-                                : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-500'
-                            }`}
-                          >
-                            {sub.label}
-                          </button>
-                        ))}
+                        {visibleCompSubjects.map((sub) => {
+                          const isActive = draftSemesterSubKey === sub.key;
+                          const { Icon: CompIcon, colorClass } = getSubjectIconMeta(sub.key);
+                          return (
+                            <button
+                              key={sub.key}
+                              type="button"
+                              onClick={() => setDraftSemesterSubKey(sub.key)}
+                              className={`min-h-[40px] px-3.5 rounded-xl text-xs font-semibold border transition-all active:scale-95 whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
+                                isActive
+                                  ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-xs'
+                                  : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-500'
+                              }`}
+                            >
+                              <CompIcon
+                                className={`w-3.5 h-3.5 shrink-0 ${
+                                  isActive ? 'text-white' : colorClass
+                                }`}
+                              />
+                              <span>{sub.label}</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -1269,18 +1433,25 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
                       <div className="flex flex-wrap gap-2">
                         {visibleAnnualCompSubjects.map((sub) => {
                           const annualKey = `annual_${sub.key}`;
+                          const isActive = draftSemesterSubKey === annualKey;
+                          const { Icon: CompIcon, colorClass } = getSubjectIconMeta(sub.key);
                           return (
                             <button
                               key={annualKey}
                               type="button"
                               onClick={() => setDraftSemesterSubKey(annualKey)}
-                              className={`min-h-[40px] px-3.5 rounded-xl text-xs font-semibold border transition-all active:scale-95 whitespace-nowrap cursor-pointer ${
-                                draftSemesterSubKey === annualKey
+                              className={`min-h-[40px] px-3.5 rounded-xl text-xs font-semibold border transition-all active:scale-95 whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
+                                isActive
                                   ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-xs'
                                   : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-500'
                               }`}
                             >
-                              {sub.label}
+                              <CompIcon
+                                className={`w-3.5 h-3.5 shrink-0 ${
+                                  isActive ? 'text-white' : colorClass
+                                }`}
+                              />
+                              <span>{sub.label}</span>
                             </button>
                           );
                         })}
