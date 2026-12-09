@@ -85,6 +85,7 @@ interface AuthPortalViewProps {
   onRefreshVerification: () => Promise<void>;
   onResendVerification: () => Promise<void>;
   onCheckApprovalStatus: () => Promise<void>;
+  onBindSchoolCode?: (schoolCode: string) => Promise<void>;
   onSignOut: () => Promise<void>;
 }
 
@@ -195,9 +196,13 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
   onRefreshVerification,
   onResendVerification,
   onCheckApprovalStatus,
+  onBindSchoolCode,
   onSignOut,
 }) => {
   const [screen, setScreen] = useState<AuthPortalScreen>(initialScreen);
+  const [pendingBindCode, setPendingBindCode] = useState('');
+  const [isBindingSchoolCode, setIsBindingSchoolCode] = useState(false);
+  const [bindCodeError, setBindCodeError] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState(() => {
     try {
@@ -1662,6 +1667,65 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
                 </span>
               </div>
             </div>
+
+            {pendingApprovalInfo?.status !== 'disabled' &&
+              !pendingApprovalInfo?.schoolCode &&
+              onBindSchoolCode && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const clean = pendingBindCode.trim().toUpperCase();
+                    if (!clean || isBindingSchoolCode) return;
+                    setIsBindingSchoolCode(true);
+                    setBindCodeError(null);
+                    void onBindSchoolCode(clean)
+                      .then(() => {
+                        setPendingBindCode('');
+                      })
+                      .catch((err: unknown) => {
+                        setBindCodeError(
+                          err instanceof Error
+                            ? err.message
+                            : 'មិនអាចភ្ជាប់កូដសាលាបានទេ។'
+                        );
+                      })
+                      .finally(() => {
+                        setIsBindingSchoolCode(false);
+                      });
+                  }}
+                  className="bg-white/95 dark:bg-slate-900/95 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm p-4 text-left space-y-2.5"
+                >
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                    ភ្ជាប់កូដសាលារៀន (ប្រសិនបើមានកូដពីនាយកសាលា)
+                  </div>
+                  {bindCodeError && (
+                    <div className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                      {bindCodeError}
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={pendingBindCode}
+                      onChange={(e) =>
+                        setPendingBindCode(e.target.value.toUpperCase())
+                      }
+                      placeholder="បញ្ចូលកូដសាលា ឧ. SCH-2026"
+                      className="flex-1 min-w-0 min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono-num uppercase text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isBindingSchoolCode || !pendingBindCode.trim()}
+                      className="min-h-[40px] px-3.5 rounded-xl bg-[#0F4C81] hover:bg-[#0c3c66] text-white text-xs font-bold shrink-0 disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                    >
+                      {isBindingSchoolCode && (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      )}
+                      <span>ភ្ជាប់សាលា</span>
+                    </button>
+                  </div>
+                </form>
+              )}
 
             <button
               type="button"

@@ -138,10 +138,12 @@ import {
   SystemSecurityConfig,
   TeacherDirectoryEntry,
   appendAuditLog,
+  bindSelfTeacherSchoolByCode,
   checkEmailRegisteredInApp,
   clearPendingSignupMeta,
   findPendingInviteForEmail,
   getSystemSecurityConfig,
+  getTeacherDirectoryEntry,
   loadPendingSignupMeta,
   lookupSchoolByCode,
   savePendingSignupMeta,
@@ -1281,16 +1283,21 @@ export default function App() {
                 schoolCode: entry.schoolCode,
                 className: entry.className,
               });
+              const shouldSyncInvitedPrincipalSchool = Boolean(
+                entry.schoolName && entry.inviteId && entry.role === 'school_admin'
+              );
               if (
                 (entry.schoolName &&
-                  workingDraft.settings.schoolName === DEFAULT_SETTINGS.schoolName) ||
+                  (workingDraft.settings.schoolName === DEFAULT_SETTINGS.schoolName ||
+                    shouldSyncInvitedPrincipalSchool)) ||
                 (entry.className && !workingDraft.settings.className)
               ) {
                 setSettings((prev) => ({
                   ...prev,
                   schoolName:
                     entry.schoolName &&
-                    prev.schoolName === DEFAULT_SETTINGS.schoolName
+                    (prev.schoolName === DEFAULT_SETTINGS.schoolName ||
+                      shouldSyncInvitedPrincipalSchool)
                       ? entry.schoolName
                       : prev.schoolName,
                   className:
@@ -1869,6 +1876,27 @@ export default function App() {
     } finally {
       setIsCheckingApproval(false);
     }
+  };
+
+  const handleBindPendingSchoolCode = async (rawCode: string) => {
+    if (!user?.uid) return;
+    const info = await bindSelfTeacherSchoolByCode(user.uid, rawCode);
+    const updatedEntry = await getTeacherDirectoryEntry(user.uid);
+    if (updatedEntry) {
+      setDirectoryEntry(updatedEntry);
+      saveCachedAccessInfo(user.uid, updatedEntry);
+      setCachedAccess({
+        status: updatedEntry.status,
+        role: updatedEntry.role,
+        schoolName: updatedEntry.schoolName,
+        schoolCode: updatedEntry.schoolCode,
+        className: updatedEntry.className,
+      });
+    }
+    setBannerMsg({
+      type: 'success',
+      text: `បានភ្ជាប់ជាមួយសាលា "${info.schoolName}" (កូដ ${info.code}) រួចរាល់។ នាយកសាលាអាចទាញ និងអនុម័តគណនីរបស់អ្នកបានហើយ។`,
+    });
   };
 
   const handleResendVerification = async () => {
@@ -3399,6 +3427,7 @@ export default function App() {
           onRefreshVerification={handleRefreshVerification}
           onResendVerification={handleResendVerification}
           onCheckApprovalStatus={handleCheckApprovalStatus}
+          onBindSchoolCode={handleBindPendingSchoolCode}
           onSignOut={handleSignOut}
         />
         {topToastNode}

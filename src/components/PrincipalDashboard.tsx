@@ -14,11 +14,14 @@ import {
   ClipboardCheck,
   ClipboardList,
   Clock,
+  Copy,
+  Download,
   FileText,
   GraduationCap,
   Home,
   LayoutGrid,
   Loader2,
+  Mail,
   MessageSquare,
   Moon,
   MoreVertical,
@@ -37,7 +40,16 @@ import {
   X,
 } from 'lucide-react';
 import { isSystemAdminEmail } from '../constants/admin';
-import { SchoolRecord, TeacherDirectoryEntry, appendAuditLog } from '../services/adminPortal';
+import {
+  SchoolRecord,
+  TeacherDirectoryEntry,
+  TeacherInvite,
+  appendAuditLog,
+  createTeacherInvite,
+  deleteTeacherInvite,
+  resendTeacherInvite,
+  revokePendingInvitesForEmail,
+} from '../services/adminPortal';
 import { createAnnouncement } from '../services/notifications';
 import {
   ResolvedClassStudent,
@@ -46,6 +58,7 @@ import {
   SchoolStudentRecord,
   SchoolTaskRecord,
   TeacherGradebookSnapshot,
+  approveAndBindTeacherToSchool,
   buildResolvedClassSummaries,
   createPrincipalSchoolAndBind,
   createSchoolClass,
@@ -56,11 +69,13 @@ import {
   deleteSchoolTask,
   inferGradeLevelFromClassName,
   listSchoolClasses,
+  listSchoolInvites,
   listSchoolStudents,
   listSchoolTasks,
   listSchoolTeachers,
   loadManagedSchoolsForPrincipal,
   loadTeacherGradebookSnapshots,
+  pullSchoolTeachersToPrincipal,
   resolveTaskTargetTeachers,
   updateSchoolClass,
   updateSchoolStudent,
@@ -77,6 +92,7 @@ import {
   PrincipalClassFormModal,
   PrincipalCreateSchoolModal,
   PrincipalCreateTaskModal,
+  PrincipalInviteTeacherModal,
   PrincipalRemoveStudentModal,
   PrincipalStudentFormModal,
   PrincipalTaskReviewModal,
@@ -88,7 +104,7 @@ import { UserProfileMenu } from './UserProfileMenu';
 export type PrincipalTabKey = 'overview' | 'classes' | 'directory' | 'tasks';
 type ClassGradeFilter = 'all' | '1-2' | '3-4' | '5-6';
 type DirectoryMode = 'teachers' | 'students';
-type TeacherStatusFilter = 'all' | 'no_attendance' | 'no_scores';
+type TeacherStatusFilter = 'all' | 'pending' | 'no_attendance' | 'no_scores';
 type StudentFilter = 'all' | 'female' | 'male';
 type TaskStatusFilter = 'all' | 'active' | 'overdue' | 'completed';
 
@@ -213,6 +229,9 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
   // School & data state
   const [schools, setSchools] = useState<SchoolRecord[]>([]);
   const [selectedSchoolId, setSelectedSchoolId] = useState<string>(() => {
+    if (!isSystemAdmin && directoryEntry?.schoolId) {
+      return directoryEntry.schoolId;
+    }
     try {
       return (
         localStorage.getItem(getSelectedSchoolStorageKey(user.uid)) ||
@@ -226,6 +245,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
   const [classes, setClasses] = useState<SchoolClassRecord[]>([]);
   const [principalStudents, setPrincipalStudents] = useState<SchoolStudentRecord[]>([]);
   const [teachers, setTeachers] = useState<TeacherDirectoryEntry[]>([]);
+  const [schoolInvites, setSchoolInvites] = useState<TeacherInvite[]>([]);
   const [tasks, setTasks] = useState<SchoolTaskRecord[]>([]);
   const [gradebooksByTeacher, setGradebooksByTeacher] = useState<
     Record<string, TeacherGradebookSnapshot>
@@ -233,6 +253,8 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
 
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isPullingTeachers, setIsPullingTeachers] = useState(false);
+  const [approvingUid, setApprovingUid] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -272,6 +294,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
   >(undefined);
   const [reviewingTask, setReviewingTask] = useState<SchoolTaskRecord | null>(null);
   const [createSchoolOpen, setCreateSchoolOpen] = useState(false);
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
 
   // Direct message modal to a teacher
   const [notifyTarget, setNotifyTarget] = useState<{
@@ -320,20 +343,31 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
           uid: user.uid,
           isSystemAdmin,
           directorySchoolId: directoryEntry?.schoolId,
+          directorySchoolCode: directoryEntry?.schoolCode,
+          directorySchoolName: directoryEntry?.schoolName,
         });
         setSchools(schoolList);
 
-        const targetId =
-          explicitSchoolId ||
-          (selectedSchoolId && schoolList.some((s) => s.id === selectedSchoolId)
-            ? selectedSchoolId
-            : '') ||
-          (directoryEntry?.schoolId &&
+        const dirSchoolIdValid =
+          directoryEntry?.schoolId &&
           schoolList.some((s) => s.id === directoryEntry.schoolId)
             ? directoryEntry.schoolId
-            : '') ||
+            : '';
+        const selectedValid =
+          selectedSchoolId && schoolList.some((s) => s.id === selectedSchoolId)
+            ? selectedSchoolId
+            : '';
+
+        const targetId =
+          explicitSchoolId ||
+          (isSystemAdmin
+            ? selectedValid || dirSchoolIdValid
+            : dirSchoolIdValid || selectedValid) ||
           schoolList[0]?.id ||
           '';
+
+        const resolvedSchool =
+          schoolList.find((s) => s.id === targetId) || schoolList[0] || null;
 
         setSelectedSchoolId(targetId);
         if (targetId) {
@@ -348,21 +382,29 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
           setClasses([]);
           setPrincipalStudents([]);
           setTeachers([]);
+          setSchoolInvites([]);
           setTasks([]);
           setGradebooksByTeacher({});
           return;
         }
 
-        const [clsList, stuList, tchList, tskList] = await Promise.all([
+        const canListInvites =
+          isSystemAdmin ||
+          (directoryEntry?.schoolId === targetId &&
+            directoryEntry?.status === 'active');
+
+        const [clsList, stuList, tchList, invList, tskList] = await Promise.all([
           listSchoolClasses(targetId),
           listSchoolStudents(targetId),
-          listSchoolTeachers(targetId),
+          listSchoolTeachers(targetId, resolvedSchool?.code),
+          canListInvites ? listSchoolInvites(targetId) : Promise.resolve([]),
           listSchoolTasks(targetId),
         ]);
 
         setClasses(clsList);
         setPrincipalStudents(stuList);
         setTeachers(tchList);
+        setSchoolInvites(invList);
         setTasks(tskList);
 
         const teacherUids = Array.from(
@@ -384,12 +426,36 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
         setIsRefreshing(false);
       }
     },
-    [user.uid, isSystemAdmin, directoryEntry?.schoolId, selectedSchoolId]
+    [
+      user.uid,
+      isSystemAdmin,
+      directoryEntry?.schoolId,
+      directoryEntry?.schoolCode,
+      directoryEntry?.schoolName,
+      directoryEntry?.status,
+      selectedSchoolId,
+    ]
   );
 
   useEffect(() => {
+    if (
+      !isSystemAdmin &&
+      directoryEntry?.schoolId &&
+      directoryEntry.schoolId !== selectedSchoolId
+    ) {
+      setSelectedSchoolId(directoryEntry.schoolId);
+      setSelectedClassId(null);
+    }
+  }, [isSystemAdmin, directoryEntry?.schoolId, selectedSchoolId]);
+
+  useEffect(() => {
     void refreshSchoolData(undefined, false);
-  }, [user.uid, directoryEntry?.schoolId]);
+  }, [
+    user.uid,
+    directoryEntry?.schoolId,
+    directoryEntry?.schoolCode,
+    directoryEntry?.schoolName,
+  ]);
 
   const handleSelectSchool = (nextId: string) => {
     setSelectedSchoolId(nextId);
@@ -517,6 +583,13 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
   const filteredTeachers = useMemo(() => {
     const q = directorySearch.trim().toLowerCase();
     return teacherRows.filter((tr) => {
+      if (
+        teacherStatusFilter === 'pending' &&
+        tr.entry.status !== 'pending' &&
+        (!activeSchool || tr.entry.schoolId === activeSchool.id)
+      ) {
+        return false;
+      }
       if (teacherStatusFilter === 'no_attendance' && tr.attendanceRecordedToday) {
         return false;
       }
@@ -530,7 +603,30 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
         tr.entry.email.toLowerCase().includes(q)
       );
     });
-  }, [teacherRows, teacherStatusFilter, directorySearch]);
+  }, [teacherRows, teacherStatusFilter, directorySearch, activeSchool]);
+
+  const pendingTeachersToApproveCount = useMemo(() => {
+    return teachers.filter(
+      (t) =>
+        t.role === 'teacher' &&
+        t.status !== 'disabled' &&
+        (t.status === 'pending' ||
+          (activeSchool ? t.schoolId !== activeSchool.id : false))
+    ).length;
+  }, [teachers, activeSchool]);
+
+  const pendingSchoolInvites = useMemo(() => {
+    const q = directorySearch.trim().toLowerCase();
+    return schoolInvites.filter((inv) => {
+      if (inv.status !== 'pending') return false;
+      if (!q) return true;
+      return (
+        inv.fullName.toLowerCase().includes(q) ||
+        inv.email.toLowerCase().includes(q) ||
+        inv.className.toLowerCase().includes(q)
+      );
+    });
+  }, [schoolInvites, directorySearch]);
 
   const filteredStudents = useMemo(() => {
     const q = directorySearch.trim().toLowerCase();
@@ -589,23 +685,31 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
   // Sync missing classes from teacher directory (useful helper for schools with existing teachers)
   const unlinkedTeachersWithClass = useMemo(() => {
     const assignedUids = new Set(classes.map((c) => c.teacherUid).filter(Boolean));
-    return teachers.filter(
-      (t) =>
-        t.status === 'active' &&
-        t.className.trim() !== '' &&
-        !assignedUids.has(t.uid)
-    );
-  }, [teachers, classes]);
+    return teachers
+      .map((t) => {
+        const resolvedClassName =
+          t.className.trim() ||
+          gradebooksByTeacher[t.uid]?.gradebook?.settings?.className?.trim() ||
+          '';
+        return { teacher: t, resolvedClassName };
+      })
+      .filter(
+        ({ teacher, resolvedClassName }) =>
+          teacher.status === 'active' &&
+          resolvedClassName !== '' &&
+          !assignedUids.has(teacher.uid)
+      );
+  }, [teachers, classes, gradebooksByTeacher]);
 
   const handleSyncClassesFromTeachers = async () => {
     if (!activeSchool || unlinkedTeachersWithClass.length === 0) return;
     setIsRefreshing(true);
     try {
-      for (const t of unlinkedTeachersWithClass) {
+      for (const { teacher: t, resolvedClassName } of unlinkedTeachersWithClass) {
         await createSchoolClass({
           schoolId: activeSchool.id,
-          name: t.className,
-          gradeLevel: inferGradeLevelFromClassName(t.className),
+          name: resolvedClassName,
+          gradeLevel: inferGradeLevelFromClassName(resolvedClassName),
           academicYear: defaultAcademicYear,
           shift: 'វេនព្រឹក 07:00 - 11:00',
           teacherUid: t.uid,
@@ -624,6 +728,137 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
     } finally {
       setIsRefreshing(false);
     }
+  };
+
+  const handleApproveTeacher = async (teacher: TeacherDirectoryEntry) => {
+    if (!activeSchool) return;
+    setApprovingUid(teacher.uid);
+    try {
+      const inferredClass =
+        teacher.className.trim() ||
+        gradebooksByTeacher[teacher.uid]?.gradebook?.settings?.className?.trim() ||
+        '';
+      await approveAndBindTeacherToSchool({
+        teacherUid: teacher.uid,
+        school: activeSchool,
+        className: inferredClass,
+      });
+      await createAnnouncement({
+        title: 'គណនីត្រូវបានអនុម័តដោយនាយកសាលា',
+        message: `គណនីរបស់អ្នកត្រូវបានអនុម័ត និងភ្ជាប់ចូលសាលា "${activeSchool.name}" រួចរាល់។`,
+        priority: 'important',
+        targetScope: 'user',
+        targetUid: teacher.uid,
+        targetName: teacher.displayName,
+        senderUid: user.uid,
+        senderName: principalDisplayName,
+      });
+      await refreshSchoolData(activeSchool.id, false);
+      showToast(`បានអនុម័ត ${teacher.displayName} ចូលក្នុងសាលា ${activeSchool.name} រួចរាល់។`);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'មិនអាចអនុម័តគ្រូបង្រៀនបានទេ។'
+      );
+    } finally {
+      setApprovingUid(null);
+    }
+  };
+
+  const handlePullTeachersAndClasses = async () => {
+    if (!activeSchool || isPullingTeachers) return;
+    setIsPullingTeachers(true);
+    setErrorMsg(null);
+    try {
+      const latestTeachers = await listSchoolTeachers(activeSchool.id, activeSchool.code);
+      const { approvedCount, boundCount } = await pullSchoolTeachersToPrincipal({
+        school: activeSchool,
+        teachers: latestTeachers,
+      });
+
+      const refreshedTeachers = await listSchoolTeachers(activeSchool.id, activeSchool.code);
+      const refreshedClasses = await listSchoolClasses(activeSchool.id);
+      const assignedUids = new Set(
+        refreshedClasses.map((c) => c.teacherUid).filter(Boolean)
+      );
+      let syncedClassesCount = 0;
+      for (const t of refreshedTeachers) {
+        if (t.status !== 'active' || assignedUids.has(t.uid)) continue;
+        const resolvedClass =
+          t.className.trim() ||
+          gradebooksByTeacher[t.uid]?.gradebook?.settings?.className?.trim() ||
+          '';
+        if (!resolvedClass) continue;
+        await createSchoolClass({
+          schoolId: activeSchool.id,
+          name: resolvedClass,
+          gradeLevel: inferGradeLevelFromClassName(resolvedClass),
+          academicYear: defaultAcademicYear,
+          shift: 'វេនព្រឹក 07:00 - 11:00',
+          teacherUid: t.uid,
+          teacherName: t.displayName,
+          createdByUid: user.uid,
+        });
+        syncedClassesCount++;
+      }
+
+      await refreshSchoolData(activeSchool.id, false);
+      const totalPulled = Math.max(approvedCount, boundCount);
+      if (totalPulled > 0 || syncedClassesCount > 0) {
+        const parts: string[] = [];
+        if (approvedCount > 0) {
+          parts.push(`អនុម័តគ្រូ ${toKhmerDigits(approvedCount)} នាក់`);
+        } else if (boundCount > 0) {
+          parts.push(`ភ្ជាប់គ្រូតាមកូដសាលា ${toKhmerDigits(boundCount)} នាក់`);
+        }
+        if (syncedClassesCount > 0) {
+          parts.push(`ទាញថ្នាក់ ${toKhmerDigits(syncedClassesCount)}`);
+        }
+        showToast(`បានទាញទិន្នន័យគ្រូជោគជ័យ៖ ${parts.join(' · ')}!`);
+      } else {
+        showToast(
+          `បានពិនិត្យបញ្ជីគ្រូ និងការអញ្ជើញរួចរាល់ (សរុប ${toKhmerDigits(
+            refreshedTeachers.length
+          )} នាក់)។`
+        );
+      }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'មិនអាចទាញគ្រូពីកូដសាលា ឬការអញ្ជើញបានទេ។'
+      );
+    } finally {
+      setIsPullingTeachers(false);
+    }
+  };
+
+  const handleCreateInviteByPrincipal = async (payload: {
+    fullName: string;
+    email: string;
+    className: string;
+  }): Promise<TeacherInvite> => {
+    if (!activeSchool) {
+      throw new Error('មិនទាន់មានសាលារៀនភ្ជាប់ទេ។');
+    }
+    await revokePendingInvitesForEmail(payload.email);
+    const created = await createTeacherInvite({
+      adminUid: user.uid,
+      fullName: payload.fullName,
+      email: payload.email,
+      schoolId: activeSchool.id,
+      schoolName: activeSchool.name,
+      className: payload.className,
+      role: 'teacher',
+    });
+    void appendAuditLog({
+      actorUid: user.uid,
+      actorName: principalDisplayName,
+      actorEmail: user.email || '',
+      action: 'invite_teacher',
+      targetLabel: payload.email,
+      details: `នាយកសាលាអញ្ជើញគ្រូចូល ${activeSchool.name}`,
+    });
+    await refreshSchoolData(activeSchool.id, false);
+    showToast(`បានផ្ញើការអញ្ជើញទៅ ${payload.fullName} រួចរាល់។`);
+    return created;
   };
 
   // ---------- Handlers for CRUD Actions ----------
@@ -1318,8 +1553,8 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
                             {activeSchool.name}
                           </h1>
                           <p className="text-xs text-blue-100/85 mt-1 font-mono-num">
-                            ឆ្នាំសិក្សា {toKhmerDigits(academicYearDisplay)} ·{' '}
-                            {khmerDateInfo.solarLine}
+                            ឆ្នាំសិក្សា {toKhmerDigits(academicYearDisplay)} · កូដ{' '}
+                            {activeSchool.code} · {khmerDateInfo.solarLine}
                           </p>
                         </div>
 
@@ -1550,7 +1785,11 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
                           {overviewStats.pendingApprovals.length > 0 && (
                             <button
                               type="button"
-                              onClick={() => onSwitchWorkspaceMode('admin')}
+                              onClick={() => {
+                                setDirectoryMode('teachers');
+                                setTeacherStatusFilter('pending');
+                                setActiveTab('directory');
+                              }}
                               className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex items-center justify-between gap-3 hover:border-blue-300 transition-colors text-left cursor-pointer"
                             >
                               <div className="flex items-center gap-3 min-w-0">
@@ -1565,7 +1804,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
                                     សំណើគ្រូថ្មីរង់ចាំអនុម័ត
                                   </div>
                                   <div className="text-xs text-slate-500 dark:text-slate-400">
-                                    សូមពិនិត្យ និងអនុម័តគណនី
+                                    សូមពិនិត្យ និងអនុម័តគណនីនៅក្នុងផ្ទាំងគ្រូ
                                   </div>
                                 </div>
                               </div>
@@ -1820,32 +2059,52 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
                 {/* =================================================== */}
                 {activeTab === 'directory' && (
                   <div className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
                       <h1 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
                         គ្រូ និងសិស្ស
                       </h1>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (directoryMode === 'students') {
-                            if (classes.length === 0) {
-                              setEditingClass(null);
-                              setClassModalOpen(true);
-                              showToast('សូមបង្កើតថ្នាក់រៀនជាមុនសិន។');
-                              return;
+                      <div className="flex items-center gap-2">
+                        {directoryMode === 'teachers' && (
+                          <button
+                            type="button"
+                            onClick={() => void handlePullTeachersAndClasses()}
+                            disabled={isPullingTeachers || isRefreshing}
+                            title="ទាញគ្រូដែលបានអញ្ជើញ ឬចុះឈ្មោះតាមកូដសាលា"
+                            className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
+                          >
+                            {isPullingTeachers ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <Download className="w-4 h-4 text-[#0F4C81] dark:text-blue-400" />
+                            )}
+                            <span>ទាញគ្រូ</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (directoryMode === 'students') {
+                              if (classes.length === 0) {
+                                setEditingClass(null);
+                                setClassModalOpen(true);
+                                showToast('សូមបង្កើតថ្នាក់រៀនជាមុនសិន។');
+                                return;
+                              }
+                              setEditingStudent(null);
+                              setStudentDefaultClassId(classes[0].id);
+                              setStudentModalOpen(true);
+                            } else {
+                              setInviteModalOpen(true);
                             }
-                            setEditingStudent(null);
-                            setStudentDefaultClassId(classes[0].id);
-                            setStudentModalOpen(true);
-                          } else {
-                            onSwitchWorkspaceMode('admin');
-                          }
-                        }}
-                        className="min-h-[40px] px-3.5 rounded-xl bg-[#0F4C81] hover:bg-[#0c3c66] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
-                      >
-                        <Plus className="w-4 h-4" />
-                        <span>បន្ថែម</span>
-                      </button>
+                          }}
+                          className="min-h-[40px] px-3.5 rounded-xl bg-[#0F4C81] hover:bg-[#0c3c66] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>
+                            {directoryMode === 'teachers' ? 'អញ្ជើញគ្រូ' : 'បន្ថែម'}
+                          </span>
+                        </button>
+                      </div>
                     </div>
 
                     {/* Segmented Toggle */}
@@ -1883,7 +2142,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
                         onChange={(e) => setDirectorySearch(e.target.value)}
                         placeholder={
                           directoryMode === 'teachers'
-                            ? 'ស្វែងរកឈ្មោះគ្រូ...'
+                            ? 'ស្វែងរកឈ្មោះគ្រូ ឬអ៊ីមែល...'
                             : 'ស្វែងរកឈ្មោះសិស្ស ឬថ្នាក់...'
                         }
                         className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
@@ -1897,6 +2156,13 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
                           {(
                             [
                               { key: 'all', label: 'ទាំងអស់' },
+                              {
+                                key: 'pending',
+                                label: `រង់ចាំអនុម័ត ${
+                                  pendingTeachersToApproveCount +
+                                  schoolInvites.filter((i) => i.status === 'pending').length
+                                }`,
+                              },
                               {
                                 key: 'no_attendance',
                                 label: `មិនទាន់ចុះវត្តមាន ${
@@ -1931,148 +2197,344 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
                           })}
                         </div>
 
-                        {filteredTeachers.length === 0 ? (
-                          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-8 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                            {teacherRows.length === 0
-                              ? 'មិនទាន់មានគ្រូបង្រៀននៅក្នុងសាលានេះទេ។'
-                              : 'រកមិនឃើញគ្រូបង្រៀនដែលត្រូវនឹងលក្ខខណ្ឌនេះទេ។'}
+                        {filteredTeachers.length === 0 &&
+                        (teacherStatusFilter !== 'all' &&
+                        teacherStatusFilter !== 'pending'
+                          ? true
+                          : pendingSchoolInvites.length === 0) ? (
+                          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-8 text-center space-y-3">
+                            <div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                              {teacherRows.length === 0
+                                ? 'មិនទាន់មានគ្រូបង្រៀននៅក្នុងសាលានេះទេ។ លោកនាយកអាចអញ្ជើញគ្រូ ឬឱ្យគ្រូចុះឈ្មោះតាមកូដសាលា រួចចុច «ទាញគ្រូ»។'
+                                : 'រកមិនឃើញគ្រូបង្រៀនដែលត្រូវនឹងលក្ខខណ្ឌនេះទេ។'}
+                            </div>
+                            <div className="flex flex-wrap items-center justify-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => void handlePullTeachersAndClasses()}
+                                disabled={isPullingTeachers}
+                                className="min-h-[38px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                                <span>ទាញគ្រូតាមកូដសាលា</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setInviteModalOpen(true)}
+                                className="min-h-[38px] px-3.5 rounded-xl bg-[#0F4C81] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <UserPlus className="w-3.5 h-3.5" />
+                                <span>អញ្ជើញគ្រូថ្មី</span>
+                              </button>
+                            </div>
                           </div>
                         ) : (
-                          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-                            {filteredTeachers.map((tr) => {
-                              const initial =
-                                tr.entry.displayName.trim().charAt(0).toUpperCase() ||
-                                'គ';
-                              const menuOpen = openRowMenuId === `t_${tr.entry.uid}`;
-                              return (
-                                <div
-                                  key={tr.entry.uid}
-                                  className="px-4 py-3.5 flex items-center justify-between gap-3 relative"
-                                >
-                                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="space-y-4">
+                            {filteredTeachers.length > 0 && (
+                              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+                                {filteredTeachers.map((tr) => {
+                                  const initial =
+                                    tr.entry.displayName.trim().charAt(0).toUpperCase() ||
+                                    'គ';
+                                  const menuOpen = openRowMenuId === `t_${tr.entry.uid}`;
+                                  const needsApproveOrBind =
+                                    tr.entry.role === 'teacher' &&
+                                    tr.entry.status !== 'disabled' &&
+                                    (tr.entry.status === 'pending' ||
+                                      (activeSchool
+                                        ? tr.entry.schoolId !== activeSchool.id
+                                        : false));
+                                  return (
                                     <div
-                                      className={`w-10 h-10 rounded-full font-bold text-sm flex items-center justify-center shrink-0 ${avatarToneFor(
-                                        tr.entry.uid
-                                      )}`}
+                                      key={tr.entry.uid}
+                                      className="px-4 py-3.5 flex items-center justify-between gap-3 relative"
                                     >
-                                      {initial}
-                                    </div>
-                                    <div className="min-w-0">
-                                      <div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                                        {tr.entry.displayName}
+                                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                                        <div
+                                          className={`w-10 h-10 rounded-full font-bold text-sm flex items-center justify-center shrink-0 ${avatarToneFor(
+                                            tr.entry.uid
+                                          )}`}
+                                        >
+                                          {initial}
+                                        </div>
+                                        <div className="min-w-0">
+                                          <div className="flex items-center gap-1.5 flex-wrap">
+                                            <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                                              {tr.entry.displayName}
+                                            </span>
+                                            {tr.entry.role === 'school_admin' && (
+                                              <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 text-[10px] font-bold shrink-0">
+                                                នាយកសាលា
+                                              </span>
+                                            )}
+                                            {tr.entry.status === 'pending' ? (
+                                              <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-[10px] font-bold shrink-0">
+                                                រង់ចាំអនុម័ត
+                                              </span>
+                                            ) : activeSchool &&
+                                              tr.entry.schoolId !== activeSchool.id ? (
+                                              <span className="px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 text-[10px] font-bold shrink-0">
+                                                ចុះឈ្មោះតាមកូដសាលា
+                                              </span>
+                                            ) : null}
+                                          </div>
+                                          <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                            {tr.primaryClassName}
+                                            {tr.entry.email ? ` · ${tr.entry.email}` : ''}
+                                          </div>
+                                        </div>
                                       </div>
-                                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                                        {tr.primaryClassName}
-                                      </div>
-                                    </div>
-                                  </div>
 
-                                  <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-                                    <div className="flex flex-col items-center">
-                                      <span className="text-[10px] text-slate-400 dark:text-slate-500">
-                                        វត្តមាន
-                                      </span>
-                                      <span
-                                        className={`w-6 h-6 mt-0.5 rounded-full flex items-center justify-center ${
-                                          tr.attendanceRecordedToday
-                                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400'
-                                            : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500'
-                                        }`}
-                                      >
-                                        {tr.attendanceRecordedToday ? (
-                                          <Check className="w-3.5 h-3.5" />
+                                      <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
+                                        {needsApproveOrBind ? (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              void handleApproveTeacher(tr.entry)
+                                            }
+                                            disabled={approvingUid === tr.entry.uid}
+                                            className="min-h-[34px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs disabled:opacity-60 cursor-pointer"
+                                          >
+                                            {approvingUid === tr.entry.uid ? (
+                                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                            ) : (
+                                              <UserCheck className="w-3.5 h-3.5" />
+                                            )}
+                                            <span>អនុម័ត</span>
+                                          </button>
                                         ) : (
-                                          <X className="w-3.5 h-3.5" />
-                                        )}
-                                      </span>
-                                    </div>
+                                          <>
+                                            <div className="flex flex-col items-center">
+                                              <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                                                វត្តមាន
+                                              </span>
+                                              <span
+                                                className={`w-6 h-6 mt-0.5 rounded-full flex items-center justify-center ${
+                                                  tr.attendanceRecordedToday
+                                                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400'
+                                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500'
+                                                }`}
+                                              >
+                                                {tr.attendanceRecordedToday ? (
+                                                  <Check className="w-3.5 h-3.5" />
+                                                ) : (
+                                                  <X className="w-3.5 h-3.5" />
+                                                )}
+                                              </span>
+                                            </div>
 
-                                    <div className="flex flex-col items-center">
-                                      <span className="text-[10px] text-slate-400 dark:text-slate-500">
-                                        ពិន្ទុ
-                                      </span>
-                                      <span
-                                        className={`w-6 h-6 mt-0.5 rounded-full flex items-center justify-center ${
-                                          tr.scoresEnteredThisMonth
-                                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400'
-                                            : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500'
-                                        }`}
-                                      >
-                                        {tr.scoresEnteredThisMonth ? (
-                                          <Check className="w-3.5 h-3.5" />
-                                        ) : (
-                                          <X className="w-3.5 h-3.5" />
+                                            <div className="flex flex-col items-center">
+                                              <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                                                ពិន្ទុ
+                                              </span>
+                                              <span
+                                                className={`w-6 h-6 mt-0.5 rounded-full flex items-center justify-center ${
+                                                  tr.scoresEnteredThisMonth
+                                                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400'
+                                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500'
+                                                }`}
+                                              >
+                                                {tr.scoresEnteredThisMonth ? (
+                                                  <Check className="w-3.5 h-3.5" />
+                                                ) : (
+                                                  <X className="w-3.5 h-3.5" />
+                                                )}
+                                              </span>
+                                            </div>
+                                          </>
                                         )}
-                                      </span>
-                                    </div>
 
-                                    <div className="relative">
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setOpenRowMenuId(
-                                            menuOpen ? null : `t_${tr.entry.uid}`
-                                          )
-                                        }
-                                        className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                                      >
-                                        <MoreVertical className="w-4 h-4" />
-                                      </button>
-                                      {menuOpen && (
-                                        <div className="absolute right-0 mt-1 w-48 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1 z-30">
-                                          {tr.assignedClasses[0] && (
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                setOpenRowMenuId(null);
-                                                setActiveTab('classes');
-                                                setSelectedClassId(
-                                                  tr.assignedClasses[0].id
-                                                );
-                                              }}
-                                              className="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
-                                            >
-                                              <Home className="w-3.5 h-3.5" />
-                                              <span>មើលថ្នាក់រៀន</span>
-                                            </button>
+                                        <div className="relative">
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setOpenRowMenuId(
+                                                menuOpen ? null : `t_${tr.entry.uid}`
+                                              )
+                                            }
+                                            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                          >
+                                            <MoreVertical className="w-4 h-4" />
+                                          </button>
+                                          {menuOpen && (
+                                            <div className="absolute right-0 mt-1 w-52 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1 z-30">
+                                              {needsApproveOrBind && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    setOpenRowMenuId(null);
+                                                    void handleApproveTeacher(tr.entry);
+                                                  }}
+                                                  className="w-full px-3 py-2 text-left text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 flex items-center gap-2 cursor-pointer"
+                                                >
+                                                  <UserCheck className="w-3.5 h-3.5" />
+                                                  <span>អនុម័ត និងភ្ជាប់សាលា</span>
+                                                </button>
+                                              )}
+                                              {tr.assignedClasses[0] && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    setOpenRowMenuId(null);
+                                                    setActiveTab('classes');
+                                                    setSelectedClassId(
+                                                      tr.assignedClasses[0].id
+                                                    );
+                                                  }}
+                                                  className="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                                                >
+                                                  <Home className="w-3.5 h-3.5" />
+                                                  <span>មើលថ្នាក់រៀន</span>
+                                                </button>
+                                              )}
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setOpenRowMenuId(null);
+                                                  setNotifyTarget({
+                                                    uid: tr.entry.uid,
+                                                    name: tr.entry.displayName,
+                                                  });
+                                                  setNotifyTitle('');
+                                                  setNotifyMessage('');
+                                                }}
+                                                className="w-full px-3 py-2 text-left text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 flex items-center gap-2 cursor-pointer"
+                                              >
+                                                <MessageSquare className="w-3.5 h-3.5" />
+                                                <span>ផ្ញើសារជូនដំណឹង</span>
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setOpenRowMenuId(null);
+                                                  setTaskPreselectTeacherUid(
+                                                    tr.entry.uid
+                                                  );
+                                                  setCreateTaskOpen(true);
+                                                }}
+                                                className="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                                              >
+                                                <ClipboardList className="w-3.5 h-3.5" />
+                                                <span>ចាត់ការងារថ្មី</span>
+                                              </button>
+                                            </div>
                                           )}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+
+                            {(teacherStatusFilter === 'all' ||
+                              teacherStatusFilter === 'pending') &&
+                              pendingSchoolInvites.length > 0 && (
+                                <div className="space-y-2">
+                                  <div className="flex items-center justify-between px-1">
+                                    <h3 className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                                      គ្រូដែលបានអញ្ជើញ (រង់ចាំចូលគណនី ·{' '}
+                                      {toKhmerDigits(pendingSchoolInvites.length)})
+                                    </h3>
+                                  </div>
+                                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+                                    {pendingSchoolInvites.map((inv) => (
+                                      <div
+                                        key={inv.id}
+                                        className="px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                                      >
+                                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                                          <div className="w-9 h-9 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold text-xs flex items-center justify-center shrink-0">
+                                            <Mail className="w-4 h-4" />
+                                          </div>
+                                          <div className="min-w-0">
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                              <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                                                {inv.fullName}
+                                              </span>
+                                              <span className="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-[10px] font-bold">
+                                                បានអញ្ជើញ · រង់ចាំចូល
+                                              </span>
+                                            </div>
+                                            <div className="text-xs text-slate-500 dark:text-slate-400 truncate font-mono-num">
+                                              {inv.email}
+                                              {inv.className ? ` · ${inv.className}` : ''}
+                                            </div>
+                                          </div>
+                                        </div>
+
+                                        <div className="flex items-center gap-1.5 shrink-0">
                                           <button
                                             type="button"
                                             onClick={() => {
-                                              setOpenRowMenuId(null);
-                                              setNotifyTarget({
-                                                uid: tr.entry.uid,
-                                                name: tr.entry.displayName,
-                                              });
-                                              setNotifyTitle('');
-                                              setNotifyMessage('');
+                                              const msg = `សួស្តី ${inv.fullName}! សាលា "${activeSchool?.name}" (កូដ ${activeSchool?.code}) សូមអញ្ជើញអ្នកចូលប្រើ School Digital ដោយប្រើអ៊ីមែល ${inv.email}`;
+                                              void navigator.clipboard
+                                                ?.writeText(msg)
+                                                .then(() =>
+                                                  showToast('បានចម្លងព័ត៌មានអញ្ជើញរួចរាល់!')
+                                                )
+                                                .catch(() => undefined);
                                             }}
-                                            className="w-full px-3 py-2 text-left text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 flex items-center gap-2 cursor-pointer"
+                                            title="ចម្លងសារអញ្ជើញ"
+                                            className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1 cursor-pointer"
                                           >
-                                            <MessageSquare className="w-3.5 h-3.5" />
-                                            <span>ផ្ញើសារជូនដំណឹង</span>
+                                            <Copy className="w-3.5 h-3.5" />
+                                            <span>ចម្លង</span>
                                           </button>
                                           <button
                                             type="button"
                                             onClick={() => {
-                                              setOpenRowMenuId(null);
-                                              setTaskPreselectTeacherUid(
-                                                tr.entry.uid
-                                              );
-                                              setCreateTaskOpen(true);
+                                              void resendTeacherInvite(inv)
+                                                .then(() =>
+                                                  refreshSchoolData(activeSchool?.id, false)
+                                                )
+                                                .then(() =>
+                                                  showToast(
+                                                    `បានរំលឹកការអញ្ជើញទៅ ${inv.fullName} រួចរាល់។`
+                                                  )
+                                                )
+                                                .catch((err) =>
+                                                  setErrorMsg(
+                                                    err instanceof Error
+                                                      ? err.message
+                                                      : 'មិនអាចផ្ញើម្តងទៀតបានទេ។'
+                                                  )
+                                                );
                                             }}
-                                            className="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                                            title="រំលឹកម្តងទៀត"
+                                            className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer"
                                           >
-                                            <ClipboardList className="w-3.5 h-3.5" />
-                                            <span>ចាត់ការងារថ្មី</span>
+                                            រំលឹក
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              void deleteTeacherInvite(inv.id)
+                                                .then(() =>
+                                                  refreshSchoolData(activeSchool?.id, false)
+                                                )
+                                                .then(() =>
+                                                  showToast('បានលុបការអញ្ជើញរួចរាល់។')
+                                                )
+                                                .catch((err) =>
+                                                  setErrorMsg(
+                                                    err instanceof Error
+                                                      ? err.message
+                                                      : 'មិនអាចលុបការអញ្ជើញបានទេ។'
+                                                  )
+                                                );
+                                            }}
+                                            title="លុបការអញ្ជើញ"
+                                            className="w-8 h-8 rounded-lg flex items-center justify-center text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                                          >
+                                            <Trash2 className="w-3.5 h-3.5" />
                                           </button>
                                         </div>
-                                      )}
-                                    </div>
+                                      </div>
+                                    ))}
                                   </div>
                                 </div>
-                              );
-                            })}
+                              )}
                           </div>
                         )}
                       </>
@@ -2561,6 +3023,14 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
         defaultSchoolName={directoryEntry?.schoolName || ''}
         onClose={() => setCreateSchoolOpen(false)}
         onCreate={handleCreateSchool}
+      />
+
+      <PrincipalInviteTeacherModal
+        open={inviteModalOpen}
+        school={activeSchool}
+        classes={classes}
+        onClose={() => setInviteModalOpen(false)}
+        onCreateInvite={handleCreateInviteByPrincipal}
       />
 
       {/* Direct Teacher Notification Modal */}

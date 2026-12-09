@@ -85,6 +85,14 @@ service cloud.firestore {
         get(/databases/$(database)/documents/teacherDirectory/$(targetUid)).data.schoolId == principalSchoolId();
     }
 
+    function principalSchoolMatchesCode(docCode) {
+      return hasActiveSchoolAdminDirectory() &&
+        docCode is string &&
+        docCode.size() >= 2 &&
+        exists(/databases/$(database)/documents/schools/$(principalSchoolId())) &&
+        get(/databases/$(database)/documents/schools/$(principalSchoolId())).data.code == docCode;
+    }
+
     // Validation Blueprints synchronized with firebase-blueprint.json
     function isValidUserAccount(data, userId) {
       return data.keys().hasAll(['uid', 'createdAt']) &&
@@ -1136,7 +1144,12 @@ service cloud.firestore {
 
     // Schools & Classes (Managed by Admins / Principals)
     match /schools/{schoolId} {
-      allow get: if isValidId(schoolId) && isAdmin();
+      allow get: if isValidId(schoolId) && (
+        isSystemAdminToken() ||
+        isPrincipalOfSchool(schoolId) ||
+        isMemberOfSchool(schoolId) ||
+        (isAdmin() && (resource == null || existing().createdByUid == request.auth.uid))
+      );
       allow list: if isSystemAdminToken() || (isAdmin() && existing().createdByUid == request.auth.uid);
       allow create: if isValidId(schoolId) &&
         isAdmin() &&
@@ -1323,15 +1336,25 @@ service cloud.firestore {
 
     // Teacher Approval & Directory (PII-protected: owner, same-school principal, or system admin)
     match /teacherDirectory/{userId} {
-      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-      allow list: if isSystemAdminToken() || (hasActiveSchoolAdminDirectory() && existing().schoolId == principalSchoolId());
+      allow get: if isValidId(userId) && (
+        isOwner(userId) ||
+        isSystemAdminToken() ||
+        (
+          hasActiveSchoolAdminDirectory() &&
+          (resource == null || existing().schoolId == principalSchoolId() || principalSchoolMatchesCode(existing().schoolCode))
+        )
+      );
+      allow list: if isSystemAdminToken() || (
+        hasActiveSchoolAdminDirectory() &&
+        (existing().schoolId == principalSchoolId() || principalSchoolMatchesCode(existing().schoolCode))
+      );
 
       allow create: if isValidId(userId) &&
         isVerifiedUser() &&
         isValidTeacherDirectory(incoming(), userId) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time && (
-          isAdmin() ||
+          isSystemAdminToken() ||
           (
             isVerifiedOwner(userId) &&
             incoming().uid == request.auth.uid &&
@@ -1365,7 +1388,7 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
           (
-            isAdmin() &&
+            isSystemAdminToken() &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'displayName',
               'schoolId',
@@ -1377,6 +1400,22 @@ service cloud.firestore {
               'emailVerified',
               'studentCount',
               'inviteId',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            hasActiveSchoolAdminDirectory() &&
+            (existing().schoolId == principalSchoolId() || principalSchoolMatchesCode(existing().schoolCode)) &&
+            existing().role == 'teacher' &&
+            incoming().role == 'teacher' &&
+            incoming().schoolId == principalSchoolId() &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'schoolId',
+              'schoolName',
+              'schoolCode',
+              'className',
+              'status',
               'updatedAt'
             ])
           ) ||
@@ -1420,31 +1459,40 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if isValidId(userId) && isAdmin();
+      allow delete: if isValidId(userId) && isSystemAdminToken();
     }
 
-    // Admin-Issued Teacher Invitations
+    // Admin-Issued Teacher Invitations (scoped to system admin or school principal's own schoolId)
     match /teacherInvites/{inviteId} {
       allow get: if isValidId(inviteId) && (
-        isAdmin() ||
+        isSystemAdminToken() ||
+        (hasActiveSchoolAdminDirectory() && (resource == null || existing().schoolId == principalSchoolId())) ||
         (
           isVerifiedUser() &&
           request.auth.token.email is string &&
           existing().email.lower() == request.auth.token.email.lower()
         )
       );
-      allow list: if isSystemAdminToken() || (
-        isVerifiedUser() &&
-        request.auth.token.email is string &&
-        existing().email.lower() == request.auth.token.email.lower()
-      );
+      allow list: if isSystemAdminToken() ||
+        (hasActiveSchoolAdminDirectory() && existing().schoolId == principalSchoolId()) ||
+        (
+          isVerifiedUser() &&
+          request.auth.token.email is string &&
+          existing().email.lower() == request.auth.token.email.lower()
+        );
 
       allow create: if isValidId(inviteId) &&
-        isAdmin() &&
         isValidTeacherInvite(incoming()) &&
         incoming().invitedByUid == request.auth.uid &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time && (
+          isSystemAdminToken() ||
+          (
+            hasActiveSchoolAdminDirectory() &&
+            incoming().schoolId == principalSchoolId() &&
+            incoming().role == 'teacher'
+          )
+        );
 
       allow update: if isValidId(inviteId) &&
         isVerifiedUser() &&
@@ -1453,7 +1501,7 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
           (
-            isAdmin() &&
+            isSystemAdminToken() &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'fullName',
               'email',
@@ -1461,6 +1509,21 @@ service cloud.firestore {
               'schoolName',
               'className',
               'role',
+              'status',
+              'sentCount',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            hasActiveSchoolAdminDirectory() &&
+            existing().schoolId == principalSchoolId() &&
+            incoming().schoolId == existing().schoolId &&
+            existing().role == 'teacher' &&
+            incoming().role == 'teacher' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName',
+              'email',
+              'className',
               'status',
               'sentCount',
               'updatedAt'
@@ -1482,7 +1545,10 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if isValidId(inviteId) && isAdmin();
+      allow delete: if isValidId(inviteId) && (
+        isSystemAdminToken() ||
+        (hasActiveSchoolAdminDirectory() && existing().schoolId == principalSchoolId() && existing().role == 'teacher')
+      );
     }
 
     // Admin Notifications / Announcements for Teachers

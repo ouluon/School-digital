@@ -510,17 +510,17 @@ export async function findPendingInviteForEmail(
 ): Promise<TeacherInvite | null> {
   const cleanEmail = normalizeEmail(email);
   if (!cleanEmail) return null;
-  const path = 'teacherInvites';
   try {
     const q = query(
       collection(db, 'teacherInvites'),
       where('email', '==', cleanEmail)
     );
     const snap = await getDocs(q);
+    const pending: TeacherInvite[] = [];
     for (const d of snap.docs) {
       const raw = d.data();
       if (raw.status === 'pending') {
-        return {
+        pending.push({
           id: d.id,
           fullName: String(raw.fullName || ''),
           email: String(raw.email || cleanEmail),
@@ -533,12 +533,70 @@ export async function findPendingInviteForEmail(
           sentCount: typeof raw.sentCount === 'number' ? raw.sentCount : 1,
           createdAtMs: tsToMs(raw.createdAt),
           updatedAtMs: tsToMs(raw.updatedAt),
-        };
+        });
       }
     }
-    return null;
+    if (pending.length === 0) return null;
+    pending.sort(
+      (a, b) =>
+        Math.max(b.updatedAtMs, b.createdAtMs) - Math.max(a.updatedAtMs, a.createdAtMs)
+    );
+    return pending[0];
   } catch {
     return null;
+  }
+}
+
+export async function revokePendingInvitesForEmail(
+  email?: string | null
+): Promise<void> {
+  const cleanEmail = normalizeEmail(email);
+  if (!cleanEmail) return;
+  try {
+    const q = query(
+      collection(db, 'teacherInvites'),
+      where('email', '==', cleanEmail)
+    );
+    const snap = await getDocs(q);
+    const updates = snap.docs
+      .filter((d) => d.data().status === 'pending')
+      .map((d) =>
+        updateDoc(doc(db, 'teacherInvites', d.id), {
+          status: 'revoked',
+          updatedAt: serverTimestamp(),
+        })
+      );
+    if (updates.length > 0) {
+      await Promise.all(updates);
+    }
+  } catch {
+    // Non-blocking cleanup
+  }
+}
+
+export async function bindSelfTeacherSchoolByCode(
+  uid: string,
+  rawCode: string
+): Promise<SchoolCodeInfo> {
+  if (!isValidId(uid)) {
+    throw new Error('គណនីមិនត្រឹមត្រូវទេ។');
+  }
+  const cleanCode = sanitizeSchoolCode(rawCode);
+  const info = await lookupSchoolByCode(cleanCode);
+  if (!info || !info.schoolId) {
+    throw new Error(`កូដសាលា "${cleanCode || rawCode}" មិនត្រឹមត្រូវ ឬត្រូវបានបិទ។`);
+  }
+  const path = `teacherDirectory/${uid}`;
+  try {
+    await updateDoc(doc(db, 'teacherDirectory', uid), {
+      schoolId: info.schoolId,
+      schoolName: info.schoolName,
+      schoolCode: info.code,
+      updatedAt: serverTimestamp(),
+    });
+    return info;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
@@ -751,16 +809,25 @@ export async function syncSelfTeacherDirectoryOnAuth(params: {
     if (matchingInvite && !systemAdmin) {
       try {
         const invitedRole: AppRole =
-          matchingInvite.role === 'school_admin' ? 'school_admin' : existing.role;
-        const nextSchoolId = matchingInvite.schoolId || existing.schoolId;
+          matchingInvite.role === 'school_admin' ? 'school_admin' : 'teacher';
+        const hasInviteSchool = Boolean(
+          matchingInvite.schoolId || matchingInvite.schoolName
+        );
+        const nextSchoolId = matchingInvite.schoolId
+          ? matchingInvite.schoolId
+          : hasInviteSchool && matchingInvite.schoolName !== existing.schoolName
+          ? ''
+          : existing.schoolId;
         const nextSchoolName = matchingInvite.schoolName || existing.schoolName;
+        const schoolChanged = Boolean(nextSchoolId && nextSchoolId !== existing.schoolId);
+        const nextSchoolCode = schoolChanged ? '' : existing.schoolCode;
         const nextClassName = matchingInvite.className || existing.className;
         const batch = writeBatch(db);
         batch.update(doc(db, 'teacherDirectory', user.uid), {
-          displayName: safeDisplayName || existing.displayName,
+          displayName: matchingInvite.fullName || safeDisplayName || existing.displayName,
           schoolId: nextSchoolId,
           schoolName: nextSchoolName,
-          schoolCode: existing.schoolCode,
+          schoolCode: nextSchoolCode,
           className: nextClassName,
           role: invitedRole,
           status: 'active',
@@ -777,9 +844,10 @@ export async function syncSelfTeacherDirectoryOnAuth(params: {
         return {
           entry: {
             ...existing,
-            displayName: safeDisplayName || existing.displayName,
+            displayName: matchingInvite.fullName || safeDisplayName || existing.displayName,
             schoolId: nextSchoolId,
             schoolName: nextSchoolName,
+            schoolCode: nextSchoolCode,
             className: nextClassName,
             role: invitedRole,
             status: 'active',
@@ -793,22 +861,27 @@ export async function syncSelfTeacherDirectoryOnAuth(params: {
       }
     }
 
-    // Regular update of safe profile telemetry (keep role & status intact, except system admin)
+    // Regular update of safe profile telemetry (keep role, status & Admin-assigned school intact)
     const nextRole: AppRole = systemAdmin ? 'system_admin' : existing.role;
     const nextStatus: AccountApprovalStatus = systemAdmin
       ? 'active'
       : existing.status;
+    const localSchool = (params.localSettingsSchoolName || '').trim();
+    const isPlaceholderLocalSchool = !localSchool || localSchool === 'សាលាបឋមសិក្សា';
+    const existingSchoolName =
+      existing.schoolName === 'សាលាបឋមសិក្សា' ? '' : existing.schoolName;
+    const nextSchoolId = existing.schoolId || pendingMeta?.schoolId || '';
+    const nextSchoolCode = existing.schoolCode || pendingMeta?.schoolCode || '';
     const nextSchoolName = (
-      params.localSettingsSchoolName ||
-      existing.schoolName ||
+      existingSchoolName ||
       pendingMeta?.schoolName ||
-      ''
+      (!isPlaceholderLocalSchool ? localSchool : '')
     )
       .trim()
       .slice(0, 150);
     const nextClassName = (
-      params.localSettingsClassName ||
       existing.className ||
+      params.localSettingsClassName ||
       ''
     )
       .trim()
@@ -817,9 +890,9 @@ export async function syncSelfTeacherDirectoryOnAuth(params: {
     try {
       await updateDoc(doc(db, 'teacherDirectory', user.uid), {
         displayName: existing.displayName || safeDisplayName,
-        schoolId: existing.schoolId || pendingMeta?.schoolId || '',
+        schoolId: nextSchoolId,
         schoolName: nextSchoolName,
-        schoolCode: existing.schoolCode || pendingMeta?.schoolCode || '',
+        schoolCode: nextSchoolCode,
         className: nextClassName,
         ...(systemAdmin ? { role: nextRole, status: nextStatus } : {}),
         emailVerified: true,
@@ -831,7 +904,9 @@ export async function syncSelfTeacherDirectoryOnAuth(params: {
         entry: {
           ...existing,
           displayName: existing.displayName || safeDisplayName,
+          schoolId: nextSchoolId,
           schoolName: nextSchoolName,
+          schoolCode: nextSchoolCode,
           className: nextClassName,
           role: nextRole,
           status: nextStatus,
@@ -856,11 +931,17 @@ export async function syncSelfTeacherDirectoryOnAuth(params: {
       ? 'active'
       : 'pending';
 
+  const resolvedSchoolId = matchingInvite?.schoolId || pendingMeta?.schoolId || '';
+  const resolvedSchoolCode =
+    matchingInvite?.schoolId && pendingMeta?.schoolId && matchingInvite.schoolId !== pendingMeta.schoolId
+      ? ''
+      : (pendingMeta?.schoolCode || '').trim().slice(0, 32);
+
   const payload = {
     uid: user.uid,
-    displayName: safeDisplayName,
+    displayName: (matchingInvite?.fullName || safeDisplayName).trim().slice(0, 100),
     email,
-    schoolId: matchingInvite?.schoolId || pendingMeta?.schoolId || '',
+    schoolId: resolvedSchoolId,
     schoolName: (
       matchingInvite?.schoolName ||
       pendingMeta?.schoolName ||
@@ -869,7 +950,7 @@ export async function syncSelfTeacherDirectoryOnAuth(params: {
     )
       .trim()
       .slice(0, 150),
-    schoolCode: (pendingMeta?.schoolCode || '').trim().slice(0, 32),
+    schoolCode: resolvedSchoolCode,
     className: (
       matchingInvite?.className ||
       params.localSettingsClassName ||

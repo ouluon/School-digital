@@ -39,8 +39,11 @@ import {
 import {
   SchoolRecord,
   TeacherDirectoryEntry,
+  TeacherInvite,
   createSchool,
   listSchools,
+  lookupSchoolByCode,
+  sanitizeSchoolCode,
   updateTeacherDirectoryByAdmin,
 } from './adminPortal';
 import { db, handleFirestoreError, OperationType } from './firebase';
@@ -218,33 +221,52 @@ export async function loadManagedSchoolsForPrincipal(params: {
   uid: string;
   isSystemAdmin: boolean;
   directorySchoolId?: string;
+  directorySchoolCode?: string;
+  directorySchoolName?: string;
 }): Promise<SchoolRecord[]> {
   if (params.isSystemAdmin) {
     return listSchools();
   }
   const results: SchoolRecord[] = [];
-  if (isValidId(params.directorySchoolId)) {
-    const path = `schools/${params.directorySchoolId}`;
+  const fetchSchoolById = async (targetSchoolId: string): Promise<SchoolRecord | null> => {
+    if (!isValidId(targetSchoolId)) return null;
+    const path = `schools/${targetSchoolId}`;
     try {
-      const snap = await getDoc(doc(db, 'schools', params.directorySchoolId));
-      if (snap.exists()) {
-        const raw = snap.data();
-        results.push({
-          id: snap.id,
-          name: String(raw.name || ''),
-          code: String(raw.code || ''),
-          classes: Array.isArray(raw.classes) ? raw.classes.map((c) => String(c)) : [],
-          createdByUid: String(raw.createdByUid || ''),
-          createdAtMs: tsToMs(raw.createdAt),
-          updatedAtMs: tsToMs(raw.updatedAt),
-        });
-      }
+      const snap = await getDoc(doc(db, 'schools', targetSchoolId));
+      if (!snap.exists()) return null;
+      const raw = snap.data();
+      return {
+        id: snap.id,
+        name: String(raw.name || ''),
+        code: String(raw.code || ''),
+        classes: Array.isArray(raw.classes) ? raw.classes.map((c) => String(c)) : [],
+        createdByUid: String(raw.createdByUid || ''),
+        createdAtMs: tsToMs(raw.createdAt),
+        updatedAtMs: tsToMs(raw.updatedAt),
+      };
     } catch (err) {
       handleFirestoreError(err, OperationType.GET, path);
     }
+  };
+
+  if (isValidId(params.directorySchoolId)) {
+    const direct = await fetchSchoolById(params.directorySchoolId);
+    if (direct) results.push(direct);
   }
+
+  if (results.length === 0 && params.directorySchoolCode) {
+    try {
+      const codeInfo = await lookupSchoolByCode(params.directorySchoolCode);
+      if (codeInfo?.schoolId) {
+        const byCode = await fetchSchoolById(codeInfo.schoolId);
+        if (byCode) results.push(byCode);
+      }
+    } catch {
+      // ignore if lookup fails
+    }
+  }
+
   if (results.length === 0 && isValidId(params.uid)) {
-    const path = 'schools';
     try {
       const q = query(
         collection(db, 'schools'),
@@ -252,9 +274,9 @@ export async function loadManagedSchoolsForPrincipal(params: {
         limit(20)
       );
       const snap = await getDocs(q);
-      for (const d of snap.docs) {
+      const owned: SchoolRecord[] = snap.docs.map((d) => {
         const raw = d.data();
-        results.push({
+        return {
           id: d.id,
           name: String(raw.name || ''),
           code: String(raw.code || ''),
@@ -262,7 +284,16 @@ export async function loadManagedSchoolsForPrincipal(params: {
           createdByUid: String(raw.createdByUid || ''),
           createdAtMs: tsToMs(raw.createdAt),
           updatedAtMs: tsToMs(raw.updatedAt),
-        });
+        };
+      });
+      const expectedName = (params.directorySchoolName || '').trim().toLowerCase();
+      if (expectedName) {
+        const matchedByName = owned.filter(
+          (s) => s.name.trim().toLowerCase() === expectedName
+        );
+        results.push(...matchedByName);
+      } else {
+        results.push(...owned);
       }
     } catch {
       // ignore if empty
@@ -290,16 +321,90 @@ export async function createPrincipalSchoolAndBind(params: {
   return created;
 }
 
-// ---------- Teachers in School ----------
+// ---------- Teachers & Invites in School ----------
+
+function mapTeacherDoc(d: { id: string; data: () => Record<string, unknown> }): TeacherDirectoryEntry {
+  const raw = d.data();
+  return {
+    uid: String(raw.uid || d.id),
+    displayName: String(raw.displayName || ''),
+    email: String(raw.email || ''),
+    schoolId: String(raw.schoolId || ''),
+    schoolName: String(raw.schoolName || ''),
+    schoolCode: String(raw.schoolCode || ''),
+    className: String(raw.className || ''),
+    role:
+      raw.role === 'system_admin' || raw.role === 'school_admin'
+        ? raw.role
+        : ('teacher' as const),
+    status:
+      raw.status === 'active' || raw.status === 'disabled'
+        ? raw.status
+        : ('pending' as const),
+    emailVerified: Boolean(raw.emailVerified),
+    studentCount: typeof raw.studentCount === 'number' ? raw.studentCount : 0,
+    inviteId: String(raw.inviteId || ''),
+    createdAtMs: tsToMs(raw.createdAt),
+    updatedAtMs: tsToMs(raw.updatedAt),
+  };
+}
 
 export async function listSchoolTeachers(
-  schoolId: string
+  schoolId: string,
+  schoolCode?: string
 ): Promise<TeacherDirectoryEntry[]> {
   if (!isValidId(schoolId)) return [];
   const path = 'teacherDirectory';
   try {
-    const q = query(
+    const byIdQuery = query(
       collection(db, 'teacherDirectory'),
+      where('schoolId', '==', schoolId),
+      limit(200)
+    );
+    const cleanCode = sanitizeSchoolCode(schoolCode || '');
+    const [byIdSnap, byCodeSnap] = await Promise.all([
+      getDocs(byIdQuery),
+      cleanCode.length >= 2
+        ? getDocs(
+            query(
+              collection(db, 'teacherDirectory'),
+              where('schoolCode', '==', cleanCode),
+              limit(200)
+            )
+          ).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    const merged = new Map<string, TeacherDirectoryEntry>();
+    for (const d of byIdSnap.docs) {
+      const mapped = mapTeacherDoc(d);
+      merged.set(mapped.uid, mapped);
+    }
+    if (byCodeSnap) {
+      for (const d of byCodeSnap.docs) {
+        const mapped = mapTeacherDoc(d);
+        if (!merged.has(mapped.uid)) {
+          merged.set(mapped.uid, mapped);
+        }
+      }
+    }
+
+    return Array.from(merged.values()).sort((a, b) =>
+      a.displayName.localeCompare(b.displayName, 'km')
+    );
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function listSchoolInvites(
+  schoolId: string
+): Promise<TeacherInvite[]> {
+  if (!isValidId(schoolId)) return [];
+  const path = 'teacherInvites';
+  try {
+    const q = query(
+      collection(db, 'teacherInvites'),
       where('schoolId', '==', schoolId),
       limit(200)
     );
@@ -308,32 +413,82 @@ export async function listSchoolTeachers(
       .map((d) => {
         const raw = d.data();
         return {
-          uid: String(raw.uid || d.id),
-          displayName: String(raw.displayName || ''),
+          id: d.id,
+          fullName: String(raw.fullName || ''),
           email: String(raw.email || ''),
           schoolId: String(raw.schoolId || ''),
           schoolName: String(raw.schoolName || ''),
-          schoolCode: String(raw.schoolCode || ''),
           className: String(raw.className || ''),
           role:
-            raw.role === 'system_admin' || raw.role === 'school_admin'
-              ? raw.role
+            raw.role === 'school_admin'
+              ? ('school_admin' as const)
               : ('teacher' as const),
           status:
-            raw.status === 'active' || raw.status === 'disabled'
-              ? raw.status
+            raw.status === 'accepted' || raw.status === 'revoked'
+              ? (raw.status as 'accepted' | 'revoked')
               : ('pending' as const),
-          emailVerified: Boolean(raw.emailVerified),
-          studentCount: typeof raw.studentCount === 'number' ? raw.studentCount : 0,
-          inviteId: String(raw.inviteId || ''),
+          invitedByUid: String(raw.invitedByUid || ''),
+          sentCount: typeof raw.sentCount === 'number' ? raw.sentCount : 1,
           createdAtMs: tsToMs(raw.createdAt),
           updatedAtMs: tsToMs(raw.updatedAt),
         };
       })
-      .sort((a, b) => a.displayName.localeCompare(b.displayName, 'km'));
+      .sort((a, b) => b.createdAtMs - a.createdAtMs);
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, path);
   }
+}
+
+export async function approveAndBindTeacherToSchool(params: {
+  teacherUid: string;
+  school: SchoolRecord;
+  className?: string;
+}): Promise<void> {
+  if (!isValidId(params.teacherUid) || !isValidId(params.school.id)) return;
+  const path = `teacherDirectory/${params.teacherUid}`;
+  const patch: Record<string, unknown> = {
+    schoolId: params.school.id,
+    schoolName: params.school.name,
+    schoolCode: params.school.code,
+    status: 'active',
+    updatedAt: serverTimestamp(),
+  };
+  if (typeof params.className === 'string' && params.className.trim()) {
+    patch.className = params.className.trim().slice(0, 100);
+  }
+  try {
+    await updateDoc(doc(db, 'teacherDirectory', params.teacherUid), patch);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function pullSchoolTeachersToPrincipal(params: {
+  school: SchoolRecord;
+  teachers: TeacherDirectoryEntry[];
+}): Promise<{ approvedCount: number; boundCount: number }> {
+  let approvedCount = 0;
+  let boundCount = 0;
+  const candidates = params.teachers.filter(
+    (t) =>
+      t.role === 'teacher' &&
+      t.status !== 'disabled' &&
+      (t.status === 'pending' ||
+        t.schoolId !== params.school.id ||
+        t.schoolCode !== params.school.code ||
+        t.schoolName !== params.school.name)
+  );
+  for (const t of candidates) {
+    const wasPending = t.status === 'pending';
+    const wasUnlinked = t.schoolId !== params.school.id;
+    await approveAndBindTeacherToSchool({
+      teacherUid: t.uid,
+      school: params.school,
+    });
+    if (wasPending) approvedCount++;
+    if (wasUnlinked) boundCount++;
+  }
+  return { approvedCount, boundCount };
 }
 
 export async function loadTeacherGradebookSnapshots(

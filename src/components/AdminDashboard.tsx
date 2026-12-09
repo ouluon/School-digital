@@ -52,6 +52,7 @@ import {
   listSchools,
   listTeacherDirectory,
   resendTeacherInvite,
+  revokePendingInvitesForEmail,
   sanitizeSchoolCode,
   saveSystemSecurityConfig,
   syncRegisteredAccountChecksForEmails,
@@ -442,8 +443,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const openEditTeacherModal = (teacher: TeacherDirectoryEntry) => {
     setEditingTeacher(teacher);
-    setEditTeacherSchoolId(teacher.schoolId || '');
-    setEditTeacherSchoolName(teacher.schoolName || '');
+    const matched = schools.find(
+      (s) =>
+        s.id === teacher.schoolId ||
+        (teacher.schoolName &&
+          s.name.trim().toLowerCase() === teacher.schoolName.trim().toLowerCase())
+    );
+    setEditTeacherSchoolId(matched?.id || (teacher.schoolName ? '__custom__' : schools[0]?.id || ''));
+    setEditTeacherSchoolName(matched?.name || teacher.schoolName || '');
     setEditTeacherClassName(teacher.className || '');
     setEditTeacherRole(teacher.role);
   };
@@ -457,14 +464,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ? 'system_admin'
         : editTeacherRole;
       const trimmedSchoolName = editTeacherSchoolName.trim();
-      const matchedSchool = schools.find(
-        (s) => s.id === editTeacherSchoolId || s.name === trimmedSchoolName
+      let matchedSchool = schools.find(
+        (s) =>
+          s.id === editTeacherSchoolId ||
+          (trimmedSchoolName &&
+            s.name.trim().toLowerCase() === trimmedSchoolName.toLowerCase())
       );
-      const nextSchoolId = matchedSchool?.id || editTeacherSchoolId || '';
+      if (!matchedSchool && nextRole === 'school_admin' && trimmedSchoolName) {
+        matchedSchool = await createSchool({
+          adminUid: user.uid,
+          name: trimmedSchoolName,
+          code: `SCH-${Date.now().toString().slice(-5)}`,
+          classes: [],
+        });
+      }
+      const nextSchoolId = matchedSchool?.id || '';
       const nextSchoolName = matchedSchool?.name || trimmedSchoolName;
+      const nextSchoolCode = matchedSchool?.code || '';
       await updateTeacherDirectoryByAdmin(editingTeacher.uid, {
         schoolId: nextSchoolId,
         schoolName: nextSchoolName,
+        schoolCode: nextSchoolCode,
         className: editTeacherClassName.trim(),
         role: nextRole,
         ...(nextRole === 'school_admin' && editingTeacher.status === 'pending'
@@ -561,10 +581,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setErrorMsg(null);
     setIsSubmittingInvite(true);
     try {
-      const schoolId = selectedInviteSchool?.id || '';
-      const schoolName =
-        selectedInviteSchool?.name || inviteCustomSchoolName.trim();
+      const customName = inviteCustomSchoolName.trim();
+      let matchedSchool =
+        selectedInviteSchool ||
+        (customName
+          ? schools.find(
+              (s) => s.name.trim().toLowerCase() === customName.toLowerCase()
+            ) || null
+          : null);
+
+      if (!matchedSchool && inviteRole === 'school_admin' && customName) {
+        matchedSchool = await createSchool({
+          adminUid: user.uid,
+          name: customName,
+          code: `SCH-${Date.now().toString().slice(-5)}`,
+          classes: [],
+        });
+      }
+
+      const schoolId = matchedSchool?.id || '';
+      const schoolName = matchedSchool?.name || customName;
+      const schoolCode = matchedSchool?.code || '';
       const normalizedEmail = inviteEmail.trim().toLowerCase();
+
+      // Always revoke any older pending invites for this email so the newest invite wins cleanly
+      await revokePendingInvitesForEmail(normalizedEmail);
+
       const existingAccount = teachers.find(
         (t) =>
           t.email.trim().toLowerCase() === normalizedEmail &&
@@ -573,10 +615,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       if (existingAccount) {
         await updateTeacherDirectoryByAdmin(existingAccount.uid, {
+          ...(inviteFullName.trim() ? { displayName: inviteFullName.trim() } : {}),
           role: inviteRole,
           status: 'active',
-          ...(schoolId ? { schoolId } : {}),
-          ...(schoolName ? { schoolName } : {}),
+          schoolId,
+          schoolName,
+          schoolCode,
           ...(inviteClassName.trim() ? { className: inviteClassName.trim() } : {}),
         });
         const roleLabel =
@@ -587,11 +631,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           actorEmail: user.email || '',
           action: 'assign_role_existing_account',
           targetLabel: existingAccount.displayName || existingAccount.email,
-          details: `កំណត់តួនាទី ${existingAccount.email} ទៅជា ${roleLabel}`,
+          details: `កំណត់តួនាទី ${existingAccount.email} ទៅជា ${roleLabel} (${schoolName || '—'})`,
         });
         setInviteModalOpen(false);
         showToast(
-          `គណនី ${existingAccount.displayName || existingAccount.email} ត្រូវបានកំណត់ជា «${roleLabel}» រួចរាល់`
+          `គណនី ${existingAccount.displayName || existingAccount.email} ត្រូវបានកំណត់ជា «${roleLabel}» នៅ ${schoolName || 'សាលា'} រួចរាល់`
         );
         await loadAllAdminData(true);
         return;
@@ -2351,26 +2395,41 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                ឈ្មោះសាលា
+                សាលា
               </span>
+              <select
+                value={editTeacherSchoolId || '__custom__'}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setEditTeacherSchoolId(nextId);
+                  if (nextId === '__custom__') {
+                    return;
+                  }
+                  const matched = schools.find((s) => s.id === nextId);
+                  if (matched) {
+                    setEditTeacherSchoolName(matched.name);
+                  }
+                }}
+                className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                {schools.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.code})
+                  </option>
+                ))}
+                <option value="__custom__">បញ្ចូលឈ្មោះសាលាផ្ទាល់...</option>
+              </select>
+            </label>
+
+            {(editTeacherSchoolId === '__custom__' || !editTeacherSchoolId) && (
               <input
                 type="text"
                 value={editTeacherSchoolName}
-                onChange={(e) => {
-                  setEditTeacherSchoolName(e.target.value);
-                  const matched = schools.find((s) => s.name === e.target.value);
-                  setEditTeacherSchoolId(matched?.id || '');
-                }}
-                list="admin-school-list-options"
+                onChange={(e) => setEditTeacherSchoolName(e.target.value)}
                 placeholder="ឧ. សាលាបឋមសិក្សា..."
                 className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
-              <datalist id="admin-school-list-options">
-                {schools.map((s) => (
-                  <option key={s.id} value={s.name} />
-                ))}
-              </datalist>
-            </label>
+            )}
 
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">

@@ -8,10 +8,12 @@ import {
   Check,
   ChevronLeft,
   Clock,
+  Copy,
   Download,
   FileSpreadsheet,
   Info,
   Loader2,
+  Mail,
   School,
   Send,
   Trash2,
@@ -20,7 +22,11 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { TeacherDirectoryEntry } from '../services/adminPortal';
+import {
+  SchoolRecord,
+  TeacherDirectoryEntry,
+  TeacherInvite,
+} from '../services/adminPortal';
 import {
   generateStudentRosterTemplateExcelBlob,
   parseStudentRosterFromExcel,
@@ -2121,6 +2127,329 @@ export const PrincipalCreateSchoolModal: React.FC<CreateSchoolModalProps> = ({
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  );
+};
+
+// =========================================================
+// 9. Principal Invite Teacher Modal (អញ្ជើញគ្រូបង្រៀនចូលសាលា)
+// =========================================================
+export interface PrincipalInviteTeacherModalProps {
+  open: boolean;
+  school: SchoolRecord | null;
+  classes: SchoolClassRecord[];
+  onClose: () => void;
+  onCreateInvite: (payload: {
+    fullName: string;
+    email: string;
+    className: string;
+  }) => Promise<TeacherInvite>;
+}
+
+export const PrincipalInviteTeacherModal: React.FC<
+  PrincipalInviteTeacherModalProps
+> = ({ open, school, classes, onClose, onCreateInvite }) => {
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [selectedClassOption, setSelectedClassOption] = useState('');
+  const [customClassName, setCustomClassName] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [createdInvite, setCreatedInvite] = useState<TeacherInvite | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const classOptions = useMemo(() => {
+    const names = classes.map((c) => c.name.trim()).filter(Boolean);
+    if (school?.classes) {
+      for (const c of school.classes) {
+        if (c.trim() && !names.includes(c.trim())) {
+          names.push(c.trim());
+        }
+      }
+    }
+    return names;
+  }, [classes, school]);
+
+  useEffect(() => {
+    if (!open) return;
+    setFullName('');
+    setEmail('');
+    setSelectedClassOption('');
+    setCustomClassName('');
+    setSaving(false);
+    setErrorMsg(null);
+    setCreatedInvite(null);
+    setCopied(false);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !saving) onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, saving, onClose]);
+
+  if (!open || !school) return null;
+
+  const resolvedClassName =
+    selectedClassOption === '__custom__'
+      ? customClassName.trim()
+      : selectedClassOption.trim();
+
+  const buildInviteShareText = (invite: TeacherInvite) => {
+    const appUrl =
+      typeof window !== 'undefined' ? window.location.origin : '';
+    return [
+      `សួស្តីលោកគ្រូ/អ្នកគ្រូ ${invite.fullName}!`,
+      `នាយកសាលា "${school.name}" សូមអញ្ជើញអ្នកចូលប្រើប្រាស់កម្មវិធី School Digital ។`,
+      `• អ៊ីមែលដែលបានអញ្ជើញ៖ ${invite.email}`,
+      `• កូដសាលា៖ ${school.code}`,
+      invite.className ? `• ថ្នាក់បន្ទុក៖ ${invite.className}` : '',
+      appUrl ? `• តំណចូលប្រើ៖ ${appUrl}` : '',
+      `សូមចូលប្រើដោយប្រើអ៊ីមែលនេះ (ចុះឈ្មោះ ឬចូលដោយ Google) នោះគណនីនឹងភ្ជាប់ចូលសាលាដោយស្វ័យប្រវត្តិ។`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  };
+
+  const handleCopyInvite = async () => {
+    if (!createdInvite) return;
+    try {
+      await navigator.clipboard.writeText(buildInviteShareText(createdInvite));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setErrorMsg('មិនអាចចម្លងអត្ថបទបានទេ។ សូមជ្រើសរើស និងចម្លងដោយដៃ។');
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    if (!fullName.trim()) {
+      setErrorMsg('សូមបញ្ចូលឈ្មោះពេញរបស់គ្រូ។');
+      return;
+    }
+    if (!email.trim() || !email.includes('@')) {
+      setErrorMsg('សូមបញ្ចូលអាសយដ្ឋានអ៊ីមែលឱ្យបានត្រឹមត្រូវ។');
+      return;
+    }
+    setSaving(true);
+    setErrorMsg(null);
+    try {
+      const created = await onCreateInvite({
+        fullName: fullName.trim(),
+        email: email.trim().toLowerCase(),
+        className: resolvedClassName,
+      });
+      setCreatedInvite(created);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'មិនអាចបង្កើតការអញ្ជើញគ្រូបានទេ។'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/55 dark:bg-slate-950/80 backdrop-blur-xs p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="w-full sm:max-w-md max-h-[90vh] flex flex-col bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
+        <div className="sm:hidden w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mt-3 shrink-0" />
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/70 text-[#0F4C81] dark:text-blue-400 flex items-center justify-center shrink-0">
+              <UserPlus className="w-4.5 h-4.5" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+                អញ្ជើញគ្រូបង្រៀនថ្មី
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate font-mono-num">
+                {school.name} · កូដ {school.code}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {createdInvite ? (
+          <div className="p-5 space-y-4 overflow-y-auto">
+            <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 flex items-start gap-2.5">
+              <Check className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+              <div className="text-xs text-emerald-900 dark:text-emerald-100 space-y-0.5">
+                <div className="font-bold">បានបង្កើតការអញ្ជើញជោគជ័យ!</div>
+                <div>
+                  ពេលគ្រូ {createdInvite.fullName} ចូលប្រើដោយ{' '}
+                  <strong className="font-mono-num">{createdInvite.email}</strong>{' '}
+                  គណនីនឹងភ្ជាប់ក្រោមសាលានេះដោយស្វ័យប្រវត្តិ។
+                </div>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 whitespace-pre-wrap leading-relaxed font-mono-num">
+              {buildInviteShareText(createdInvite)}
+            </div>
+
+            {errorMsg && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300">
+                {errorMsg}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => void handleCopyInvite()}
+                className="min-h-[42px] px-3 rounded-xl bg-[#0F4C81] hover:bg-[#0c3c66] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                {copied ? (
+                  <Check className="w-4 h-4" />
+                ) : (
+                  <Copy className="w-4 h-4" />
+                )}
+                <span>{copied ? 'បានចម្លង!' : 'ចម្លងសារអញ្ជើញ'}</span>
+              </button>
+              <a
+                href={`mailto:${encodeURIComponent(
+                  createdInvite.email
+                )}?subject=${encodeURIComponent(
+                  `អញ្ជើញចូលប្រើ School Digital - ${school.name}`
+                )}&body=${encodeURIComponent(buildInviteShareText(createdInvite))}`}
+                className="min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center justify-center gap-1.5"
+              >
+                <Mail className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <span>ផ្ញើតាម Email</span>
+              </a>
+            </div>
+
+            <div className="flex items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setCreatedInvite(null);
+                  setFullName('');
+                  setEmail('');
+                  setSelectedClassOption('');
+                  setCustomClassName('');
+                }}
+                className="flex-1 min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                អញ្ជើញគ្រូម្នាក់ទៀត
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 min-h-[42px] rounded-xl bg-slate-900 dark:bg-slate-700 text-white text-xs font-bold cursor-pointer"
+              >
+                រួចរាល់
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto">
+            {errorMsg && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300">
+                {errorMsg}
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                ឈ្មោះគ្រូបង្រៀន *
+              </label>
+              <input
+                type="text"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="ឧ. សុខ ដារ៉ា"
+                required
+                className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                អ៊ីមែល Gmail / Email *
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="teacher@gmail.com"
+                inputMode="email"
+                required
+                className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono-num text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                ថ្នាក់បន្ទុក (ស្រេចចិត្ត)
+              </label>
+              <select
+                value={selectedClassOption}
+                onChange={(e) => setSelectedClassOption(e.target.value)}
+                className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="">-- មិនទាន់កំណត់ថ្នាក់ --</option>
+                {classOptions.map((cName) => (
+                  <option key={cName} value={cName}>
+                    {cName}
+                  </option>
+                ))}
+                <option value="__custom__">+ បញ្ចូលឈ្មោះថ្នាក់ផ្ទាល់...</option>
+              </select>
+              {selectedClassOption === '__custom__' && (
+                <input
+                  type="text"
+                  value={customClassName}
+                  onChange={(e) => setCustomClassName(e.target.value)}
+                  placeholder="ឧ. ថ្នាក់ទី ៤(ក)"
+                  className="mt-2 w-full min-h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+              )}
+            </div>
+
+            <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/35 border border-blue-200/70 dark:border-blue-800/60 text-[11px] text-blue-900 dark:text-blue-200 leading-relaxed">
+              ឬគ្រូអាចចុះឈ្មោះដោយប្រើកូដសាលា{' '}
+              <strong className="font-mono-num">{school.code}</strong>{' '}
+              រួចលោកនាយកអាចចុច «ទាញគ្រូ» ឬ «អនុម័ត» នៅក្នុងបញ្ជីគ្រូបានភ្លាម។
+            </div>
+
+            <div className="pt-1 flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={saving}
+                className="flex-1 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                បោះបង់
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="flex-1 min-h-[44px] rounded-xl bg-[#0F4C81] hover:bg-[#0c3c66] text-white text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+              >
+                {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>ផ្ញើការអញ្ជើញ</span>
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );
