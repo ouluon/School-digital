@@ -77,10 +77,19 @@ import { SemesterResultsTab } from './SemesterResultsTab';
 import { StudentPhotosMap } from '../services/studentPhotos';
 
 export type ScoreScopeMode = 'monthly' | 'semester';
+export type ScoreEntryMode = 'bySubject' | 'byStudent' | 'sheet';
 
 interface ScoresTabProps {
   scopeMode: ScoreScopeMode;
   onChangeScopeMode: (mode: ScoreScopeMode) => void;
+  entryMode?: ScoreEntryMode;
+  onChangeEntryMode?: (mode: ScoreEntryMode) => void;
+  selectedMonthlyGroupKey?: string;
+  onChangeSelectedMonthlyGroupKey?: (groupKey: string) => void;
+  selectedMonthlySubjectKey?: string;
+  onChangeSelectedMonthlySubjectKey?: (subjectKey: string) => void;
+  selectedSemesterSubKey?: string;
+  onChangeSelectedSemesterSubKey?: (subKey: string) => void;
   settings: ClassSettings;
   students: Student[];
   studentPhotos?: StudentPhotosMap;
@@ -213,6 +222,14 @@ function getSubjectIconMeta(key: string): {
 export const ScoresTab: React.FC<ScoresTabProps> = ({
   scopeMode,
   onChangeScopeMode,
+  entryMode: controlledEntryMode,
+  onChangeEntryMode,
+  selectedMonthlyGroupKey: controlledMonthlyGroupKey,
+  onChangeSelectedMonthlyGroupKey,
+  selectedMonthlySubjectKey: controlledMonthlySubjectKey,
+  onChangeSelectedMonthlySubjectKey,
+  selectedSemesterSubKey: controlledSemesterSubKey,
+  onChangeSelectedSemesterSubKey,
   settings,
   students,
   studentPhotos = {},
@@ -251,20 +268,40 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
   onChangeHiddenAnnualCompetencies,
   onClearAnnualSubjectColumn,
 }) => {
-  const [entryMode, setEntryMode] = useState<'bySubject' | 'byStudent' | 'sheet'>('bySubject');
+  const [internalEntryMode, setInternalEntryMode] = useState<ScoreEntryMode>('bySubject');
+  const entryMode = controlledEntryMode ?? internalEntryMode;
+  const setEntryMode = (nextMode: ScoreEntryMode) => {
+    setInternalEntryMode(nextMode);
+    onChangeEntryMode?.(nextMode);
+  };
 
   // Controlled selection state for Monthly scope
-  const [selectedMonthlyGroupKey, setSelectedMonthlyGroupKey] = useState<string>(
+  const [internalMonthlyGroupKey, setInternalMonthlyGroupKey] = useState<string>(
     MONTHLY_SUBJECT_GROUPS[0].key
   );
-  const [selectedMonthlySubjectKey, setSelectedMonthlySubjectKey] = useState<string>(
+  const [internalMonthlySubjectKey, setInternalMonthlySubjectKey] = useState<string>(
     MONTHLY_SUBJECT_GROUPS[0].subjects[0].key
   );
+  const selectedMonthlyGroupKey = controlledMonthlyGroupKey ?? internalMonthlyGroupKey;
+  const selectedMonthlySubjectKey = controlledMonthlySubjectKey ?? internalMonthlySubjectKey;
+  const setSelectedMonthlyGroupKey = (groupKey: string) => {
+    setInternalMonthlyGroupKey(groupKey);
+    onChangeSelectedMonthlyGroupKey?.(groupKey);
+  };
+  const setSelectedMonthlySubjectKey = (subjectKey: string) => {
+    setInternalMonthlySubjectKey(subjectKey);
+    onChangeSelectedMonthlySubjectKey?.(subjectKey);
+  };
 
   // Controlled selection state for Semester scope
-  const [selectedSemesterSubKey, setSelectedSemesterSubKey] = useState<string>(
+  const [internalSemesterSubKey, setInternalSemesterSubKey] = useState<string>(
     SEMESTER_EXAM_SUBJECTS[0].key
   );
+  const selectedSemesterSubKey = controlledSemesterSubKey ?? internalSemesterSubKey;
+  const setSelectedSemesterSubKey = (subKey: string) => {
+    setInternalSemesterSubKey(subKey);
+    onChangeSelectedSemesterSubKey?.(subKey);
+  };
 
   // Child modal request counters
   const [monthlyManageColsReq, setMonthlyManageColsReq] = useState(0);

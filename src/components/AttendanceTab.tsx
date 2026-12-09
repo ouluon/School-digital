@@ -545,6 +545,15 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
     [students, attendance, activeDay]
   );
 
+  const hasMarkedAbsenceToday = useMemo(
+    () =>
+      students.some((stu) => {
+        const mark = attendance[stu.id]?.[activeDay];
+        return mark === 'ច្ប' || mark === 'ឈ' || mark === 'អច្ប';
+      }),
+    [students, attendance, activeDay]
+  );
+
   const holidayDaySet = useMemo(
     () => new Set(monthHolidays.map((h) => h.day)),
     [monthHolidays]
@@ -921,9 +930,19 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
             <button
               type="button"
               onClick={() => onClearDayAllPresent(activeDay)}
-              className="min-h-[46px] px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 shrink-0 whitespace-nowrap border border-blue-600 dark:border-blue-500 bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500 text-white shadow-sm transition-all active:scale-[0.98]"
+              className={`min-h-[46px] px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 shrink-0 whitespace-nowrap border transition-all active:scale-[0.98] ${
+                hasMarkedAbsenceToday
+                  ? 'border-blue-200 dark:border-blue-800/80 bg-blue-50 hover:bg-blue-100/85 dark:bg-blue-950/45 dark:hover:bg-blue-900/55 text-blue-700 dark:text-blue-300 shadow-xs'
+                  : 'border-blue-600 dark:border-blue-500 bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500 text-white shadow-sm'
+              }`}
             >
-              <CheckCheck className="w-4.5 h-4.5 text-white shrink-0" />
+              <CheckCheck
+                className={`w-4.5 h-4.5 shrink-0 ${
+                  hasMarkedAbsenceToday
+                    ? 'text-blue-600 dark:text-blue-400'
+                    : 'text-white'
+                }`}
+              />
               <span>កំណត់មករៀនទាំងអស់ ({activeDateFormatted})</span>
             </button>
           </div>

@@ -31,8 +31,10 @@ import {
   DomainGradesByTerm,
   Gender,
   KHMER_MONTHS,
+  MONTHLY_SUBJECT_GROUPS,
   MonthlyScoresByMonth,
   RemarksMap,
+  SEMESTER_EXAM_SUBJECTS,
   SemesterScoresByTerm,
   SpreadsheetInfo,
   Student,
@@ -116,7 +118,7 @@ import {
 } from './utils/calculations';
 import { DashboardTab } from './components/DashboardTab';
 import { AttendanceTab } from './components/AttendanceTab';
-import { ScoresTab, ScoreScopeMode } from './components/ScoresTab';
+import { ScoresTab, ScoreEntryMode, ScoreScopeMode } from './components/ScoresTab';
 import { RosterAndSheetTab } from './components/RosterAndSheetTab';
 import { AuthPortalView } from './components/AuthPortalView';
 import { AdminDashboard } from './components/AdminDashboard';
@@ -172,6 +174,7 @@ const LAST_AUTH_UID_STORAGE_KEY = 'khmer_classbook_last_uid_v1';
 const EXPLICIT_REDIRECT_LOGIN_KEY = 'khmer_classbook_explicit_redirect_login_v1';
 const ACCESS_CACHE_PREFIX = 'khmer_classbook_access_v1_';
 const WORKSPACE_MODE_PREFIX = 'khmer_classbook_workspace_mode_v1_';
+const SCORES_SELECTION_PREFIX = 'khmer_classbook_scores_selection_v1_';
 
 interface CachedAccessInfo {
   status: AccountApprovalStatus;
@@ -241,6 +244,66 @@ function saveWorkspaceMode(
   if (!uid) return;
   try {
     localStorage.setItem(`${WORKSPACE_MODE_PREFIX}${uid}`, mode);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+interface ScoresSelectionPrefs {
+  entryMode: ScoreEntryMode;
+  monthlyGroupKey: string;
+  monthlySubjectKey: string;
+  semesterSubKey: string;
+}
+
+function getDefaultScoresSelectionPrefs(): ScoresSelectionPrefs {
+  return {
+    entryMode: 'bySubject',
+    monthlyGroupKey: MONTHLY_SUBJECT_GROUPS[0].key,
+    monthlySubjectKey: MONTHLY_SUBJECT_GROUPS[0].subjects[0].key,
+    semesterSubKey: SEMESTER_EXAM_SUBJECTS[0].key,
+  };
+}
+
+function loadScoresSelectionPrefs(uid?: string | null): ScoresSelectionPrefs {
+  const fallback = getDefaultScoresSelectionPrefs();
+  try {
+    const raw = localStorage.getItem(`${SCORES_SELECTION_PREFIX}${uid || 'guest'}`);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<ScoresSelectionPrefs>;
+    const entryMode: ScoreEntryMode =
+      parsed.entryMode === 'byStudent' || parsed.entryMode === 'sheet'
+        ? parsed.entryMode
+        : 'bySubject';
+    return {
+      entryMode,
+      monthlyGroupKey:
+        typeof parsed.monthlyGroupKey === 'string' && parsed.monthlyGroupKey
+          ? parsed.monthlyGroupKey
+          : fallback.monthlyGroupKey,
+      monthlySubjectKey:
+        typeof parsed.monthlySubjectKey === 'string' && parsed.monthlySubjectKey
+          ? parsed.monthlySubjectKey
+          : fallback.monthlySubjectKey,
+      semesterSubKey:
+        typeof parsed.semesterSubKey === 'string' && parsed.semesterSubKey
+          ? parsed.semesterSubKey
+          : fallback.semesterSubKey,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function saveScoresSelectionPrefs(
+  uid: string | null | undefined,
+  prefs: ScoresSelectionPrefs
+): void {
+  try {
+    localStorage.setItem(
+      `${SCORES_SELECTION_PREFIX}${uid || 'guest'}`,
+      JSON.stringify(prefs)
+    );
   } catch {
     // ignore storage errors
   }
@@ -495,6 +558,12 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
   const [scoreScope, setScoreScope] = useState<ScoreScopeMode>('monthly');
+  const [scoresPrefs, setScoresPrefs] = useState<ScoresSelectionPrefs>(() =>
+    loadScoresSelectionPrefs(initialCachedUid)
+  );
+  useEffect(() => {
+    setScoresPrefs(loadScoresSelectionPrefs(draftOwnerUid));
+  }, [draftOwnerUid]);
   const [settings, setSettings] = useState<ClassSettings>(initialDraft.settings);
   const [students, setStudents] = useState<Student[]>(initialDraft.students);
   const [attendanceByMonth, setAttendanceByMonth] = useState<AttendanceByMonth>(
@@ -4083,6 +4152,38 @@ export default function App() {
             key={user?.uid || 'guest'}
             scopeMode={scoreScope}
             onChangeScopeMode={setScoreScope}
+            entryMode={scoresPrefs.entryMode}
+            onChangeEntryMode={(mode) =>
+              setScoresPrefs((prev) => {
+                const next = { ...prev, entryMode: mode };
+                saveScoresSelectionPrefs(draftOwnerUid, next);
+                return next;
+              })
+            }
+            selectedMonthlyGroupKey={scoresPrefs.monthlyGroupKey}
+            onChangeSelectedMonthlyGroupKey={(groupKey) =>
+              setScoresPrefs((prev) => {
+                const next = { ...prev, monthlyGroupKey: groupKey };
+                saveScoresSelectionPrefs(draftOwnerUid, next);
+                return next;
+              })
+            }
+            selectedMonthlySubjectKey={scoresPrefs.monthlySubjectKey}
+            onChangeSelectedMonthlySubjectKey={(subjectKey) =>
+              setScoresPrefs((prev) => {
+                const next = { ...prev, monthlySubjectKey: subjectKey };
+                saveScoresSelectionPrefs(draftOwnerUid, next);
+                return next;
+              })
+            }
+            selectedSemesterSubKey={scoresPrefs.semesterSubKey}
+            onChangeSelectedSemesterSubKey={(subKey) =>
+              setScoresPrefs((prev) => {
+                const next = { ...prev, semesterSubKey: subKey };
+                saveScoresSelectionPrefs(draftOwnerUid, next);
+                return next;
+              })
+            }
             settings={settings}
             students={students}
             studentPhotos={studentPhotos}
