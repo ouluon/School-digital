@@ -374,8 +374,8 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                 className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 text-sm text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
                 <option value="">មិនបញ្ជាក់</option>
-                <option value="ប្រុស">ប្រុស (លោកគ្រូ)</option>
-                <option value="ស្រី">ស្រី (អ្នកគ្រូ)</option>
+                <option value="ប្រុស">ប្រុស (លោកគ្រូ / លោកនាយក)</option>
+                <option value="ស្រី">ស្រី (អ្នកគ្រូ / លោកស្រីនាយិកា)</option>
               </select>
             </label>
 

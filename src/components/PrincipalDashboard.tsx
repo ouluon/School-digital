@@ -869,6 +869,13 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
     directoryEntry?.displayName ||
     'លោកនាយក';
 
+  const isFemalePrincipal =
+    userProfile?.gender === 'ស្រី' ||
+    Boolean(userProfile?.roleTitle?.includes('នាយិកា'));
+  const principalOverviewGreeting = isFemalePrincipal
+    ? 'សួស្តី លោកស្រីនាយិកា'
+    : 'សួស្តី លោកនាយក';
+
   const handleSaveClass = async (payload: {
     name: string;
     gradeLevel: number;
@@ -1584,7 +1591,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="text-xs font-medium text-blue-100/90">
-                            សួស្តី {principalDisplayName}
+                            {principalOverviewGreeting}
                           </div>
                           <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight mt-0.5 leading-snug">
                             {activeSchool.name}
@@ -1742,7 +1749,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
                                     {toKhmerDigits(
                                       overviewStats.classesMissingAttendance.length
                                     )}{' '}
-                                    ថ្នាក់មិនទាន់ចុះវត្តមាន
+                                    ថ្នាក់មិនទាន់ចុះវត្តមានសិស្ស
                                   </div>
                                   <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
                                     {overviewStats.classesMissingAttendance
@@ -1852,11 +1859,11 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
                       )}
                     </div>
 
-                    {/* Daily Attendance Progress by Class ("វត្តមានតាមថ្នាក់ថ្ងៃនេះ") */}
+                    {/* Daily Attendance Progress by Class ("វត្តមានសិស្សតាមថ្នាក់ថ្ងៃនេះ") */}
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between">
                         <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                          វត្តមានតាមថ្នាក់ថ្ងៃនេះ
+                          វត្តមានសិស្សតាមថ្នាក់ថ្ងៃនេះ
                         </h2>
                         {activeClassSummaries.length > 0 && (
                           <button
