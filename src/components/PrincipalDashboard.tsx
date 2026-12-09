@@ -1367,60 +1367,97 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
             <div className="px-3 pb-2 text-xs font-semibold text-slate-400 dark:text-slate-500">
               ការគ្រប់គ្រងសាលារៀន
             </div>
-            <nav className="space-y-1.5">
+            <nav aria-label="ម៉ឺនុយនាយកសាលា" className="space-y-1.5">
               {(
                 [
                   {
                     key: 'overview',
                     label: 'ទិដ្ឋភាព',
                     Icon: LayoutGrid,
+                    activeWrap:
+                      'bg-blue-100/95 dark:bg-blue-900/50 text-blue-800 dark:text-blue-200 font-bold ring-1 ring-blue-300/90 dark:ring-blue-700/80 shadow-xs',
+                    activeIconWrap:
+                      'bg-blue-200/85 dark:bg-blue-800/70 text-blue-700 dark:text-blue-200',
+                    activeDotCls: 'bg-blue-600 dark:bg-blue-400',
+                    idleIconWrap:
+                      'bg-blue-50 dark:bg-blue-950/50 text-[#0F4C81] dark:text-blue-400',
                   },
                   {
                     key: 'classes',
                     label: 'ថ្នាក់',
                     Icon: Home,
+                    activeWrap:
+                      'bg-sky-100/95 dark:bg-sky-900/50 text-sky-800 dark:text-sky-200 font-bold ring-1 ring-sky-300/90 dark:ring-sky-700/80 shadow-xs',
+                    activeIconWrap:
+                      'bg-sky-200/85 dark:bg-sky-800/70 text-sky-700 dark:text-sky-200',
+                    activeDotCls: 'bg-sky-600 dark:bg-sky-400',
+                    idleIconWrap:
+                      'bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400',
                   },
                   {
                     key: 'directory',
                     label: 'គ្រូ/សិស្ស',
                     Icon: Users,
+                    activeWrap:
+                      'bg-indigo-100/95 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-200 font-bold ring-1 ring-indigo-300/90 dark:ring-indigo-700/80 shadow-xs',
+                    activeIconWrap:
+                      'bg-indigo-200/85 dark:bg-indigo-800/70 text-indigo-700 dark:text-indigo-200',
+                    activeDotCls: 'bg-indigo-600 dark:bg-indigo-400',
+                    idleIconWrap:
+                      'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400',
                   },
                   {
                     key: 'tasks',
                     label: 'ការងារ',
                     Icon: ClipboardCheck,
+                    activeWrap:
+                      'bg-emerald-100/95 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200 font-bold ring-1 ring-emerald-300/90 dark:ring-emerald-700/80 shadow-xs',
+                    activeIconWrap:
+                      'bg-emerald-200/85 dark:bg-emerald-800/70 text-emerald-700 dark:text-emerald-200',
+                    activeDotCls: 'bg-emerald-600 dark:bg-emerald-400',
+                    idleIconWrap:
+                      'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400',
                   },
                 ] as Array<{
                   key: PrincipalTabKey;
                   label: string;
                   Icon: React.ComponentType<{ className?: string }>;
+                  activeWrap: string;
+                  activeIconWrap: string;
+                  activeDotCls: string;
+                  idleIconWrap: string;
                 }>
-              ).map(({ key, label, Icon }) => {
+              ).map(({ key, label, Icon, activeWrap, activeIconWrap, activeDotCls, idleIconWrap }) => {
                 const active = activeTab === key;
                 return (
                   <button
                     key={key}
                     type="button"
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => {
                       setSelectedClassId(null);
                       setActiveTab(key);
                     }}
                     className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-3 text-sm transition-all cursor-pointer text-left ${
                       active
-                        ? 'bg-blue-50 dark:bg-blue-950/60 text-[#0F4C81] dark:text-blue-300 font-bold shadow-[inset_0_0_0_1px_rgba(15,76,129,0.2)]'
+                        ? activeWrap
                         : 'text-slate-600 dark:text-slate-300 font-medium hover:bg-slate-100/80 dark:hover:bg-slate-800/80'
                     }`}
                   >
                     <span
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                        active
-                          ? 'bg-blue-100 dark:bg-blue-900/70 text-[#0F4C81] dark:text-blue-300'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                        active ? activeIconWrap : idleIconWrap
                       }`}
                     >
                       <Icon className="w-4.5 h-4.5" />
                     </span>
-                    <span className="truncate">{label}</span>
+                    <span className="truncate flex-1">{label}</span>
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className={`w-2 h-2 rounded-full shrink-0 ${activeDotCls}`}
+                      />
+                    )}
                   </button>
                 );
               })}
@@ -2108,14 +2145,14 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
                     </div>
 
                     {/* Segmented Toggle */}
-                    <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700">
+                    <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700">
                       <button
                         type="button"
                         onClick={() => setDirectoryMode('teachers')}
                         className={`min-h-[40px] rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                           directoryMode === 'teachers'
-                            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                            ? 'bg-indigo-100/95 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200 ring-1 ring-indigo-300/90 dark:ring-indigo-700/80 shadow-xs'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60'
                         }`}
                       >
                         គ្រូបង្រៀន {teacherRows.length}
@@ -2125,8 +2162,8 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
                         onClick={() => setDirectoryMode('students')}
                         className={`min-h-[40px] rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                           directoryMode === 'students'
-                            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                            ? 'bg-indigo-100/95 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200 ring-1 ring-indigo-300/90 dark:ring-indigo-700/80 shadow-xs'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60'
                         }`}
                       >
                         សិស្ស {allStudents.length.toLocaleString('en-US')}
@@ -2910,37 +2947,73 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
       {/* Mobile Fixed Bottom Navigation (matches PDF 4 tabs) */}
       <nav
         aria-label="ម៉ឺនុយនាយកសាលាលើទូរសព្ទ"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800 grid grid-cols-4 px-1"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-[68px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800 grid grid-cols-4 items-center gap-1 px-2 py-1.5 shadow-[0_-4px_16px_-6px_rgba(15,23,42,0.1)]"
       >
         {(
           [
-            { key: 'overview', label: 'ទិដ្ឋភាព', Icon: LayoutGrid },
-            { key: 'classes', label: 'ថ្នាក់', Icon: Home },
-            { key: 'directory', label: 'គ្រូ/សិស្ស', Icon: Users },
-            { key: 'tasks', label: 'ការងារ', Icon: ClipboardCheck },
+            {
+              key: 'overview',
+              label: 'ទិដ្ឋភាព',
+              Icon: LayoutGrid,
+              activeCls:
+                'bg-blue-100/95 dark:bg-blue-900/55 text-blue-800 dark:text-blue-200 ring-1 ring-blue-300/90 dark:ring-blue-700/80 shadow-xs',
+              activeIconCls: 'text-blue-700 dark:text-blue-300',
+              idleIconCls: 'text-[#0F4C81] dark:text-blue-400',
+            },
+            {
+              key: 'classes',
+              label: 'ថ្នាក់',
+              Icon: Home,
+              activeCls:
+                'bg-sky-100/95 dark:bg-sky-900/55 text-sky-800 dark:text-sky-200 ring-1 ring-sky-300/90 dark:ring-sky-700/80 shadow-xs',
+              activeIconCls: 'text-sky-700 dark:text-sky-300',
+              idleIconCls: 'text-sky-600 dark:text-sky-400',
+            },
+            {
+              key: 'directory',
+              label: 'គ្រូ/សិស្ស',
+              Icon: Users,
+              activeCls:
+                'bg-indigo-100/95 dark:bg-indigo-900/55 text-indigo-800 dark:text-indigo-200 ring-1 ring-indigo-300/90 dark:ring-indigo-700/80 shadow-xs',
+              activeIconCls: 'text-indigo-700 dark:text-indigo-300',
+              idleIconCls: 'text-indigo-600 dark:text-indigo-400',
+            },
+            {
+              key: 'tasks',
+              label: 'ការងារ',
+              Icon: ClipboardCheck,
+              activeCls:
+                'bg-emerald-100/95 dark:bg-emerald-900/55 text-emerald-800 dark:text-emerald-200 ring-1 ring-emerald-300/90 dark:ring-emerald-700/80 shadow-xs',
+              activeIconCls: 'text-emerald-700 dark:text-emerald-300',
+              idleIconCls: 'text-emerald-600 dark:text-emerald-400',
+            },
           ] as Array<{
             key: PrincipalTabKey;
             label: string;
             Icon: React.ComponentType<{ className?: string }>;
+            activeCls: string;
+            activeIconCls: string;
+            idleIconCls: string;
           }>
-        ).map(({ key, label, Icon }) => {
+        ).map(({ key, label, Icon, activeCls, activeIconCls, idleIconCls }) => {
           const active = activeTab === key;
           return (
             <button
               key={key}
               type="button"
+              aria-current={active ? 'page' : undefined}
               onClick={() => {
                 setSelectedClassId(null);
                 setActiveTab(key);
               }}
-              className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-colors cursor-pointer ${
+              className={`h-13 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-all active:scale-95 cursor-pointer ${
                 active
-                  ? 'text-[#0F4C81] dark:text-blue-400'
-                  : 'text-slate-500 dark:text-slate-400'
+                  ? activeCls
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
               }`}
             >
-              <Icon className="w-5 h-5" />
-              <span>{label}</span>
+              <Icon className={`w-5 h-5 ${active ? activeIconCls : idleIconCls}`} />
+              <span className="leading-none">{label}</span>
             </button>
           );
         })}
