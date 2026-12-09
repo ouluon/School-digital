@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
+  Building2,
   Camera,
   Check,
   CheckCircle2,
   ChevronDown,
   CircleUserRound,
+  GraduationCap,
   Loader2,
   LogOut,
   Mail,
@@ -76,8 +78,9 @@ interface UserProfileMenuProps {
   hasToken: boolean;
   autoSaveState?: 'idle' | 'saving' | 'saved_local' | 'saved_cloud' | 'synced_sheet';
   isAdmin?: boolean;
-  workspaceMode?: 'teacher' | 'admin';
-  onSwitchWorkspaceMode?: (mode: 'teacher' | 'admin') => void;
+  canOpenAdminPanel?: boolean;
+  workspaceMode?: 'teacher' | 'principal' | 'admin';
+  onSwitchWorkspaceMode?: (mode: 'teacher' | 'principal' | 'admin') => void;
   onEditProfile?: () => void;
   onOpenSchoolInfo?: () => void;
   onOpenAccountInfo?: () => void;
@@ -91,6 +94,7 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
   hasToken,
   autoSaveState = 'idle',
   isAdmin = false,
+  canOpenAdminPanel,
   workspaceMode = 'teacher',
   onSwitchWorkspaceMode,
   onEditProfile,
@@ -258,22 +262,50 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
 
           <div className="p-2 space-y-1">
             {isAdmin && onSwitchWorkspaceMode && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  onSwitchWorkspaceMode(workspaceMode === 'admin' ? 'teacher' : 'admin');
-                }}
-                className="w-full min-h-[42px] px-3 rounded-xl text-xs font-bold text-amber-900 dark:text-amber-200 bg-amber-50/90 dark:bg-amber-950/50 hover:bg-amber-100/90 dark:hover:bg-amber-900/60 border border-amber-200/70 dark:border-amber-800/60 flex items-center gap-2.5 transition-colors text-left cursor-pointer"
-              >
-                <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span>
-                  {workspaceMode === 'admin'
-                    ? 'ប្តូរទៅផ្ទាំងគ្រូបង្រៀន'
-                    : 'បើកផ្ទាំងគ្រប់គ្រង Admin'}
-                </span>
-              </button>
+              <div className="space-y-1">
+                {workspaceMode !== 'principal' && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpen(false);
+                      onSwitchWorkspaceMode('principal');
+                    }}
+                    className="w-full min-h-[42px] px-3 rounded-xl text-xs font-bold text-[#0F4C81] dark:text-blue-200 bg-blue-50/90 dark:bg-blue-950/50 hover:bg-blue-100/90 dark:hover:bg-blue-900/60 border border-blue-200/70 dark:border-blue-800/60 flex items-center gap-2.5 transition-colors text-left cursor-pointer"
+                  >
+                    <Building2 className="w-4 h-4 text-[#0F4C81] dark:text-blue-400 shrink-0" />
+                    <span>បើកផ្ទាំងនាយកសាលា</span>
+                  </button>
+                )}
+                {workspaceMode !== 'teacher' && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpen(false);
+                      onSwitchWorkspaceMode('teacher');
+                    }}
+                    className="w-full min-h-[42px] px-3 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-200 bg-slate-100/80 dark:bg-slate-800/80 hover:bg-slate-200/80 dark:hover:bg-slate-700/80 flex items-center gap-2.5 transition-colors text-left cursor-pointer"
+                  >
+                    <GraduationCap className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <span>ប្តូរទៅផ្ទាំងគ្រូបង្រៀន</span>
+                  </button>
+                )}
+                {(canOpenAdminPanel ?? isAdmin) && workspaceMode !== 'admin' && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpen(false);
+                      onSwitchWorkspaceMode('admin');
+                    }}
+                    className="w-full min-h-[42px] px-3 rounded-xl text-xs font-bold text-amber-900 dark:text-amber-200 bg-amber-50/90 dark:bg-amber-950/50 hover:bg-amber-100/90 dark:hover:bg-amber-900/60 border border-amber-200/70 dark:border-amber-800/60 flex items-center gap-2.5 transition-colors text-left cursor-pointer"
+                  >
+                    <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span>បើកផ្ទាំងគ្រប់គ្រង Admin</span>
+                  </button>
+                )}
+              </div>
             )}
 
             {onOpenAccountInfo && (

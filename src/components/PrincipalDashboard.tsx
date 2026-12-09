@@ -1,0 +1,2645 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { User } from 'firebase/auth';
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowRightLeft,
+  Bell,
+  BookOpen,
+  Building2,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ClipboardCheck,
+  ClipboardList,
+  Clock,
+  FileText,
+  GraduationCap,
+  Home,
+  LayoutGrid,
+  Loader2,
+  MessageSquare,
+  Moon,
+  MoreVertical,
+  Pencil,
+  Plus,
+  RefreshCw,
+  School,
+  Search,
+  Send,
+  ShieldCheck,
+  Sun,
+  Trash2,
+  UserCheck,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
+import { isSystemAdminEmail } from '../constants/admin';
+import { SchoolRecord, TeacherDirectoryEntry, appendAuditLog } from '../services/adminPortal';
+import { createAnnouncement } from '../services/notifications';
+import {
+  ResolvedClassStudent,
+  ResolvedClassSummary,
+  SchoolClassRecord,
+  SchoolStudentRecord,
+  SchoolTaskRecord,
+  TeacherGradebookSnapshot,
+  buildResolvedClassSummaries,
+  createPrincipalSchoolAndBind,
+  createSchoolClass,
+  createSchoolStudent,
+  createSchoolTask,
+  deleteSchoolClass,
+  deleteSchoolStudent,
+  deleteSchoolTask,
+  inferGradeLevelFromClassName,
+  listSchoolClasses,
+  listSchoolStudents,
+  listSchoolTasks,
+  listSchoolTeachers,
+  loadManagedSchoolsForPrincipal,
+  loadTeacherGradebookSnapshots,
+  resolveTaskTargetTeachers,
+  updateSchoolClass,
+  updateSchoolStudent,
+  updateSchoolTaskProgress,
+} from '../services/principalPortal';
+import { UserProfileData } from '../services/userProfile';
+import { DEFAULT_ACADEMIC_YEAR, Gender, Student } from '../types/gradebook';
+import { formatKhmerOfficialDate, toKhmerDigits } from '../utils/khmerCalendar';
+import { ThemeMode } from '../utils/theme';
+import { NotificationBell } from './NotificationBell';
+import { PrincipalClassDetailView } from './PrincipalClassDetailView';
+import {
+  PrincipalAssignTeacherModal,
+  PrincipalClassFormModal,
+  PrincipalCreateSchoolModal,
+  PrincipalCreateTaskModal,
+  PrincipalRemoveStudentModal,
+  PrincipalStudentFormModal,
+  PrincipalTaskReviewModal,
+  PrincipalTransferStudentModal,
+} from './PrincipalModals';
+import { StudentAvatar } from './StudentAvatar';
+import { UserProfileMenu } from './UserProfileMenu';
+
+export type PrincipalTabKey = 'overview' | 'classes' | 'directory' | 'tasks';
+type ClassGradeFilter = 'all' | '1-2' | '3-4' | '5-6';
+type DirectoryMode = 'teachers' | 'students';
+type TeacherStatusFilter = 'all' | 'no_attendance' | 'no_scores';
+type StudentFilter = 'all' | 'female' | 'male';
+type TaskStatusFilter = 'all' | 'active' | 'overdue' | 'completed';
+
+interface PrincipalDashboardProps {
+  user: User;
+  userProfile: UserProfileData | null;
+  directoryEntry: TeacherDirectoryEntry | null;
+  hasToken: boolean;
+  autoSaveState: 'idle' | 'saving' | 'saved_local' | 'saved_cloud' | 'synced_sheet';
+  themeMode: ThemeMode;
+  isSystemAdmin: boolean;
+  isAdmin: boolean;
+  defaultAcademicYear?: string;
+  onToggleTheme: () => void;
+  onSwitchWorkspaceMode: (mode: 'teacher' | 'principal' | 'admin') => void;
+  onEditProfile: () => void;
+  onOpenSchoolInfo: () => void;
+  onOpenAccountSheets: () => void;
+  onSignOut: () => void;
+}
+
+const AVATAR_TONES = [
+  'bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300',
+  'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300',
+  'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300',
+  'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300',
+  'bg-violet-100 text-violet-700 dark:bg-violet-950/70 dark:text-violet-300',
+];
+
+function avatarToneFor(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+  }
+  return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
+}
+
+function getSelectedSchoolStorageKey(uid: string): string {
+  return `khmer_classbook_principal_school_v1_${uid}`;
+}
+
+function renderClassProgressRing(percent: number, recorded: boolean) {
+  const size = 48;
+  const stroke = 4.5;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const clamped = recorded ? Math.max(0, Math.min(100, percent)) : 0;
+  const offset = circumference - (clamped / 100) * circumference;
+
+  const ringColor = !recorded
+    ? 'text-slate-300 dark:text-slate-600'
+    : clamped >= 90
+    ? 'text-emerald-500'
+    : clamped >= 75
+    ? 'text-amber-500'
+    : 'text-rose-500';
+
+  return (
+    <div
+      className="relative inline-flex items-center justify-center shrink-0"
+      style={{ width: size, height: size }}
+    >
+      <svg className="-rotate-90" width={size} height={size}>
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={stroke}
+          className="text-slate-100 dark:text-slate-800"
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          className={ringColor}
+        />
+      </svg>
+      <span className="absolute text-[11px] font-bold font-mono-num text-slate-800 dark:text-slate-100">
+        {clamped}%
+      </span>
+    </div>
+  );
+}
+
+function getTaskDueDiffDays(dueDate: string): number {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return 0;
+  const now = new Date();
+  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const [y, m, d] = dueDate.split('-').map(Number);
+  const dueUtc = Date.UTC(y, m - 1, d);
+  return Math.round((dueUtc - todayUtc) / 86400000);
+}
+
+export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
+  user,
+  userProfile,
+  directoryEntry,
+  hasToken,
+  autoSaveState,
+  themeMode,
+  isSystemAdmin,
+  isAdmin,
+  defaultAcademicYear = DEFAULT_ACADEMIC_YEAR,
+  onToggleTheme,
+  onSwitchWorkspaceMode,
+  onEditProfile,
+  onOpenSchoolInfo,
+  onOpenAccountSheets,
+  onSignOut,
+}) => {
+  const [activeTab, setActiveTab] = useState<PrincipalTabKey>('overview');
+  const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
+
+  // School & data state
+  const [schools, setSchools] = useState<SchoolRecord[]>([]);
+  const [selectedSchoolId, setSelectedSchoolId] = useState<string>(() => {
+    try {
+      return (
+        localStorage.getItem(getSelectedSchoolStorageKey(user.uid)) ||
+        directoryEntry?.schoolId ||
+        ''
+      );
+    } catch {
+      return directoryEntry?.schoolId || '';
+    }
+  });
+  const [classes, setClasses] = useState<SchoolClassRecord[]>([]);
+  const [principalStudents, setPrincipalStudents] = useState<SchoolStudentRecord[]>([]);
+  const [teachers, setTeachers] = useState<TeacherDirectoryEntry[]>([]);
+  const [tasks, setTasks] = useState<SchoolTaskRecord[]>([]);
+  const [gradebooksByTeacher, setGradebooksByTeacher] = useState<
+    Record<string, TeacherGradebookSnapshot>
+  >({});
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  // Filter & Search states
+  const [classSearch, setClassSearch] = useState('');
+  const [classGradeFilter, setClassGradeFilter] = useState<ClassGradeFilter>('all');
+  const [directoryMode, setDirectoryMode] = useState<DirectoryMode>('teachers');
+  const [directorySearch, setDirectorySearch] = useState('');
+  const [teacherStatusFilter, setTeacherStatusFilter] =
+    useState<TeacherStatusFilter>('all');
+  const [studentFilter, setStudentFilter] = useState<StudentFilter>('all');
+  const [taskStatusFilter, setTaskStatusFilter] = useState<TaskStatusFilter>('all');
+
+  // Menus & Modals
+  const [roleSwitchOpen, setRoleSwitchOpen] = useState(false);
+  const roleSwitchRef = useRef<HTMLDivElement>(null);
+  const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
+
+  const [classModalOpen, setClassModalOpen] = useState(false);
+  const [editingClass, setEditingClass] = useState<SchoolClassRecord | null>(null);
+  const [assignTeacherClass, setAssignTeacherClass] =
+    useState<SchoolClassRecord | null>(null);
+
+  const [studentModalOpen, setStudentModalOpen] = useState(false);
+  const [editingStudent, setEditingStudent] =
+    useState<ResolvedClassStudent | null>(null);
+  const [studentDefaultClassId, setStudentDefaultClassId] = useState('');
+
+  const [transferStudent, setTransferStudent] =
+    useState<ResolvedClassStudent | null>(null);
+  const [removeStudent, setRemoveStudent] =
+    useState<ResolvedClassStudent | null>(null);
+
+  const [createTaskOpen, setCreateTaskOpen] = useState(false);
+  const [taskPreselectTeacherUid, setTaskPreselectTeacherUid] = useState<
+    string | undefined
+  >(undefined);
+  const [reviewingTask, setReviewingTask] = useState<SchoolTaskRecord | null>(null);
+  const [createSchoolOpen, setCreateSchoolOpen] = useState(false);
+
+  // Direct message modal to a teacher
+  const [notifyTarget, setNotifyTarget] = useState<{
+    uid: string;
+    name: string;
+  } | null>(null);
+  const [notifyTitle, setNotifyTitle] = useState('');
+  const [notifyMessage, setNotifyMessage] = useState('');
+  const [isSendingNotify, setIsSendingNotify] = useState(false);
+
+  const showToast = useCallback((text: string) => {
+    setToastMsg(text);
+  }, []);
+
+  useEffect(() => {
+    if (!toastMsg) return;
+    const t = setTimeout(() => setToastMsg(null), 3200);
+    return () => clearTimeout(t);
+  }, [toastMsg]);
+
+  useEffect(() => {
+    if (!roleSwitchOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        roleSwitchRef.current &&
+        !roleSwitchRef.current.contains(e.target as Node)
+      ) {
+        setRoleSwitchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [roleSwitchOpen]);
+
+  const activeSchool = useMemo(
+    () => schools.find((s) => s.id === selectedSchoolId) || schools[0] || null,
+    [schools, selectedSchoolId]
+  );
+
+  const refreshSchoolData = useCallback(
+    async (explicitSchoolId?: string, showSpinner = false) => {
+      if (showSpinner) setIsRefreshing(true);
+      setErrorMsg(null);
+      try {
+        const schoolList = await loadManagedSchoolsForPrincipal({
+          uid: user.uid,
+          isSystemAdmin,
+          directorySchoolId: directoryEntry?.schoolId,
+        });
+        setSchools(schoolList);
+
+        const targetId =
+          explicitSchoolId ||
+          (selectedSchoolId && schoolList.some((s) => s.id === selectedSchoolId)
+            ? selectedSchoolId
+            : '') ||
+          (directoryEntry?.schoolId &&
+          schoolList.some((s) => s.id === directoryEntry.schoolId)
+            ? directoryEntry.schoolId
+            : '') ||
+          schoolList[0]?.id ||
+          '';
+
+        setSelectedSchoolId(targetId);
+        if (targetId) {
+          try {
+            localStorage.setItem(getSelectedSchoolStorageKey(user.uid), targetId);
+          } catch {
+            // ignore
+          }
+        }
+
+        if (!targetId) {
+          setClasses([]);
+          setPrincipalStudents([]);
+          setTeachers([]);
+          setTasks([]);
+          setGradebooksByTeacher({});
+          return;
+        }
+
+        const [clsList, stuList, tchList, tskList] = await Promise.all([
+          listSchoolClasses(targetId),
+          listSchoolStudents(targetId),
+          listSchoolTeachers(targetId),
+          listSchoolTasks(targetId),
+        ]);
+
+        setClasses(clsList);
+        setPrincipalStudents(stuList);
+        setTeachers(tchList);
+        setTasks(tskList);
+
+        const teacherUids = Array.from(
+          new Set([
+            ...clsList.map((c) => c.teacherUid).filter(Boolean),
+            ...tchList.map((t) => t.uid).filter(Boolean),
+          ])
+        );
+        const snapshots = await loadTeacherGradebookSnapshots(teacherUids);
+        setGradebooksByTeacher(snapshots);
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : 'មិនអាចផ្ទុកទិន្នន័យសាលាបានទេ។'
+        );
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [user.uid, isSystemAdmin, directoryEntry?.schoolId, selectedSchoolId]
+  );
+
+  useEffect(() => {
+    void refreshSchoolData(undefined, false);
+  }, [user.uid, directoryEntry?.schoolId]);
+
+  const handleSelectSchool = (nextId: string) => {
+    setSelectedSchoolId(nextId);
+    setSelectedClassId(null);
+    try {
+      localStorage.setItem(getSelectedSchoolStorageKey(user.uid), nextId);
+    } catch {
+      // ignore
+    }
+    void refreshSchoolData(nextId, true);
+  };
+
+  // Aggregated real metrics
+  const { classSummaries, teacherRows, allStudents } = useMemo(
+    () =>
+      buildResolvedClassSummaries({
+        classes,
+        principalStudents,
+        teachers,
+        gradebooksByTeacher,
+      }),
+    [classes, principalStudents, teachers, gradebooksByTeacher]
+  );
+
+  const activeClassSummaries = useMemo(
+    () => classSummaries.filter((c) => c.classRecord.status === 'active'),
+    [classSummaries]
+  );
+
+  const selectedClassSummary = useMemo(
+    () =>
+      selectedClassId
+        ? classSummaries.find((c) => c.classRecord.id === selectedClassId) || null
+        : null,
+    [classSummaries, selectedClassId]
+  );
+
+  const studentCountsByClass = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const cs of classSummaries) {
+      out[cs.classRecord.id] = cs.totalStudents;
+    }
+    return out;
+  }, [classSummaries]);
+
+  // Overview KPIs
+  const overviewStats = useMemo(() => {
+    const totalClasses = activeClassSummaries.length;
+    const activeTeachers = teacherRows.filter((t) => t.entry.status !== 'disabled');
+    const totalTeachers = activeTeachers.length;
+    const totalStudents = allStudents.length;
+
+    const recordedClasses = activeClassSummaries.filter(
+      (c) => c.todayAttendanceRecorded && c.totalStudents > 0
+    );
+    const sumStudentsInRecorded = recordedClasses.reduce(
+      (acc, c) => acc + c.totalStudents,
+      0
+    );
+    const sumPresentInRecorded = recordedClasses.reduce(
+      (acc, c) => acc + c.todayPresentCount,
+      0
+    );
+    const todayAttendancePercent =
+      sumStudentsInRecorded > 0
+        ? Math.round((sumPresentInRecorded / sumStudentsInRecorded) * 100)
+        : 0;
+
+    const classesMissingAttendance = activeClassSummaries.filter(
+      (c) => c.totalStudents > 0 && !c.todayAttendanceRecorded
+    );
+    const teachersMissingScores = activeTeachers.filter(
+      (t) => !t.scoresEnteredThisMonth
+    );
+    const pendingApprovals = teachers.filter((t) => t.status === 'pending');
+    const overdueTasks = tasks.filter(
+      (t) => t.status !== 'completed' && getTaskDueDiffDays(t.dueDate) < 0
+    );
+
+    const attentionCount =
+      (classesMissingAttendance.length > 0 ? 1 : 0) +
+      (teachersMissingScores.length > 0 ? 1 : 0) +
+      (overdueTasks.length > 0 ? 1 : 0) +
+      (pendingApprovals.length > 0 ? 1 : 0);
+
+    return {
+      totalClasses,
+      totalTeachers,
+      totalStudents,
+      todayAttendancePercent,
+      classesMissingAttendance,
+      teachersMissingScores,
+      pendingApprovals,
+      overdueTasks,
+      attentionCount,
+    };
+  }, [activeClassSummaries, teacherRows, allStudents, teachers, tasks]);
+
+  // Filtered Lists
+  const filteredClasses = useMemo(() => {
+    const q = classSearch.trim().toLowerCase();
+    return classSummaries.filter((cs) => {
+      if (classGradeFilter === '1-2' && cs.classRecord.gradeLevel > 2) return false;
+      if (
+        classGradeFilter === '3-4' &&
+        (cs.classRecord.gradeLevel < 3 || cs.classRecord.gradeLevel > 4)
+      ) {
+        return false;
+      }
+      if (
+        classGradeFilter === '5-6' &&
+        (cs.classRecord.gradeLevel < 5 || cs.classRecord.gradeLevel > 6)
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        cs.classRecord.name.toLowerCase().includes(q) ||
+        cs.classRecord.teacherName.toLowerCase().includes(q) ||
+        (cs.teacher?.displayName || '').toLowerCase().includes(q)
+      );
+    });
+  }, [classSummaries, classGradeFilter, classSearch]);
+
+  const filteredTeachers = useMemo(() => {
+    const q = directorySearch.trim().toLowerCase();
+    return teacherRows.filter((tr) => {
+      if (teacherStatusFilter === 'no_attendance' && tr.attendanceRecordedToday) {
+        return false;
+      }
+      if (teacherStatusFilter === 'no_scores' && tr.scoresEnteredThisMonth) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        tr.entry.displayName.toLowerCase().includes(q) ||
+        tr.primaryClassName.toLowerCase().includes(q) ||
+        tr.entry.email.toLowerCase().includes(q)
+      );
+    });
+  }, [teacherRows, teacherStatusFilter, directorySearch]);
+
+  const filteredStudents = useMemo(() => {
+    const q = directorySearch.trim().toLowerCase();
+    return allStudents.filter((stu) => {
+      if (studentFilter === 'female' && stu.gender !== 'ស្រី') return false;
+      if (studentFilter === 'male' && stu.gender !== 'ប្រុស') return false;
+      if (!q) return true;
+      return (
+        stu.name.toLowerCase().includes(q) ||
+        stu.className.toLowerCase().includes(q) ||
+        stu.guardianName.toLowerCase().includes(q)
+      );
+    });
+  }, [allStudents, studentFilter, directorySearch]);
+
+  const tasksWithMeta = useMemo(() => {
+    return tasks.map((task) => {
+      const targets = resolveTaskTargetTeachers(task, teachers, classes);
+      const completedSet = new Set(task.completedTeacherUids);
+      const completedCount = targets.filter((t) => completedSet.has(t.uid)).length;
+      const diffDays = getTaskDueDiffDays(task.dueDate);
+      const isCompleted =
+        task.status === 'completed' ||
+        (targets.length > 0 && completedCount >= targets.length);
+      const isOverdue = !isCompleted && diffDays < 0;
+      return {
+        task,
+        targets,
+        completedCount,
+        diffDays,
+        isCompleted,
+        isOverdue,
+      };
+    });
+  }, [tasks, teachers, classes]);
+
+  const filteredTasks = useMemo(() => {
+    return tasksWithMeta.filter((item) => {
+      if (taskStatusFilter === 'completed') return item.isCompleted;
+      if (taskStatusFilter === 'overdue') return item.isOverdue;
+      if (taskStatusFilter === 'active') return !item.isCompleted;
+      return true;
+    });
+  }, [tasksWithMeta, taskStatusFilter]);
+
+  const taskCounts = useMemo(
+    () => ({
+      all: tasksWithMeta.length,
+      active: tasksWithMeta.filter((t) => !t.isCompleted).length,
+      overdue: tasksWithMeta.filter((t) => t.isOverdue).length,
+      completed: tasksWithMeta.filter((t) => t.isCompleted).length,
+    }),
+    [tasksWithMeta]
+  );
+
+  // Sync missing classes from teacher directory (useful helper for schools with existing teachers)
+  const unlinkedTeachersWithClass = useMemo(() => {
+    const assignedUids = new Set(classes.map((c) => c.teacherUid).filter(Boolean));
+    return teachers.filter(
+      (t) =>
+        t.status === 'active' &&
+        t.className.trim() !== '' &&
+        !assignedUids.has(t.uid)
+    );
+  }, [teachers, classes]);
+
+  const handleSyncClassesFromTeachers = async () => {
+    if (!activeSchool || unlinkedTeachersWithClass.length === 0) return;
+    setIsRefreshing(true);
+    try {
+      for (const t of unlinkedTeachersWithClass) {
+        await createSchoolClass({
+          schoolId: activeSchool.id,
+          name: t.className,
+          gradeLevel: inferGradeLevelFromClassName(t.className),
+          academicYear: defaultAcademicYear,
+          shift: 'វេនព្រឹក 07:00 - 11:00',
+          teacherUid: t.uid,
+          teacherName: t.displayName,
+          createdByUid: user.uid,
+        });
+      }
+      await refreshSchoolData(activeSchool.id, false);
+      showToast(
+        `បានបង្កើតថ្នាក់រៀនចំនួន ${toKhmerDigits(unlinkedTeachersWithClass.length)} ពីបញ្ជីគ្រូបង្រៀនរួចរាល់!`
+      );
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'មិនអាចទាញថ្នាក់ពីគ្រូបានទេ។'
+      );
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  // ---------- Handlers for CRUD Actions ----------
+
+  const principalDisplayName =
+    userProfile?.displayName ||
+    user.displayName ||
+    directoryEntry?.displayName ||
+    'លោកនាយក';
+
+  const handleSaveClass = async (payload: {
+    name: string;
+    gradeLevel: number;
+    academicYear: string;
+    shift: string;
+    teacherUid: string;
+    teacherName: string;
+  }) => {
+    if (!activeSchool) return;
+    if (editingClass) {
+      await updateSchoolClass(activeSchool.id, editingClass.id, payload);
+      showToast(`បានកែប្រែព័ត៌មាន ${payload.name} រួចរាល់។`);
+    } else {
+      await createSchoolClass({
+        schoolId: activeSchool.id,
+        ...payload,
+        createdByUid: user.uid,
+      });
+      showToast(`បានបន្ថែម ${payload.name} រួចរាល់។`);
+    }
+    await refreshSchoolData(activeSchool.id, false);
+  };
+
+  const handleAssignTeacher = async (teacherUid: string, teacherName: string) => {
+    if (!activeSchool || !assignTeacherClass) return;
+    await updateSchoolClass(activeSchool.id, assignTeacherClass.id, {
+      teacherUid,
+      teacherName,
+    });
+    await refreshSchoolData(activeSchool.id, false);
+    showToast(
+      teacherName
+        ? `បានកំណត់ ${teacherName} ជាគ្រូបន្ទុក ${assignTeacherClass.name}។`
+        : `បានដកគ្រូបន្ទុកចេញពី ${assignTeacherClass.name}។`
+    );
+  };
+
+  const handleToggleClassStatus = async (cls: SchoolClassRecord) => {
+    if (!activeSchool) return;
+    const nextStatus = cls.status === 'closed' ? 'active' : 'closed';
+    await updateSchoolClass(activeSchool.id, cls.id, { status: nextStatus });
+    await refreshSchoolData(activeSchool.id, false);
+    showToast(
+      nextStatus === 'closed'
+        ? `បានបិទ ${cls.name} រួចរាល់។`
+        : `បានបើក ${cls.name} ឡើងវិញ។`
+    );
+  };
+
+  const handleDeleteClass = async (cls: SchoolClassRecord) => {
+    if (!activeSchool) return;
+    await deleteSchoolClass(activeSchool.id, cls.id);
+    if (selectedClassId === cls.id) {
+      setSelectedClassId(null);
+    }
+    await refreshSchoolData(activeSchool.id, false);
+    showToast(`បានលុប ${cls.name} ចេញពីប្រព័ន្ធ។`);
+  };
+
+  const handleSaveSingleStudent = async (payload: {
+    classId: string;
+    name: string;
+    gender: Gender;
+    dob: string;
+    guardianName: string;
+    guardianPhone: string;
+    photoDataUrl: string;
+  }) => {
+    if (!activeSchool) return;
+    if (editingStudent && editingStudent.principalRecord) {
+      await updateSchoolStudent(
+        activeSchool.id,
+        editingStudent.principalRecord.id,
+        payload
+      );
+      showToast(`បានកែប្រែព័ត៌មានសិស្ស ${payload.name}។`);
+    } else if (editingStudent) {
+      // Promote live gradebook student into schoolStudents with Principal's edits
+      await createSchoolStudent({
+        schoolId: activeSchool.id,
+        customId: editingStudent.id,
+        ...payload,
+        createdByUid: user.uid,
+        carriedAttendanceByMonth: editingStudent.attendanceByMonth,
+        carriedMonthlyScoresByMonth: editingStudent.monthlyScoresByMonth,
+      });
+      showToast(`បានរក្សាទុកព័ត៌មានសិស្ស ${payload.name}។`);
+    } else {
+      await createSchoolStudent({
+        schoolId: activeSchool.id,
+        ...payload,
+        createdByUid: user.uid,
+      });
+      showToast(`បានបន្ថែមសិស្ស ${payload.name} រួចរាល់។`);
+    }
+    await refreshSchoolData(activeSchool.id, false);
+  };
+
+  const handleImportExcelStudents = async (
+    classId: string,
+    imported: Omit<Student, 'id'>[]
+  ) => {
+    if (!activeSchool) return;
+    let addedCount = 0;
+    for (const s of imported) {
+      await createSchoolStudent({
+        schoolId: activeSchool.id,
+        classId,
+        name: s.name,
+        gender: s.gender,
+        dob: s.dob || '',
+        studentCode: s.studentCode || '',
+        guardianName: s.fatherName || s.motherName || '',
+        createdByUid: user.uid,
+      });
+      addedCount++;
+    }
+    await refreshSchoolData(activeSchool.id, false);
+    showToast(`បាននាំចូលសិស្សចំនួន ${toKhmerDigits(addedCount)} នាក់រួចរាល់។`);
+  };
+
+  const handleConfirmTransferStudent = async (params: {
+    student: ResolvedClassStudent;
+    targetClass: SchoolClassRecord;
+    carryHistory: boolean;
+  }) => {
+    if (!activeSchool) return;
+    const { student, targetClass, carryHistory } = params;
+    const carriedAtt = carryHistory ? student.attendanceByMonth : {};
+    const carriedScores = carryHistory ? student.monthlyScoresByMonth : {};
+
+    if (student.principalRecord) {
+      await updateSchoolStudent(activeSchool.id, student.principalRecord.id, {
+        classId: targetClass.id,
+        carriedAttendanceByMonth: carriedAtt,
+        carriedMonthlyScoresByMonth: carriedScores,
+      });
+    } else {
+      // Archive reference in old class and create transferred record in new class
+      await createSchoolStudent({
+        schoolId: activeSchool.id,
+        classId: student.classId,
+        customId: student.id,
+        name: student.name,
+        gender: student.gender,
+        dob: student.dob,
+        guardianName: student.guardianName,
+        guardianPhone: student.guardianPhone,
+        photoDataUrl: student.photoDataUrl,
+        createdByUid: user.uid,
+      }).then((rec) =>
+        updateSchoolStudent(activeSchool.id, rec.id, {
+          archived: true,
+          archivedAtMs: Date.now(),
+        })
+      );
+      await createSchoolStudent({
+        schoolId: activeSchool.id,
+        classId: targetClass.id,
+        name: student.name,
+        gender: student.gender,
+        dob: student.dob,
+        studentCode: student.studentCode,
+        guardianName: student.guardianName,
+        guardianPhone: student.guardianPhone,
+        photoDataUrl: student.photoDataUrl,
+        carriedAttendanceByMonth: carriedAtt,
+        carriedMonthlyScoresByMonth: carriedScores,
+        createdByUid: user.uid,
+      });
+    }
+
+    await refreshSchoolData(activeSchool.id, false);
+    showToast(`បានផ្ទេរ ${student.name} ទៅ ${targetClass.name} រួចរាល់។`);
+  };
+
+  const handleConfirmRemoveStudent = async (params: {
+    student: ResolvedClassStudent;
+    mode: 'archive' | 'permanent';
+  }) => {
+    if (!activeSchool) return;
+    const { student, mode } = params;
+
+    if (student.principalRecord) {
+      if (mode === 'permanent' && student.source === 'principal') {
+        await deleteSchoolStudent(activeSchool.id, student.principalRecord.id);
+      } else {
+        await updateSchoolStudent(activeSchool.id, student.principalRecord.id, {
+          archived: true,
+          archivedAtMs: Date.now(),
+        });
+      }
+    } else {
+      // Create archived tombstone record so the teacher's live gradebook student is hidden from class
+      const rec = await createSchoolStudent({
+        schoolId: activeSchool.id,
+        classId: student.classId,
+        customId: student.id,
+        name: student.name,
+        gender: student.gender,
+        dob: student.dob,
+        studentCode: student.studentCode,
+        guardianName: student.guardianName,
+        guardianPhone: student.guardianPhone,
+        photoDataUrl: student.photoDataUrl,
+        createdByUid: user.uid,
+      });
+      await updateSchoolStudent(activeSchool.id, rec.id, {
+        archived: true,
+        archivedAtMs: Date.now(),
+      });
+    }
+
+    await refreshSchoolData(activeSchool.id, false);
+    showToast(
+      mode === 'archive'
+        ? `បានរក្សា ${student.name} ទុកក្នុងបណ្ណសារ។`
+        : `បានលុប ${student.name} ចេញពីថ្នាក់រួចរាល់។`
+    );
+  };
+
+  const handleCreateTask = async (payload: {
+    title: string;
+    taskType: any;
+    targetScope: any;
+    targetGrades: number[];
+    targetTeacherUids: string[];
+    dueDate: string;
+    dueTime: string;
+    description: string;
+    notifyImmediately: boolean;
+    remindBefore1Day: boolean;
+  }) => {
+    if (!activeSchool) return;
+    const syntheticTask: SchoolTaskRecord = {
+      id: 'temp',
+      schoolId: activeSchool.id,
+      ...payload,
+      completedTeacherUids: [],
+      status: 'active',
+      createdByUid: user.uid,
+      createdAtMs: Date.now(),
+      updatedAtMs: Date.now(),
+    };
+    const targetTeachers = resolveTaskTargetTeachers(
+      syntheticTask,
+      teachers,
+      classes
+    );
+
+    await createSchoolTask({
+      schoolId: activeSchool.id,
+      ...payload,
+      createdByUid: user.uid,
+      senderName: principalDisplayName,
+      resolvedTargetTeachers: targetTeachers,
+    });
+
+    void appendAuditLog({
+      actorUid: user.uid,
+      actorName: principalDisplayName,
+      actorEmail: user.email || '',
+      action: 'create_task',
+      targetLabel: payload.title,
+      details: `ចាត់ការងារទៅគ្រូ ${targetTeachers.length} នាក់`,
+    });
+
+    await refreshSchoolData(activeSchool.id, false);
+    showToast('បានចាត់ការងារថ្មីជូនគ្រូបង្រៀនរួចរាល់!');
+  };
+
+  const handleUpdateTaskProgress = async (
+    taskId: string,
+    completedTeacherUids: string[],
+    status: 'active' | 'completed'
+  ) => {
+    if (!activeSchool) return;
+    await updateSchoolTaskProgress(activeSchool.id, taskId, {
+      completedTeacherUids,
+      status,
+    });
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === taskId ? { ...t, completedTeacherUids, status } : t
+      )
+    );
+    setReviewingTask((prev) =>
+      prev && prev.id === taskId
+        ? { ...prev, completedTeacherUids, status }
+        : prev
+    );
+  };
+
+  const handleSendTaskReminder = async (
+    task: SchoolTaskRecord,
+    pendingTeachers: TeacherDirectoryEntry[]
+  ) => {
+    for (const t of pendingTeachers.slice(0, 40)) {
+      await createAnnouncement({
+        title: `រំលឹកការងារ៖ ${task.title}`,
+        message: `សូមជួយបំពេញការងារ "${task.title}" មុនថ្ងៃកំណត់ ${task.dueDate} ម៉ោង ${task.dueTime}។`,
+        priority: 'important',
+        targetScope: 'user',
+        targetUid: t.uid,
+        targetName: t.displayName,
+        senderUid: user.uid,
+        senderName: principalDisplayName,
+      });
+    }
+    showToast(
+      `បានផ្ញើសាររំលឹកទៅគ្រូ ${toKhmerDigits(pendingTeachers.length)} នាក់រួចរាល់។`
+    );
+  };
+
+  const handleDeleteTask = async (taskId: string) => {
+    if (!activeSchool) return;
+    await deleteSchoolTask(activeSchool.id, taskId);
+    setTasks((prev) => prev.filter((t) => t.id !== taskId));
+    showToast('បានលុបការងាររួចរាល់។');
+  };
+
+  const handleSendDirectNotify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!notifyTarget || !notifyTitle.trim() || !notifyMessage.trim()) return;
+    setIsSendingNotify(true);
+    try {
+      await createAnnouncement({
+        title: notifyTitle.trim(),
+        message: notifyMessage.trim(),
+        priority: 'important',
+        targetScope: 'user',
+        targetUid: notifyTarget.uid,
+        targetName: notifyTarget.name,
+        senderUid: user.uid,
+        senderName: principalDisplayName,
+      });
+      setNotifyTarget(null);
+      setNotifyTitle('');
+      setNotifyMessage('');
+      showToast(`បានផ្ញើសារជូនដំណឹងទៅកាន់ ${notifyTarget.name} រួចរាល់។`);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'មិនអាចផ្ញើសារជូនដំណឹងបានទេ។'
+      );
+    } finally {
+      setIsSendingNotify(false);
+    }
+  };
+
+  const handleCreateSchool = async (name: string, code: string) => {
+    const created = await createPrincipalSchoolAndBind({
+      uid: user.uid,
+      schoolName: name,
+      schoolCode: code,
+    });
+    await refreshSchoolData(created.id, false);
+    showToast(`បានបង្កើតសាលា "${created.name}" រួចរាល់!`);
+  };
+
+  const khmerDateInfo = useMemo(() => formatKhmerOfficialDate(new Date()), []);
+  const academicYearDisplay =
+    classes[0]?.academicYear || defaultAcademicYear || '2026-2027';
+
+  return (
+    <div className="min-h-screen w-full max-w-full overflow-x-clip app-canvas text-slate-900 dark:text-slate-100 pb-24 lg:pb-0 flex flex-col">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 w-full h-14 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 shadow-[0_1px_12px_-4px_rgba(15,23,42,0.06)]">
+        <div className="w-full h-full px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+          {/* Brand Logo */}
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedClassId(null);
+              setActiveTab('overview');
+            }}
+            className="min-w-0 flex items-center gap-2 sm:gap-2.5 text-sm sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap text-left cursor-pointer"
+          >
+            <img
+              src="/assets/aistudio/Gemini_Generated_Image_32m1mh32m1mh32m1_fc5b9cee.jpg"
+              alt="School Digital"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover ring-1 ring-slate-200/90 dark:ring-slate-700 shadow-xs shrink-0"
+            />
+            <span className="truncate">School Digital</span>
+          </button>
+
+          {/* Right Controls */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Role Switcher Badge ("នាយកសាលា" matching PDF Page 1) */}
+            <div ref={roleSwitchRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setRoleSwitchOpen((v) => !v)}
+                className="min-h-[36px] px-2.5 sm:px-3 rounded-xl border border-amber-300/90 dark:border-amber-700/80 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <span>នាយកសាលា</span>
+                <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+              </button>
+
+              {roleSwitchOpen && (
+                <div className="absolute right-0 mt-1.5 w-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-1.5 z-50 space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => setRoleSwitchOpen(false)}
+                    className="w-full min-h-[40px] px-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 text-xs font-bold flex items-center justify-between cursor-pointer"
+                  >
+                    <span>ផ្ទាំងនាយកសាលា</span>
+                    <Check className="w-4 h-4 text-amber-600" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRoleSwitchOpen(false);
+                      onSwitchWorkspaceMode('teacher');
+                    }}
+                    className="w-full min-h-[40px] px-3 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-2 cursor-pointer"
+                  >
+                    <BookOpen className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <span>ប្តូរទៅផ្ទាំងគ្រូបង្រៀន</span>
+                  </button>
+                  {isSystemAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRoleSwitchOpen(false);
+                        onSwitchWorkspaceMode('admin');
+                      }}
+                      className="w-full min-h-[40px] px-3 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-2 cursor-pointer"
+                    >
+                      <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                      <span>បើកផ្ទាំង Admin</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void refreshSchoolData(activeSchool?.id, true)}
+              disabled={isRefreshing}
+              title="ផ្ទុកទិន្នន័យឡើងវិញ"
+              aria-label="ផ្ទុកទិន្នន័យឡើងវិញ"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
+            >
+              <RefreshCw
+                className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`}
+              />
+            </button>
+
+            <NotificationBell
+              user={user}
+              userProfile={userProfile}
+              isAdmin={isAdmin}
+            />
+
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={
+                themeMode === 'dark' ? 'ប្តូរទៅរចនាបថភ្លឺ' : 'ប្តូរទៅរចនាបថងងឹត'
+              }
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-700 dark:text-amber-300 flex items-center justify-center cursor-pointer"
+            >
+              {themeMode === 'dark' ? (
+                <Sun className="w-4.5 h-4.5" />
+              ) : (
+                <Moon className="w-4.5 h-4.5" />
+              )}
+            </button>
+
+            <UserProfileMenu
+              user={user}
+              hasToken={hasToken}
+              autoSaveState={autoSaveState}
+              isAdmin={isAdmin}
+              canOpenAdminPanel={isSystemAdmin}
+              workspaceMode="principal"
+              onSwitchWorkspaceMode={onSwitchWorkspaceMode}
+              onEditProfile={onEditProfile}
+              onOpenSchoolInfo={onOpenSchoolInfo}
+              onOpenAccountInfo={onOpenAccountSheets}
+              onSignOut={onSignOut}
+            />
+          </div>
+        </div>
+      </header>
+
+      {/* Main Workspace Shell */}
+      <div className="flex-1 w-full min-w-0 flex">
+        {/* Desktop Left Sidebar */}
+        <aside
+          aria-label="ម៉ឺនុយនាយកសាលា"
+          className="hidden lg:flex flex-col w-60 xl:w-64 shrink-0 sticky top-14 h-[calc(100vh-3.5rem)] bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-r border-slate-200/80 dark:border-slate-800 px-3.5 py-5 justify-between overflow-y-auto"
+        >
+          <div className="space-y-1.5">
+            <div className="px-3 pb-2 text-xs font-semibold text-slate-400 dark:text-slate-500">
+              ការគ្រប់គ្រងសាលារៀន
+            </div>
+            <nav className="space-y-1.5">
+              {(
+                [
+                  {
+                    key: 'overview',
+                    label: 'ទិដ្ឋភាព',
+                    Icon: LayoutGrid,
+                  },
+                  {
+                    key: 'classes',
+                    label: 'ថ្នាក់',
+                    Icon: Home,
+                  },
+                  {
+                    key: 'directory',
+                    label: 'គ្រូ/សិស្ស',
+                    Icon: Users,
+                  },
+                  {
+                    key: 'tasks',
+                    label: 'ការងារ',
+                    Icon: ClipboardCheck,
+                  },
+                ] as Array<{
+                  key: PrincipalTabKey;
+                  label: string;
+                  Icon: React.ComponentType<{ className?: string }>;
+                }>
+              ).map(({ key, label, Icon }) => {
+                const active = activeTab === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setSelectedClassId(null);
+                      setActiveTab(key);
+                    }}
+                    className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-3 text-sm transition-all cursor-pointer text-left ${
+                      active
+                        ? 'bg-blue-50 dark:bg-blue-950/60 text-[#0F4C81] dark:text-blue-300 font-bold shadow-[inset_0_0_0_1px_rgba(15,76,129,0.2)]'
+                        : 'text-slate-600 dark:text-slate-300 font-medium hover:bg-slate-100/80 dark:hover:bg-slate-800/80'
+                    }`}
+                  >
+                    <span
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                        active
+                          ? 'bg-blue-100 dark:bg-blue-900/70 text-[#0F4C81] dark:text-blue-300'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      <Icon className="w-4.5 h-4.5" />
+                    </span>
+                    <span className="truncate">{label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            {activeSchool && (
+              <div className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70">
+                <div className="text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+                  សាលារៀនបច្ចុប្បន្ន
+                </div>
+                <div className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate mt-0.5">
+                  {activeSchool.name}
+                </div>
+                <div className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 mt-0.5">
+                  កូដ៖ {activeSchool.code}
+                </div>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => onSwitchWorkspaceMode('teacher')}
+              className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <BookOpen className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <span>ត្រឡប់ទៅផ្ទាំងគ្រូ</span>
+            </button>
+          </div>
+        </aside>
+
+        {/* Main Content Canvas */}
+        <main className="flex-1 min-w-0 px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
+          <div className="max-w-4xl mx-auto space-y-5">
+            {toastMsg && (
+              <div className="fixed top-16 right-4 z-50 px-4 py-3 rounded-2xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-semibold shadow-xl border border-slate-700 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>{toastMsg}</span>
+              </div>
+            )}
+
+            {errorMsg && (
+              <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-xs font-medium text-rose-700 dark:text-rose-200 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setErrorMsg(null)}
+                  className="p-1 hover:bg-rose-100 dark:hover:bg-rose-900 rounded-lg cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            {isLoading ? (
+              <div className="py-20 flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400">
+                <Loader2 className="w-8 h-8 animate-spin text-[#0F4C81] dark:text-blue-400" />
+                <span className="text-sm font-medium">កំពុងផ្ទុកទិន្នន័យសាលា...</span>
+              </div>
+            ) : !activeSchool ? (
+              <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-8 text-center space-y-4 shadow-xs">
+                <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-[#0F4C81] dark:text-blue-400 flex items-center justify-center mx-auto">
+                  <School className="w-7 h-7" />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                    មិនទាន់មានសាលារៀនភ្ជាប់ជាមួយគណនីនេះទេ
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                    បង្កើតព័ត៌មានសាលារៀនរបស់អ្នក ដើម្បីចាប់ផ្តើមគ្រប់គ្រងថ្នាក់ គ្រូបង្រៀន សិស្ស និងការងារប្រចាំថ្ងៃ។
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCreateSchoolOpen(true)}
+                  className="min-h-[44px] px-5 rounded-xl bg-[#0F4C81] hover:bg-[#0c3c66] text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>បង្កើតសាលារៀនថ្មី</span>
+                </button>
+              </div>
+            ) : selectedClassSummary ? (
+              /* CLASS DETAIL VIEW (Page 2 & Page 3 of PDF) */
+              <PrincipalClassDetailView
+                summary={selectedClassSummary}
+                onBack={() => setSelectedClassId(null)}
+                onOpenAddStudent={(classId) => {
+                  setEditingStudent(null);
+                  setStudentDefaultClassId(classId);
+                  setStudentModalOpen(true);
+                }}
+                onOpenEditStudent={(stu) => {
+                  setEditingStudent(stu);
+                  setStudentDefaultClassId(stu.classId);
+                  setStudentModalOpen(true);
+                }}
+                onOpenTransferStudent={(stu) => setTransferStudent(stu)}
+                onOpenRemoveStudent={(stu) => setRemoveStudent(stu)}
+                onOpenEditClass={(cls) => {
+                  setEditingClass(cls);
+                  setClassModalOpen(true);
+                }}
+                onOpenAssignTeacher={(cls) => setAssignTeacherClass(cls)}
+                onToggleClassStatus={handleToggleClassStatus}
+                onDeleteClass={handleDeleteClass}
+                onNotifyTeacher={(uid, name) => {
+                  setNotifyTarget({ uid, name });
+                  setNotifyTitle('');
+                  setNotifyMessage('');
+                }}
+              />
+            ) : (
+              <>
+                {/* =================================================== */}
+                {/* TAB 1: OVERVIEW (ទិដ្ឋភាព — PDF Page 1 Screen 1)   */}
+                {/* =================================================== */}
+                {activeTab === 'overview' && (
+                  <div className="space-y-5">
+                    {/* School Header Card (Deep Navy Blue matching PDF) */}
+                    <div className="rounded-3xl bg-gradient-to-br from-[#0F4C81] to-[#135C9B] dark:from-[#0c2352] dark:to-[#133b80] text-white p-5 sm:p-6 shadow-md space-y-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-blue-100/90">
+                            សួស្តី {principalDisplayName}
+                          </div>
+                          <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight mt-0.5 leading-snug">
+                            {activeSchool.name}
+                          </h1>
+                          <p className="text-xs text-blue-100/85 mt-1 font-mono-num">
+                            ឆ្នាំសិក្សា {toKhmerDigits(academicYearDisplay)} ·{' '}
+                            {khmerDateInfo.solarLine}
+                          </p>
+                        </div>
+
+                        {isSystemAdmin && schools.length > 0 && (
+                          <div className="flex items-center gap-2">
+                            <select
+                              value={activeSchool.id}
+                              onChange={(e) => handleSelectSchool(e.target.value)}
+                              aria-label="ជ្រើសរើសសាលារៀន"
+                              className="min-h-[36px] px-3 rounded-xl bg-white/15 hover:bg-white/20 text-white text-xs font-semibold border border-white/25 focus:outline-none cursor-pointer"
+                            >
+                              {schools.map((s) => (
+                                <option
+                                  key={s.id}
+                                  value={s.id}
+                                  className="text-slate-900 bg-white"
+                                >
+                                  {s.name}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => setCreateSchoolOpen(true)}
+                              title="បន្ថែមសាលារៀនថ្មី"
+                              className="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 flex items-center justify-center cursor-pointer"
+                            >
+                              <Plus className="w-4 h-4" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 4 KPI Stat Cards inside white/elevated surface */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('classes')}
+                          className="bg-white dark:bg-slate-900 text-left rounded-2xl p-3.5 shadow-xs hover:shadow-md transition-shadow flex items-center gap-3 cursor-pointer"
+                        >
+                          <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/70 text-[#0F4C81] dark:text-blue-400 flex items-center justify-center shrink-0">
+                            <Building2 className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <div className="text-lg sm:text-xl font-extrabold font-mono-num text-slate-900 dark:text-slate-100">
+                              {overviewStats.totalClasses}
+                            </div>
+                            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                              ថ្នាក់
+                            </div>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDirectoryMode('teachers');
+                            setActiveTab('directory');
+                          }}
+                          className="bg-white dark:bg-slate-900 text-left rounded-2xl p-3.5 shadow-xs hover:shadow-md transition-shadow flex items-center gap-3 cursor-pointer"
+                        >
+                          <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                            <Users className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <div className="text-lg sm:text-xl font-extrabold font-mono-num text-slate-900 dark:text-slate-100">
+                              {overviewStats.totalTeachers}
+                            </div>
+                            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                              គ្រូបង្រៀន
+                            </div>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDirectoryMode('students');
+                            setActiveTab('directory');
+                          }}
+                          className="bg-white dark:bg-slate-900 text-left rounded-2xl p-3.5 shadow-xs hover:shadow-md transition-shadow flex items-center gap-3 cursor-pointer"
+                        >
+                          <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0">
+                            <GraduationCap className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <div className="text-lg sm:text-xl font-extrabold font-mono-num text-slate-900 dark:text-slate-100">
+                              {overviewStats.totalStudents.toLocaleString('en-US')}
+                            </div>
+                            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                              សិស្ស
+                            </div>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('classes')}
+                          className="bg-white dark:bg-slate-900 text-left rounded-2xl p-3.5 shadow-xs hover:shadow-md transition-shadow flex items-center gap-3 cursor-pointer"
+                        >
+                          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                            <Check className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <div className="text-lg sm:text-xl font-extrabold font-mono-num text-emerald-600 dark:text-emerald-400">
+                              {overviewStats.todayAttendancePercent}%
+                            </div>
+                            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                              វត្តមានថ្ងៃនេះ
+                            </div>
+                          </div>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Needs Attention Section ("ត្រូវការយកចិត្តទុកដាក់") */}
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                          ត្រូវការយកចិត្តទុកដាក់
+                        </h2>
+                        <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 text-xs font-bold font-mono-num">
+                          {overviewStats.attentionCount}
+                        </span>
+                      </div>
+
+                      {overviewStats.attentionCount === 0 ? (
+                        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 flex items-center gap-3">
+                          <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                          <span className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300">
+                            ល្អប្រសើរ! មិនមានថ្នាក់ ឬការងារបន្ទាន់ដែលត្រូវតាមដាននៅពេលនេះទេ។
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {overviewStats.classesMissingAttendance.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('classes')}
+                              className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex items-center justify-between gap-3 hover:border-amber-300 dark:hover:border-amber-700 transition-colors text-left cursor-pointer"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/70 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                                  <Clock className="w-4.5 h-4.5" />
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                    {toKhmerDigits(
+                                      overviewStats.classesMissingAttendance.length
+                                    )}{' '}
+                                    ថ្នាក់មិនទាន់ចុះវត្តមាន
+                                  </div>
+                                  <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                    {overviewStats.classesMissingAttendance
+                                      .slice(0, 3)
+                                      .map((c) => c.classRecord.name)
+                                      .join(', ')}
+                                    {overviewStats.classesMissingAttendance.length > 3
+                                      ? '...'
+                                      : ''}
+                                  </div>
+                                </div>
+                              </div>
+                              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                            </button>
+                          )}
+
+                          {overviewStats.teachersMissingScores.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDirectoryMode('teachers');
+                                setTeacherStatusFilter('no_scores');
+                                setActiveTab('directory');
+                              }}
+                              className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex items-center justify-between gap-3 hover:border-rose-300 dark:hover:border-rose-700 transition-colors text-left cursor-pointer"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                                  <FileText className="w-4.5 h-4.5" />
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                    {toKhmerDigits(
+                                      overviewStats.teachersMissingScores.length
+                                    )}{' '}
+                                    គ្រូមិនទាន់បញ្ចូលពិន្ទុខែ
+                                  </div>
+                                  <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                    {overviewStats.teachersMissingScores
+                                      .slice(0, 3)
+                                      .map((t) => t.entry.displayName)
+                                      .join(', ')}
+                                  </div>
+                                </div>
+                              </div>
+                              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                            </button>
+                          )}
+
+                          {overviewStats.overdueTasks.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTaskStatusFilter('overdue');
+                                setActiveTab('tasks');
+                              }}
+                              className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex items-center justify-between gap-3 hover:border-rose-300 transition-colors text-left cursor-pointer"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                                  <AlertTriangle className="w-4.5 h-4.5" />
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                    {toKhmerDigits(overviewStats.overdueTasks.length)}{' '}
+                                    ការងារហួសថ្ងៃកំណត់
+                                  </div>
+                                  <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                    {overviewStats.overdueTasks[0]?.title}
+                                  </div>
+                                </div>
+                              </div>
+                              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                            </button>
+                          )}
+
+                          {overviewStats.pendingApprovals.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => onSwitchWorkspaceMode('admin')}
+                              className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex items-center justify-between gap-3 hover:border-blue-300 transition-colors text-left cursor-pointer"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                                  <UserPlus className="w-4.5 h-4.5" />
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                    {toKhmerDigits(
+                                      overviewStats.pendingApprovals.length
+                                    )}{' '}
+                                    សំណើគ្រូថ្មីរង់ចាំអនុម័ត
+                                  </div>
+                                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                                    សូមពិនិត្យ និងអនុម័តគណនី
+                                  </div>
+                                </div>
+                              </div>
+                              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Daily Attendance Progress by Class ("វត្តមានតាមថ្នាក់ថ្ងៃនេះ") */}
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                          វត្តមានតាមថ្នាក់ថ្ងៃនេះ
+                        </h2>
+                        {activeClassSummaries.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('classes')}
+                            className="text-xs font-bold text-[#0F4C81] dark:text-blue-400 hover:underline cursor-pointer"
+                          >
+                            មើលទាំងអស់ ›
+                          </button>
+                        )}
+                      </div>
+
+                      {activeClassSummaries.length === 0 ? (
+                        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6 text-center space-y-3">
+                          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                            មិនទាន់មានថ្នាក់រៀននៅក្នុងសាលានេះទេ។
+                          </p>
+                          <div className="flex flex-wrap items-center justify-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingClass(null);
+                                setClassModalOpen(true);
+                              }}
+                              className="min-h-[40px] px-4 rounded-xl bg-[#0F4C81] hover:bg-[#0c3c66] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Plus className="w-4 h-4" />
+                              <span>បន្ថែមថ្នាក់ដំបូង</span>
+                            </button>
+                            {unlinkedTeachersWithClass.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => void handleSyncClassesFromTeachers()}
+                                className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                              >
+                                ទាញថ្នាក់ពីគ្រូ ({toKhmerDigits(unlinkedTeachersWithClass.length)})
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3.5 shadow-xs">
+                          {activeClassSummaries.map((cs) => {
+                            const pct = cs.todayAttendanceRecorded
+                              ? cs.todayPresentPercent
+                              : 0;
+                            const barColor = !cs.todayAttendanceRecorded
+                              ? 'bg-slate-300 dark:bg-slate-700'
+                              : pct >= 90
+                              ? 'bg-emerald-500'
+                              : pct >= 80
+                              ? 'bg-[#0EA5E9]'
+                              : 'bg-amber-500';
+                            return (
+                              <button
+                                key={cs.classRecord.id}
+                                type="button"
+                                onClick={() => {
+                                  setActiveTab('classes');
+                                  setSelectedClassId(cs.classRecord.id);
+                                }}
+                                className="w-full flex items-center gap-3 text-left group cursor-pointer"
+                              >
+                                <span className="w-28 sm:w-36 text-xs font-bold text-slate-700 dark:text-slate-200 truncate group-hover:text-[#0F4C81] dark:group-hover:text-blue-400">
+                                  {cs.classRecord.name}
+                                </span>
+                                <div className="flex-1 h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                                  <div
+                                    className={`h-full rounded-full transition-all ${barColor}`}
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                                <span className="w-10 text-right text-xs font-bold font-mono-num text-slate-700 dark:text-slate-200">
+                                  {pct}%
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* =================================================== */}
+                {/* TAB 2: CLASSES (ថ្នាក់រៀន — PDF Page 1 Screen 2)     */}
+                {/* =================================================== */}
+                {activeTab === 'classes' && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h1 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
+                        ថ្នាក់រៀន
+                      </h1>
+                      <div className="flex items-center gap-2">
+                        {unlinkedTeachersWithClass.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => void handleSyncClassesFromTeachers()}
+                            className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
+                          >
+                            ទាញពីគ្រូ ({toKhmerDigits(unlinkedTeachersWithClass.length)})
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingClass(null);
+                            setClassModalOpen(true);
+                          }}
+                          className="min-h-[40px] px-3.5 rounded-xl bg-[#0F4C81] hover:bg-[#0c3c66] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>បន្ថែមថ្នាក់</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Search */}
+                    <div className="relative">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={classSearch}
+                        onChange={(e) => setClassSearch(e.target.value)}
+                        placeholder="ស្វែងរកថ្នាក់ ឬគ្រូ..."
+                        className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
+                    </div>
+
+                    {/* Grade Filter Chips */}
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                      {(
+                        [
+                          { key: 'all', label: `ទាំងអស់ ${classSummaries.length}` },
+                          { key: '1-2', label: 'ថ្នាក់ទី ១-២' },
+                          { key: '3-4', label: 'ថ្នាក់ទី ៣-៤' },
+                          { key: '5-6', label: 'ថ្នាក់ទី ៥-៦' },
+                        ] as Array<{ key: ClassGradeFilter; label: string }>
+                      ).map((chip) => {
+                        const active = classGradeFilter === chip.key;
+                        return (
+                          <button
+                            key={chip.key}
+                            type="button"
+                            onClick={() => setClassGradeFilter(chip.key)}
+                            className={`min-h-[36px] px-3.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                              active
+                                ? 'bg-[#0F4C81] text-white shadow-xs'
+                                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            {chip.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {filteredClasses.length === 0 ? (
+                      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-8 text-center space-y-3">
+                        <School className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />
+                        <div className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                          {classes.length === 0
+                            ? 'មិនទាន់មានថ្នាក់រៀនទេ'
+                            : 'រកមិនឃើញថ្នាក់ដែលត្រូវនឹងការស្វែងរក'}
+                        </div>
+                        {classes.length === 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingClass(null);
+                              setClassModalOpen(true);
+                            }}
+                            className="min-h-[40px] px-4 rounded-xl bg-[#0F4C81] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Plus className="w-4 h-4" />
+                            <span>បង្កើតថ្នាក់រៀនថ្មី</span>
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {filteredClasses.map((cs) => {
+                          const cls = cs.classRecord;
+                          const teacherName =
+                            cs.teacher?.displayName ||
+                            cls.teacherName ||
+                            'មិនទាន់កំណត់គ្រូ';
+                          return (
+                            <button
+                              key={cls.id}
+                              type="button"
+                              onClick={() => setSelectedClassId(cls.id)}
+                              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 flex items-center justify-between gap-3.5 hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-sm transition-all text-left cursor-pointer"
+                            >
+                              <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                                {renderClassProgressRing(
+                                  cs.todayPresentPercent,
+                                  cs.todayAttendanceRecorded
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+                                    {cls.name}
+                                  </div>
+                                  <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5 font-mono-num">
+                                    គ្រូ {teacherName} · {toKhmerDigits(cs.totalStudents)} សិស្ស
+                                  </div>
+                                  <div className="mt-1.5">
+                                    <span
+                                      className={`inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                        cls.status === 'closed'
+                                          ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                                          : cs.todayAttendanceRecorded
+                                          ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                          : 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
+                                      }`}
+                                    >
+                                      {cls.status === 'closed'
+                                        ? 'បានបិទ'
+                                        : cs.todayAttendanceRecorded
+                                        ? 'បានចុះវត្តមាន'
+                                        : 'មិនទាន់ចុះវត្តមាន'}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                              <ChevronRight className="w-4.5 h-4.5 text-slate-400 shrink-0" />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* =================================================== */}
+                {/* TAB 3: TEACHERS & STUDENTS (គ្រូ/សិស្ស — PDF P1 S3) */}
+                {/* =================================================== */}
+                {activeTab === 'directory' && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h1 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
+                        គ្រូ និងសិស្ស
+                      </h1>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (directoryMode === 'students') {
+                            if (classes.length === 0) {
+                              setEditingClass(null);
+                              setClassModalOpen(true);
+                              showToast('សូមបង្កើតថ្នាក់រៀនជាមុនសិន។');
+                              return;
+                            }
+                            setEditingStudent(null);
+                            setStudentDefaultClassId(classes[0].id);
+                            setStudentModalOpen(true);
+                          } else {
+                            onSwitchWorkspaceMode('admin');
+                          }
+                        }}
+                        className="min-h-[40px] px-3.5 rounded-xl bg-[#0F4C81] hover:bg-[#0c3c66] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>បន្ថែម</span>
+                      </button>
+                    </div>
+
+                    {/* Segmented Toggle */}
+                    <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700">
+                      <button
+                        type="button"
+                        onClick={() => setDirectoryMode('teachers')}
+                        className={`min-h-[40px] rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                          directoryMode === 'teachers'
+                            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                        }`}
+                      >
+                        គ្រូបង្រៀន {teacherRows.length}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDirectoryMode('students')}
+                        className={`min-h-[40px] rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                          directoryMode === 'students'
+                            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                        }`}
+                      >
+                        សិស្ស {allStudents.length.toLocaleString('en-US')}
+                      </button>
+                    </div>
+
+                    {/* Search */}
+                    <div className="relative">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={directorySearch}
+                        onChange={(e) => setDirectorySearch(e.target.value)}
+                        placeholder={
+                          directoryMode === 'teachers'
+                            ? 'ស្វែងរកឈ្មោះគ្រូ...'
+                            : 'ស្វែងរកឈ្មោះសិស្ស ឬថ្នាក់...'
+                        }
+                        className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
+                    </div>
+
+                    {directoryMode === 'teachers' ? (
+                      <>
+                        {/* Teacher Filter Chips */}
+                        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                          {(
+                            [
+                              { key: 'all', label: 'ទាំងអស់' },
+                              {
+                                key: 'no_attendance',
+                                label: `មិនទាន់ចុះវត្តមាន ${
+                                  teacherRows.filter((t) => !t.attendanceRecordedToday)
+                                    .length
+                                }`,
+                              },
+                              {
+                                key: 'no_scores',
+                                label: `មិនទាន់បញ្ចូលពិន្ទុ ${
+                                  teacherRows.filter((t) => !t.scoresEnteredThisMonth)
+                                    .length
+                                }`,
+                              },
+                            ] as Array<{ key: TeacherStatusFilter; label: string }>
+                          ).map((chip) => {
+                            const active = teacherStatusFilter === chip.key;
+                            return (
+                              <button
+                                key={chip.key}
+                                type="button"
+                                onClick={() => setTeacherStatusFilter(chip.key)}
+                                className={`min-h-[36px] px-3.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                                  active
+                                    ? 'bg-[#0F4C81] text-white shadow-xs'
+                                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                                }`}
+                              >
+                                {chip.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {filteredTeachers.length === 0 ? (
+                          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-8 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                            {teacherRows.length === 0
+                              ? 'មិនទាន់មានគ្រូបង្រៀននៅក្នុងសាលានេះទេ។'
+                              : 'រកមិនឃើញគ្រូបង្រៀនដែលត្រូវនឹងលក្ខខណ្ឌនេះទេ។'}
+                          </div>
+                        ) : (
+                          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+                            {filteredTeachers.map((tr) => {
+                              const initial =
+                                tr.entry.displayName.trim().charAt(0).toUpperCase() ||
+                                'គ';
+                              const menuOpen = openRowMenuId === `t_${tr.entry.uid}`;
+                              return (
+                                <div
+                                  key={tr.entry.uid}
+                                  className="px-4 py-3.5 flex items-center justify-between gap-3 relative"
+                                >
+                                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                                    <div
+                                      className={`w-10 h-10 rounded-full font-bold text-sm flex items-center justify-center shrink-0 ${avatarToneFor(
+                                        tr.entry.uid
+                                      )}`}
+                                    >
+                                      {initial}
+                                    </div>
+                                    <div className="min-w-0">
+                                      <div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                                        {tr.entry.displayName}
+                                      </div>
+                                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                        {tr.primaryClassName}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+                                    <div className="flex flex-col items-center">
+                                      <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                                        វត្តមាន
+                                      </span>
+                                      <span
+                                        className={`w-6 h-6 mt-0.5 rounded-full flex items-center justify-center ${
+                                          tr.attendanceRecordedToday
+                                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400'
+                                            : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500'
+                                        }`}
+                                      >
+                                        {tr.attendanceRecordedToday ? (
+                                          <Check className="w-3.5 h-3.5" />
+                                        ) : (
+                                          <X className="w-3.5 h-3.5" />
+                                        )}
+                                      </span>
+                                    </div>
+
+                                    <div className="flex flex-col items-center">
+                                      <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                                        ពិន្ទុ
+                                      </span>
+                                      <span
+                                        className={`w-6 h-6 mt-0.5 rounded-full flex items-center justify-center ${
+                                          tr.scoresEnteredThisMonth
+                                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400'
+                                            : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500'
+                                        }`}
+                                      >
+                                        {tr.scoresEnteredThisMonth ? (
+                                          <Check className="w-3.5 h-3.5" />
+                                        ) : (
+                                          <X className="w-3.5 h-3.5" />
+                                        )}
+                                      </span>
+                                    </div>
+
+                                    <div className="relative">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setOpenRowMenuId(
+                                            menuOpen ? null : `t_${tr.entry.uid}`
+                                          )
+                                        }
+                                        className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                      >
+                                        <MoreVertical className="w-4 h-4" />
+                                      </button>
+                                      {menuOpen && (
+                                        <div className="absolute right-0 mt-1 w-48 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1 z-30">
+                                          {tr.assignedClasses[0] && (
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setOpenRowMenuId(null);
+                                                setActiveTab('classes');
+                                                setSelectedClassId(
+                                                  tr.assignedClasses[0].id
+                                                );
+                                              }}
+                                              className="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                                            >
+                                              <Home className="w-3.5 h-3.5" />
+                                              <span>មើលថ្នាក់រៀន</span>
+                                            </button>
+                                          )}
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setOpenRowMenuId(null);
+                                              setNotifyTarget({
+                                                uid: tr.entry.uid,
+                                                name: tr.entry.displayName,
+                                              });
+                                              setNotifyTitle('');
+                                              setNotifyMessage('');
+                                            }}
+                                            className="w-full px-3 py-2 text-left text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 flex items-center gap-2 cursor-pointer"
+                                          >
+                                            <MessageSquare className="w-3.5 h-3.5" />
+                                            <span>ផ្ញើសារជូនដំណឹង</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setOpenRowMenuId(null);
+                                              setTaskPreselectTeacherUid(
+                                                tr.entry.uid
+                                              );
+                                              setCreateTaskOpen(true);
+                                            }}
+                                            className="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                                          >
+                                            <ClipboardList className="w-3.5 h-3.5" />
+                                            <span>ចាត់ការងារថ្មី</span>
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        {/* Student Filter Chips */}
+                        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                          {(
+                            [
+                              { key: 'all', label: `ទាំងអស់ ${allStudents.length}` },
+                              {
+                                key: 'female',
+                                label: `ស្រី ${
+                                  allStudents.filter((s) => s.gender === 'ស្រី')
+                                    .length
+                                }`,
+                              },
+                              {
+                                key: 'male',
+                                label: `ប្រុស ${
+                                  allStudents.filter((s) => s.gender === 'ប្រុស')
+                                    .length
+                                }`,
+                              },
+                            ] as Array<{ key: StudentFilter; label: string }>
+                          ).map((chip) => {
+                            const active = studentFilter === chip.key;
+                            return (
+                              <button
+                                key={chip.key}
+                                type="button"
+                                onClick={() => setStudentFilter(chip.key)}
+                                className={`min-h-[36px] px-3.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                                  active
+                                    ? 'bg-[#0F4C81] text-white shadow-xs'
+                                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                                }`}
+                              >
+                                {chip.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {filteredStudents.length === 0 ? (
+                          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-8 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                            មិនទាន់មានទិន្នន័យសិស្ស
+                          </div>
+                        ) : (
+                          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+                            {filteredStudents.map((stu) => {
+                              const menuOpen =
+                                openRowMenuId === `s_${stu.classId}_${stu.id}`;
+                              return (
+                                <div
+                                  key={`${stu.classId}_${stu.id}`}
+                                  className="px-4 py-3 flex items-center justify-between gap-3 relative"
+                                >
+                                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                                    <StudentAvatar
+                                      name={stu.name}
+                                      gender={stu.gender}
+                                      photoUrl={stu.photoDataUrl}
+                                      size="md"
+                                    />
+                                    <div className="min-w-0">
+                                      <div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                                        {stu.name}
+                                      </div>
+                                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate font-mono-num">
+                                        {stu.className} · {stu.gender}
+                                        {stu.averageScore !== null
+                                          ? ` · មធ្យម ${stu.averageScore.toFixed(1)}`
+                                          : ''}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="relative shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setOpenRowMenuId(
+                                          menuOpen
+                                            ? null
+                                            : `s_${stu.classId}_${stu.id}`
+                                        )
+                                      }
+                                      className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                    >
+                                      <MoreVertical className="w-4 h-4" />
+                                    </button>
+                                    {menuOpen && (
+                                      <div className="absolute right-0 mt-1 w-44 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1 z-30">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setOpenRowMenuId(null);
+                                            setActiveTab('classes');
+                                            setSelectedClassId(stu.classId);
+                                          }}
+                                          className="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                                        >
+                                          <Home className="w-3.5 h-3.5" />
+                                          <span>មើលក្នុងថ្នាក់</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setOpenRowMenuId(null);
+                                            setEditingStudent(stu);
+                                            setStudentDefaultClassId(stu.classId);
+                                            setStudentModalOpen(true);
+                                          }}
+                                          className="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                                        >
+                                          <Pencil className="w-3.5 h-3.5" />
+                                          <span>កែព័ត៌មាន</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setOpenRowMenuId(null);
+                                            setTransferStudent(stu);
+                                          }}
+                                          className="w-full px-3 py-2 text-left text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 flex items-center gap-2 cursor-pointer"
+                                        >
+                                          <ArrowRightLeft className="w-3.5 h-3.5" />
+                                          <span>ផ្ទេរថ្នាក់</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setOpenRowMenuId(null);
+                                            setRemoveStudent(stu);
+                                          }}
+                                          className="w-full px-3 py-2 text-left text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-2 cursor-pointer"
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                          <span>លុបចេញពីថ្នាក់</span>
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {/* =================================================== */}
+                {/* TAB 4: TASKS (ការងាររបស់គ្រូ — PDF Page 1 Screen 4) */}
+                {/* =================================================== */}
+                {activeTab === 'tasks' && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h1 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
+                        ការងាររបស់គ្រូ
+                      </h1>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTaskPreselectTeacherUid(undefined);
+                          setCreateTaskOpen(true);
+                        }}
+                        className="min-h-[40px] px-3.5 rounded-xl bg-[#0F4C81] hover:bg-[#0c3c66] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>ចាត់ការងារ</span>
+                      </button>
+                    </div>
+
+                    {/* Status Filter Chips */}
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                      {(
+                        [
+                          { key: 'all', label: `ទាំងអស់ ${taskCounts.all}` },
+                          {
+                            key: 'active',
+                            label: `កំពុងដំណើរការ ${taskCounts.active}`,
+                          },
+                          { key: 'overdue', label: `ហួសកំណត់ ${taskCounts.overdue}` },
+                          {
+                            key: 'completed',
+                            label: `រួចរាល់ ${taskCounts.completed}`,
+                          },
+                        ] as Array<{ key: TaskStatusFilter; label: string }>
+                      ).map((chip) => {
+                        const active = taskStatusFilter === chip.key;
+                        return (
+                          <button
+                            key={chip.key}
+                            type="button"
+                            onClick={() => setTaskStatusFilter(chip.key)}
+                            className={`min-h-[36px] px-3.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                              active
+                                ? 'bg-[#0F4C81] text-white shadow-xs'
+                                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            {chip.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {filteredTasks.length === 0 ? (
+                      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-8 text-center space-y-3">
+                        <ClipboardList className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />
+                        <div className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                          {tasks.length === 0
+                            ? 'មិនទាន់មានការងារដែលបានចាត់ជូនគ្រូទេ'
+                            : 'គ្មានការងារក្នុងក្រុមនេះទេ'}
+                        </div>
+                        {tasks.length === 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTaskPreselectTeacherUid(undefined);
+                              setCreateTaskOpen(true);
+                            }}
+                            className="min-h-[40px] px-4 rounded-xl bg-[#0F4C81] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Plus className="w-4 h-4" />
+                            <span>ចាត់ការងារដំបូង</span>
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {filteredTasks.map(
+                          ({
+                            task,
+                            targets,
+                            completedCount,
+                            diffDays,
+                            isCompleted,
+                            isOverdue,
+                          }) => {
+                            const totalTargets = Math.max(targets.length, 0);
+                            const pct =
+                              totalTargets > 0
+                                ? Math.round((completedCount / totalTargets) * 100)
+                                : isCompleted
+                                ? 100
+                                : 0;
+
+                            const statusBadge = isCompleted
+                              ? {
+                                  label: 'រួចរាល់',
+                                  cls: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300',
+                                }
+                              : isOverdue
+                              ? {
+                                  label: `ហួសកំណត់ ${toKhmerDigits(
+                                    Math.abs(diffDays)
+                                  )} ថ្ងៃ`,
+                                  cls: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300',
+                                }
+                              : diffDays === 0
+                              ? {
+                                  label: 'កំណត់ថ្ងៃនេះ',
+                                  cls: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300',
+                                }
+                              : {
+                                  label: `កំណត់ ${toKhmerDigits(diffDays)} ថ្ងៃ`,
+                                  cls: 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300',
+                                };
+
+                            const barColor = isCompleted
+                              ? 'bg-emerald-500'
+                              : isOverdue
+                              ? 'bg-rose-500'
+                              : 'bg-[#0F4C81] dark:bg-blue-500';
+
+                            const targetSummary =
+                              task.targetScope === 'all'
+                                ? 'គ្រូបន្ទុកថ្នាក់ទាំងអស់'
+                                : task.targetScope === 'byClass'
+                                ? `ថ្នាក់ទី ${task.targetGrades
+                                    .map((g) => toKhmerDigits(g))
+                                    .join(', ')}`
+                                : targets.length > 0
+                                ? targets
+                                    .slice(0, 2)
+                                    .map((t) => t.displayName)
+                                    .join(', ') +
+                                  (targets.length > 2
+                                    ? ` +${toKhmerDigits(targets.length - 2)}`
+                                    : '')
+                                : 'គ្រូដែលបានជ្រើស';
+
+                            return (
+                              <div
+                                key={task.id}
+                                className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3 shadow-xs"
+                              >
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
+                                      {task.title}
+                                    </h3>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                                      {targetSummary}
+                                    </p>
+                                  </div>
+                                  <span
+                                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${statusBadge.cls}`}
+                                  >
+                                    {statusBadge.label}
+                                  </span>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                  <div className="flex justify-end text-xs font-bold font-mono-num text-slate-700 dark:text-slate-300">
+                                    {completedCount}/{totalTargets}
+                                  </div>
+                                  <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                                    <div
+                                      className={`h-full rounded-full transition-all ${barColor}`}
+                                      style={{ width: `${pct}%` }}
+                                    />
+                                  </div>
+                                </div>
+
+                                <div className="pt-1 flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <div className="flex -space-x-1.5">
+                                      {targets.slice(0, 4).map((t) => (
+                                        <span
+                                          key={t.uid}
+                                          className={`w-6 h-6 rounded-full border-2 border-white dark:border-slate-900 text-[10px] font-bold flex items-center justify-center ${avatarToneFor(
+                                            t.uid
+                                          )}`}
+                                        >
+                                          {t.displayName.trim().charAt(0).toUpperCase() ||
+                                            'គ'}
+                                        </span>
+                                      ))}
+                                    </div>
+                                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400 font-mono-num">
+                                      {toKhmerDigits(totalTargets)} គ្រូ
+                                    </span>
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => setReviewingTask(task)}
+                                    className="text-xs font-bold text-[#0F4C81] dark:text-blue-400 hover:underline flex items-center gap-0.5 cursor-pointer"
+                                  >
+                                    <span>ពិនិត្យ</span>
+                                    <ChevronRight className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          }
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </main>
+      </div>
+
+      {/* Mobile Fixed Bottom Navigation (matches PDF 4 tabs) */}
+      <nav
+        aria-label="ម៉ឺនុយនាយកសាលាលើទូរសព្ទ"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800 grid grid-cols-4 px-1"
+      >
+        {(
+          [
+            { key: 'overview', label: 'ទិដ្ឋភាព', Icon: LayoutGrid },
+            { key: 'classes', label: 'ថ្នាក់', Icon: Home },
+            { key: 'directory', label: 'គ្រូ/សិស្ស', Icon: Users },
+            { key: 'tasks', label: 'ការងារ', Icon: ClipboardCheck },
+          ] as Array<{
+            key: PrincipalTabKey;
+            label: string;
+            Icon: React.ComponentType<{ className?: string }>;
+          }>
+        ).map(({ key, label, Icon }) => {
+          const active = activeTab === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => {
+                setSelectedClassId(null);
+                setActiveTab(key);
+              }}
+              className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                active
+                  ? 'text-[#0F4C81] dark:text-blue-400'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              <span>{label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Modals */}
+      <PrincipalClassFormModal
+        open={classModalOpen}
+        editingClass={editingClass}
+        teachers={teachers}
+        defaultAcademicYear={defaultAcademicYear}
+        onClose={() => {
+          setClassModalOpen(false);
+          setEditingClass(null);
+        }}
+        onSave={handleSaveClass}
+      />
+
+      <PrincipalAssignTeacherModal
+        open={Boolean(assignTeacherClass)}
+        classRecord={assignTeacherClass}
+        teachers={teachers}
+        onClose={() => setAssignTeacherClass(null)}
+        onAssign={handleAssignTeacher}
+      />
+
+      <PrincipalStudentFormModal
+        open={studentModalOpen}
+        editingStudent={editingStudent}
+        defaultClassId={studentDefaultClassId}
+        classes={classes}
+        onClose={() => {
+          setStudentModalOpen(false);
+          setEditingStudent(null);
+        }}
+        onSaveSingle={handleSaveSingleStudent}
+        onImportExcel={handleImportExcelStudents}
+      />
+
+      <PrincipalTransferStudentModal
+        open={Boolean(transferStudent)}
+        student={transferStudent}
+        classes={classes}
+        studentCountsByClass={studentCountsByClass}
+        onClose={() => setTransferStudent(null)}
+        onConfirmTransfer={handleConfirmTransferStudent}
+      />
+
+      <PrincipalRemoveStudentModal
+        open={Boolean(removeStudent)}
+        student={removeStudent}
+        onClose={() => setRemoveStudent(null)}
+        onConfirmRemove={handleConfirmRemoveStudent}
+      />
+
+      <PrincipalCreateTaskModal
+        open={createTaskOpen}
+        teachers={teachers}
+        preselectedTeacherUid={taskPreselectTeacherUid}
+        onClose={() => {
+          setCreateTaskOpen(false);
+          setTaskPreselectTeacherUid(undefined);
+        }}
+        onCreateTask={handleCreateTask}
+      />
+
+      <PrincipalTaskReviewModal
+        open={Boolean(reviewingTask)}
+        task={reviewingTask}
+        teachers={teachers}
+        classes={classes}
+        onClose={() => setReviewingTask(null)}
+        onUpdateProgress={handleUpdateTaskProgress}
+        onSendReminder={handleSendTaskReminder}
+        onDeleteTask={handleDeleteTask}
+      />
+
+      <PrincipalCreateSchoolModal
+        open={createSchoolOpen}
+        defaultSchoolName={directoryEntry?.schoolName || ''}
+        onClose={() => setCreateSchoolOpen(false)}
+        onCreate={handleCreateSchool}
+      />
+
+      {/* Direct Teacher Notification Modal */}
+      {notifyTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/55 dark:bg-slate-950/80 backdrop-blur-xs p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full sm:max-w-md bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  ផ្ញើសារជូនដំណឹង
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  ទៅកាន់ {notifyTarget.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNotifyTarget(null)}
+                className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSendDirectNotify} className="p-5 space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  ចំណងជើង *
+                </label>
+                <input
+                  type="text"
+                  value={notifyTitle}
+                  onChange={(e) => setNotifyTitle(e.target.value)}
+                  placeholder="ឧ. រំលឹកបញ្ចូលពិន្ទុប្រចាំខែ"
+                  className="w-full min-h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  ខ្លឹមសារ *
+                </label>
+                <textarea
+                  rows={3}
+                  value={notifyMessage}
+                  onChange={(e) => setNotifyMessage(e.target.value)}
+                  placeholder="សូមបញ្ចូលសារជូនដំណឹង..."
+                  className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-none"
+                />
+              </div>
+              <div className="pt-1 flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setNotifyTarget(null)}
+                  className="flex-1 min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  បោះបង់
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    isSendingNotify || !notifyTitle.trim() || !notifyMessage.trim()
+                  }
+                  className="flex-1 min-h-[42px] rounded-xl bg-[#0F4C81] hover:bg-[#0c3c66] text-white text-sm font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                >
+                  {isSendingNotify ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4" />
+                  )}
+                  <span>ផ្ញើសារ</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

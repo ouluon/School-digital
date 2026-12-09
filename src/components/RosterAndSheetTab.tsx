@@ -466,10 +466,12 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
         {students.length === 0 ? (
           <div className="py-12 px-4 text-center space-y-2.5">
             <div className="text-base font-bold text-slate-700 dark:text-slate-200">
-              គ្មានទិន្នន័យសិស្ស
+              មិនទាន់មានទិន្នន័យសិស្ស
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              សូមចូលគណនី ឬចុច «បន្ថែមសិស្សថ្មី» / «នាំចូលគំរូ Excel» ខាងលើ។
+              {user
+                ? 'សូមចុច «បន្ថែមសិស្សថ្មី» ឬ «នាំចូលគំរូ Excel» ខាងលើ ដើម្បីបង្កើតបញ្ជីឈ្មោះសិស្ស។'
+                : 'សូមចូលគណនី ឬចុច «បន្ថែមសិស្សថ្មី» / «នាំចូលគំរូ Excel» ខាងលើ។'}
             </p>
             {!user && (
               <div className="pt-1 flex items-center justify-center">

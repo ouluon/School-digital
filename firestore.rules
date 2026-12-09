@@ -41,9 +41,48 @@ service cloud.firestore {
         request.auth.token.email.lower() in ['ouluon87@gmail.com', 'ouluonit@gmail.com'];
     }
 
+    function isDirectorySchoolAdmin() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/teacherDirectory/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/teacherDirectory/$(request.auth.uid)).data.role == 'school_admin' &&
+        get(/databases/$(database)/documents/teacherDirectory/$(request.auth.uid)).data.status == 'active';
+    }
+
     function isAdmin() {
       return isSystemAdminToken() ||
-        (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+        (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))) ||
+        isDirectorySchoolAdmin();
+    }
+
+    function hasActiveSchoolAdminDirectory() {
+      return isAdmin() &&
+        exists(/databases/$(database)/documents/teacherDirectory/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/teacherDirectory/$(request.auth.uid)).data.status == 'active' &&
+        get(/databases/$(database)/documents/teacherDirectory/$(request.auth.uid)).data.schoolId is string &&
+        get(/databases/$(database)/documents/teacherDirectory/$(request.auth.uid)).data.schoolId.size() >= 1;
+    }
+
+    function principalSchoolId() {
+      return get(/databases/$(database)/documents/teacherDirectory/$(request.auth.uid)).data.schoolId;
+    }
+
+    function isPrincipalOfSchool(schoolId) {
+      return isSystemAdminToken() || (hasActiveSchoolAdminDirectory() && principalSchoolId() == schoolId);
+    }
+
+    function isMemberOfSchool(schoolId) {
+      return isSystemAdminToken() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/teacherDirectory/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/teacherDirectory/$(request.auth.uid)).data.status == 'active' &&
+        get(/databases/$(database)/documents/teacherDirectory/$(request.auth.uid)).data.schoolId == schoolId
+      );
+    }
+
+    function isSameSchoolAdminAsUser(targetUid) {
+      return hasActiveSchoolAdminDirectory() &&
+        exists(/databases/$(database)/documents/teacherDirectory/$(targetUid)) &&
+        get(/databases/$(database)/documents/teacherDirectory/$(targetUid)).data.schoolId == principalSchoolId();
     }
 
     // Validation Blueprints synchronized with firebase-blueprint.json
@@ -585,6 +624,189 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidSchoolClass(data, schoolId) {
+      return data.keys().hasAll([
+          'schoolId',
+          'name',
+          'gradeLevel',
+          'academicYear',
+          'status',
+          'createdByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'schoolId',
+          'name',
+          'gradeLevel',
+          'academicYear',
+          'shift',
+          'teacherUid',
+          'teacherName',
+          'status',
+          'createdByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.schoolId is string &&
+        isValidId(data.schoolId) &&
+        data.schoolId == schoolId &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 100 &&
+        data.gradeLevel is int &&
+        data.gradeLevel >= 1 &&
+        data.gradeLevel <= 12 &&
+        data.academicYear is string &&
+        data.academicYear.size() >= 4 &&
+        data.academicYear.size() <= 30 &&
+        (!('shift' in data) || (data.shift is string && data.shift.size() <= 100)) &&
+        (!('teacherUid' in data) || (
+          data.teacherUid is string &&
+          data.teacherUid.size() <= 128 &&
+          (data.teacherUid == '' || data.teacherUid.matches('^[a-zA-Z0-9_\\-]+$'))
+        )) &&
+        (!('teacherName' in data) || (data.teacherName is string && data.teacherName.size() <= 100)) &&
+        data.status is string &&
+        data.status in ['active', 'closed'] &&
+        data.createdByUid is string &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSchoolStudent(data, schoolId) {
+      return data.keys().hasAll([
+          'schoolId',
+          'classId',
+          'name',
+          'gender',
+          'archived',
+          'createdByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'schoolId',
+          'classId',
+          'name',
+          'gender',
+          'dob',
+          'studentCode',
+          'guardianName',
+          'guardianPhone',
+          'photoDataUrl',
+          'archived',
+          'archivedAtMs',
+          'carriedAttendanceByMonth',
+          'carriedMonthlyScoresByMonth',
+          'createdByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.schoolId is string &&
+        isValidId(data.schoolId) &&
+        data.schoolId == schoolId &&
+        data.classId is string &&
+        isValidId(data.classId) &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 100 &&
+        data.gender is string &&
+        data.gender in ['ប្រុស', 'ស្រី'] &&
+        (!('dob' in data) || (data.dob is string && data.dob.size() <= 32)) &&
+        (!('studentCode' in data) || (data.studentCode is string && data.studentCode.size() <= 40)) &&
+        (!('guardianName' in data) || (data.guardianName is string && data.guardianName.size() <= 100)) &&
+        (!('guardianPhone' in data) || (data.guardianPhone is string && data.guardianPhone.size() <= 40)) &&
+        (!('photoDataUrl' in data) || (
+          data.photoDataUrl is string &&
+          data.photoDataUrl.size() <= 45000 &&
+          (
+            data.photoDataUrl == '' ||
+            data.photoDataUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')
+          )
+        )) &&
+        data.archived is bool &&
+        (!('archivedAtMs' in data) || (data.archivedAtMs is int && data.archivedAtMs >= 0)) &&
+        (!('carriedAttendanceByMonth' in data) || (
+          data.carriedAttendanceByMonth is map &&
+          data.carriedAttendanceByMonth.keys().size() <= 36
+        )) &&
+        (!('carriedMonthlyScoresByMonth' in data) || (
+          data.carriedMonthlyScoresByMonth is map &&
+          data.carriedMonthlyScoresByMonth.keys().size() <= 36
+        )) &&
+        data.createdByUid is string &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSchoolTask(data, schoolId) {
+      return data.keys().hasAll([
+          'schoolId',
+          'title',
+          'taskType',
+          'targetScope',
+          'dueDate',
+          'dueTime',
+          'notifyImmediately',
+          'remindBefore1Day',
+          'completedTeacherUids',
+          'status',
+          'createdByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'schoolId',
+          'title',
+          'taskType',
+          'targetScope',
+          'targetGrades',
+          'targetTeacherUids',
+          'dueDate',
+          'dueTime',
+          'description',
+          'notifyImmediately',
+          'remindBefore1Day',
+          'completedTeacherUids',
+          'status',
+          'createdByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.schoolId is string &&
+        isValidId(data.schoolId) &&
+        data.schoolId == schoolId &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 150 &&
+        data.taskType is string &&
+        data.taskType in ['attendance', 'scores', 'report', 'meeting', 'other'] &&
+        data.targetScope is string &&
+        data.targetScope in ['all', 'byClass', 'selectTeachers'] &&
+        (!('targetGrades' in data) || (data.targetGrades is list && data.targetGrades.size() <= 12)) &&
+        (!('targetTeacherUids' in data) || (data.targetTeacherUids is list && data.targetTeacherUids.size() <= 200)) &&
+        data.dueDate is string &&
+        data.dueDate.size() == 10 &&
+        data.dueDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.dueTime is string &&
+        data.dueTime.size() == 5 &&
+        data.dueTime.matches('^\\d{2}:\\d{2}$') &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 1000)) &&
+        data.notifyImmediately is bool &&
+        data.remindBefore1Day is bool &&
+        data.completedTeacherUids is list &&
+        data.completedTeacherUids.size() <= 200 &&
+        data.status is string &&
+        data.status in ['active', 'completed'] &&
+        data.createdByUid is string &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function hasValidPendingInviteForSelf(data) {
       return ('inviteId' in data) &&
         data.inviteId is string &&
@@ -630,12 +852,14 @@ service cloud.firestore {
           existing().userId == request.auth.uid;
       }
 
-      // Per-Teacher Auto-Saved Gradebook
+      // Per-Teacher Auto-Saved Gradebook (Owner-managed; readable by school principal / system admin)
       match /gradebooks/{gradebookId} {
         allow get: if isValidId(userId) &&
-          isValidId(gradebookId) &&
-          isOwner(userId) &&
-          (resource == null || existing().userId == request.auth.uid);
+          isValidId(gradebookId) && (
+            (isOwner(userId) && (resource == null || existing().userId == request.auth.uid)) ||
+            (isSystemAdminToken() && (resource == null || existing().userId == userId)) ||
+            (isSameSchoolAdminAsUser(userId) && (resource == null || existing().userId == userId))
+          );
 
         allow list: if isOwner(userId) &&
           existing().userId == request.auth.uid;
@@ -758,15 +982,18 @@ service cloud.firestore {
           existing().userId == request.auth.uid;
       }
 
-      // Per-Teacher Student Roster Photos (Owner-Isolated)
+      // Per-Teacher Student Roster Photos (Owner-managed; readable by school principal / system admin)
       match /studentPhotos/{studentId} {
         allow get: if isValidId(userId) &&
-          isValidId(studentId) &&
-          isOwner(userId) &&
-          (resource == null || existing().userId == request.auth.uid);
+          isValidId(studentId) && (
+            (isOwner(userId) && (resource == null || existing().userId == request.auth.uid)) ||
+            (isSystemAdminToken() && (resource == null || existing().userId == userId)) ||
+            (isSameSchoolAdminAsUser(userId) && (resource == null || existing().userId == userId))
+          );
 
-        allow list: if isOwner(userId) &&
-          existing().userId == request.auth.uid;
+        allow list: if (isOwner(userId) && existing().userId == request.auth.uid) ||
+          (isSystemAdminToken() && existing().userId == userId) ||
+          (isSameSchoolAdminAsUser(userId) && existing().userId == userId);
 
         allow create: if isValidId(userId) &&
           isValidId(studentId) &&
@@ -907,10 +1134,10 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Schools & Classes (Managed by Admins)
+    // Schools & Classes (Managed by Admins / Principals)
     match /schools/{schoolId} {
       allow get: if isValidId(schoolId) && isAdmin();
-      allow list: if isSystemAdminToken();
+      allow list: if isSystemAdminToken() || (isAdmin() && existing().createdByUid == request.auth.uid);
       allow create: if isValidId(schoolId) &&
         isAdmin() &&
         isValidSchoolRecord(incoming()) &&
@@ -930,6 +1157,148 @@ service cloud.firestore {
           'updatedAt'
         ]);
       allow delete: if isValidId(schoolId) && isAdmin();
+
+      // Principal-Managed Classrooms inside School
+      match /schoolClasses/{classId} {
+        allow get: if isValidId(schoolId) &&
+          isValidId(classId) &&
+          (isPrincipalOfSchool(schoolId) || isMemberOfSchool(schoolId)) &&
+          (resource == null || existing().schoolId == schoolId);
+
+        allow list: if isValidId(schoolId) &&
+          (isPrincipalOfSchool(schoolId) || isMemberOfSchool(schoolId)) &&
+          existing().schoolId == schoolId;
+
+        allow create: if isValidId(schoolId) &&
+          isValidId(classId) &&
+          isPrincipalOfSchool(schoolId) &&
+          isValidSchoolClass(incoming(), schoolId) &&
+          incoming().createdByUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidId(schoolId) &&
+          isValidId(classId) &&
+          isPrincipalOfSchool(schoolId) &&
+          isValidSchoolClass(incoming(), schoolId) &&
+          incoming().schoolId == existing().schoolId &&
+          incoming().createdByUid == existing().createdByUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'gradeLevel',
+            'academicYear',
+            'shift',
+            'teacherUid',
+            'teacherName',
+            'status',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(schoolId) &&
+          isValidId(classId) &&
+          isPrincipalOfSchool(schoolId) &&
+          existing().schoolId == schoolId;
+      }
+
+      // Principal-Managed School Student Roster (PII Protected)
+      match /schoolStudents/{studentId} {
+        allow get: if isValidId(schoolId) &&
+          isValidId(studentId) &&
+          isPrincipalOfSchool(schoolId) &&
+          (resource == null || existing().schoolId == schoolId);
+
+        allow list: if isValidId(schoolId) &&
+          isPrincipalOfSchool(schoolId) &&
+          existing().schoolId == schoolId;
+
+        allow create: if isValidId(schoolId) &&
+          isValidId(studentId) &&
+          isPrincipalOfSchool(schoolId) &&
+          isValidSchoolStudent(incoming(), schoolId) &&
+          incoming().createdByUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidId(schoolId) &&
+          isValidId(studentId) &&
+          isPrincipalOfSchool(schoolId) &&
+          isValidSchoolStudent(incoming(), schoolId) &&
+          incoming().schoolId == existing().schoolId &&
+          incoming().createdByUid == existing().createdByUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'classId',
+            'name',
+            'gender',
+            'dob',
+            'studentCode',
+            'guardianName',
+            'guardianPhone',
+            'photoDataUrl',
+            'archived',
+            'archivedAtMs',
+            'carriedAttendanceByMonth',
+            'carriedMonthlyScoresByMonth',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(schoolId) &&
+          isValidId(studentId) &&
+          isPrincipalOfSchool(schoolId) &&
+          existing().schoolId == schoolId;
+      }
+
+      // Principal-Assigned Teacher Tasks
+      match /tasks/{taskId} {
+        allow get: if isValidId(schoolId) &&
+          isValidId(taskId) &&
+          (isPrincipalOfSchool(schoolId) || isMemberOfSchool(schoolId)) &&
+          (resource == null || existing().schoolId == schoolId);
+
+        allow list: if isValidId(schoolId) &&
+          (isPrincipalOfSchool(schoolId) || isMemberOfSchool(schoolId)) &&
+          existing().schoolId == schoolId;
+
+        allow create: if isValidId(schoolId) &&
+          isValidId(taskId) &&
+          isPrincipalOfSchool(schoolId) &&
+          isValidSchoolTask(incoming(), schoolId) &&
+          incoming().createdByUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidId(schoolId) &&
+          isValidId(taskId) &&
+          isPrincipalOfSchool(schoolId) &&
+          isValidSchoolTask(incoming(), schoolId) &&
+          incoming().schoolId == existing().schoolId &&
+          incoming().createdByUid == existing().createdByUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'taskType',
+            'targetScope',
+            'targetGrades',
+            'targetTeacherUids',
+            'dueDate',
+            'dueTime',
+            'description',
+            'notifyImmediately',
+            'remindBefore1Day',
+            'completedTeacherUids',
+            'status',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(schoolId) &&
+          isValidId(taskId) &&
+          isPrincipalOfSchool(schoolId) &&
+          existing().schoolId == schoolId;
+      }
     }
 
     // Minimal Non-PII School Code Verification Lookup
@@ -952,10 +1321,10 @@ service cloud.firestore {
       allow delete: if isValidId(code) && isAdmin();
     }
 
-    // Teacher Approval & Directory (PII-protected: owner or admin only)
+    // Teacher Approval & Directory (PII-protected: owner, same-school principal, or system admin)
     match /teacherDirectory/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-      allow list: if isSystemAdminToken();
+      allow list: if isSystemAdminToken() || (hasActiveSchoolAdminDirectory() && existing().schoolId == principalSchoolId());
 
       allow create: if isValidId(userId) &&
         isVerifiedUser() &&
@@ -967,14 +1336,23 @@ service cloud.firestore {
             isVerifiedOwner(userId) &&
             incoming().uid == request.auth.uid &&
             request.auth.token.email is string &&
-            incoming().email.lower() == request.auth.token.email.lower() &&
-            incoming().role == 'teacher' && (
-              incoming().status == 'pending' ||
+            incoming().email.lower() == request.auth.token.email.lower() && (
               (
-                incoming().status == 'active' && (
-                  hasValidPendingInviteForSelf(incoming()) ||
-                  exists(/databases/$(database)/documents/users/$(userId)/gradebooks/default)
+                incoming().role == 'teacher' && (
+                  incoming().status == 'pending' ||
+                  (
+                    incoming().status == 'active' && (
+                      hasValidPendingInviteForSelf(incoming()) ||
+                      exists(/databases/$(database)/documents/users/$(userId)/gradebooks/default)
+                    )
+                  )
                 )
+              ) ||
+              (
+                incoming().role == 'school_admin' &&
+                incoming().status == 'active' &&
+                hasValidPendingInviteForSelf(incoming()) &&
+                get(/databases/$(database)/documents/teacherInvites/$(incoming().inviteId)).data.role == 'school_admin'
               )
             )
           )
@@ -1005,9 +1383,9 @@ service cloud.firestore {
           (
             isVerifiedOwner(userId) &&
             existing().status != 'disabled' &&
-            incoming().email == existing().email &&
-            incoming().role == existing().role && (
+            incoming().email == existing().email && (
               (
+                incoming().role == existing().role &&
                 incoming().status == existing().status &&
                 incoming().diff(existing()).affectedKeys().hasOnly([
                   'displayName',
@@ -1021,15 +1399,17 @@ service cloud.firestore {
                 ])
               ) ||
               (
-                existing().status == 'pending' &&
                 incoming().status == 'active' &&
                 hasValidPendingInviteForSelf(incoming()) &&
+                incoming().role in ['teacher', 'school_admin'] &&
+                incoming().role == get(/databases/$(database)/documents/teacherInvites/$(incoming().inviteId)).data.role &&
                 incoming().diff(existing()).affectedKeys().hasOnly([
                   'displayName',
                   'schoolId',
                   'schoolName',
                   'schoolCode',
                   'className',
+                  'role',
                   'status',
                   'emailVerified',
                   'inviteId',

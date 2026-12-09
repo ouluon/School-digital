@@ -747,16 +747,22 @@ export async function syncSelfTeacherDirectoryOnAuth(params: {
       return { entry: existing };
     }
 
-    // If pending and now has an invite, auto-activate via invite
-    if (existing.status === 'pending' && matchingInvite) {
+    // If non-disabled and has a matching invite, auto-activate and apply invited role/school
+    if (matchingInvite && !systemAdmin) {
       try {
+        const invitedRole: AppRole =
+          matchingInvite.role === 'school_admin' ? 'school_admin' : existing.role;
+        const nextSchoolId = matchingInvite.schoolId || existing.schoolId;
+        const nextSchoolName = matchingInvite.schoolName || existing.schoolName;
+        const nextClassName = matchingInvite.className || existing.className;
         const batch = writeBatch(db);
         batch.update(doc(db, 'teacherDirectory', user.uid), {
           displayName: safeDisplayName || existing.displayName,
-          schoolId: matchingInvite.schoolId || existing.schoolId,
-          schoolName: matchingInvite.schoolName || existing.schoolName,
+          schoolId: nextSchoolId,
+          schoolName: nextSchoolName,
           schoolCode: existing.schoolCode,
-          className: matchingInvite.className || existing.className,
+          className: nextClassName,
+          role: invitedRole,
           status: 'active',
           emailVerified: true,
           inviteId: matchingInvite.id,
@@ -772,9 +778,10 @@ export async function syncSelfTeacherDirectoryOnAuth(params: {
           entry: {
             ...existing,
             displayName: safeDisplayName || existing.displayName,
-            schoolId: matchingInvite.schoolId || existing.schoolId,
-            schoolName: matchingInvite.schoolName || existing.schoolName,
-            className: matchingInvite.className || existing.className,
+            schoolId: nextSchoolId,
+            schoolName: nextSchoolName,
+            className: nextClassName,
+            role: invitedRole,
             status: 'active',
             emailVerified: true,
             inviteId: matchingInvite.id,
@@ -839,7 +846,11 @@ export async function syncSelfTeacherDirectoryOnAuth(params: {
   }
 
   // Create new directory record
-  const resolvedRole: AppRole = systemAdmin ? 'system_admin' : 'teacher';
+  const resolvedRole: AppRole = systemAdmin
+    ? 'system_admin'
+    : matchingInvite?.role === 'school_admin'
+    ? 'school_admin'
+    : 'teacher';
   const resolvedStatus: AccountApprovalStatus =
     systemAdmin || matchingInvite || params.hasExistingCloudGradebook
       ? 'active'

@@ -542,6 +542,24 @@ export const KHMER_MONTHS = [
 export const DEFAULT_SEMESTER_1_MONTHS = [12, 1, 2];
 export const DEFAULT_SEMESTER_2_MONTHS = [5, 6, 7];
 
+const _nowForDefaultYear = new Date();
+const _defaultAcademicStartYear =
+  _nowForDefaultYear.getMonth() + 1 >= 11
+    ? _nowForDefaultYear.getFullYear()
+    : _nowForDefaultYear.getFullYear() - 1;
+export const DEFAULT_ACADEMIC_YEAR = `${_defaultAcademicStartYear}-${_defaultAcademicStartYear + 1}`;
+
+export function normalizeAcademicYearString(raw?: string | null): string {
+  const cleaned = String(raw || '')
+    .replace(/[០-៩]/g, (ch) => String(ch.charCodeAt(0) - 0x17e0))
+    .trim();
+  const match = cleaned.match(/(\d{4})\s*[-–/]\s*(\d{4})/);
+  if (match) {
+    return `${match[1]}-${match[2]}`;
+  }
+  return cleaned || DEFAULT_ACADEMIC_YEAR;
+}
+
 export interface ClassSettings {
   schoolName: string;
   districtAdmin?: string;

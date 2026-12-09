@@ -4,6 +4,7 @@ import {
   Activity,
   AlertCircle,
   BookOpen,
+  Building2,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -79,6 +80,7 @@ interface AdminDashboardProps {
   themeMode: ThemeMode;
   onToggleTheme: () => void;
   onSwitchToTeacherView: () => void;
+  onSwitchToPrincipalView?: () => void;
   onEditProfile: () => void;
   onOpenSchoolInfo: () => void;
   onOpenAccountSheets: () => void;
@@ -130,6 +132,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   themeMode,
   onToggleTheme,
   onSwitchToTeacherView,
+  onSwitchToPrincipalView,
   onEditProfile,
   onOpenSchoolInfo,
   onOpenAccountSheets,
@@ -453,11 +456,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       const nextRole: AppRole = isSystemAdminEmail(editingTeacher.email)
         ? 'system_admin'
         : editTeacherRole;
+      const trimmedSchoolName = editTeacherSchoolName.trim();
+      const matchedSchool = schools.find(
+        (s) => s.id === editTeacherSchoolId || s.name === trimmedSchoolName
+      );
+      const nextSchoolId = matchedSchool?.id || editTeacherSchoolId || '';
+      const nextSchoolName = matchedSchool?.name || trimmedSchoolName;
       await updateTeacherDirectoryByAdmin(editingTeacher.uid, {
-        schoolId: editTeacherSchoolId,
-        schoolName: editTeacherSchoolName.trim(),
+        schoolId: nextSchoolId,
+        schoolName: nextSchoolName,
         className: editTeacherClassName.trim(),
         role: nextRole,
+        ...(nextRole === 'school_admin' && editingTeacher.status === 'pending'
+          ? { status: 'active' }
+          : {}),
       });
       await appendAuditLog({
         actorUid: user.uid,
@@ -465,15 +477,65 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         actorEmail: user.email || '',
         action: 'update_teacher_assignment',
         targetLabel: editingTeacher.displayName || editingTeacher.email,
-        details: `កែប្រែព័ត៌មាន ${editingTeacher.displayName || editingTeacher.email} (${editTeacherSchoolName || '—'} · ${editTeacherClassName || '—'})`,
+        details: `កែប្រែព័ត៌មាន ${editingTeacher.displayName || editingTeacher.email} (${
+          nextRole === 'school_admin' ? 'នាយកសាលា' : 'គ្រូបន្ទុកថ្នាក់'
+        } · ${nextSchoolName || '—'} · ${editTeacherClassName || '—'})`,
       });
       setEditingTeacher(null);
-      showToast('បានរក្សាទុកព័ត៌មានគ្រូរួចរាល់');
+      showToast('បានរក្សាទុកព័ត៌មាន និងតួនាទីរួចរាល់');
       await loadAllAdminData(true);
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'មិនអាចរក្សាទុកបានទេ។');
     } finally {
       setIsSavingTeacherEdit(false);
+    }
+  };
+
+  const handleQuickChangeRole = async (
+    teacher: TeacherDirectoryEntry,
+    nextRole: 'teacher' | 'school_admin'
+  ) => {
+    if (isSystemAdminEmail(teacher.email)) {
+      showToast('មិនអាចប្តូរតួនាទី Admin ប្រព័ន្ធបានទេ');
+      return;
+    }
+    if (nextRole === 'school_admin' && !teacher.schoolId) {
+      setEditingTeacher(teacher);
+      setEditTeacherSchoolId(schools[0]?.id || '');
+      setEditTeacherSchoolName(schools[0]?.name || teacher.schoolName || '');
+      setEditTeacherClassName(teacher.className || '');
+      setEditTeacherRole('school_admin');
+      showToast('សូមជ្រើសរើសសាលាសម្រាប់នាយកសាលានេះជាមុនសិន');
+      return;
+    }
+    setBusyActionId(teacher.uid);
+    try {
+      await updateTeacherDirectoryByAdmin(teacher.uid, {
+        role: nextRole,
+        ...(nextRole === 'school_admin' && teacher.status === 'pending'
+          ? { status: 'active' }
+          : {}),
+      });
+      const roleLabel =
+        nextRole === 'school_admin' ? 'នាយកសាលា' : 'គ្រូបន្ទុកថ្នាក់';
+      await appendAuditLog({
+        actorUid: user.uid,
+        actorName,
+        actorEmail: user.email || '',
+        action: 'change_teacher_role',
+        targetLabel: teacher.displayName || teacher.email,
+        details: `ប្តូរតួនាទី ${teacher.displayName || teacher.email} ទៅជា ${roleLabel}`,
+      });
+      showToast(
+        `បានប្តូរ ${teacher.displayName || teacher.email} ទៅជា «${roleLabel}» រួចរាល់`
+      );
+      await loadAllAdminData(true);
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'មិនអាចប្តូរតួនាទីបានទេ។'
+      );
+    } finally {
+      setBusyActionId(null);
     }
   };
 
@@ -502,6 +564,39 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       const schoolId = selectedInviteSchool?.id || '';
       const schoolName =
         selectedInviteSchool?.name || inviteCustomSchoolName.trim();
+      const normalizedEmail = inviteEmail.trim().toLowerCase();
+      const existingAccount = teachers.find(
+        (t) =>
+          t.email.trim().toLowerCase() === normalizedEmail &&
+          !isSystemAdminEmail(t.email)
+      );
+
+      if (existingAccount) {
+        await updateTeacherDirectoryByAdmin(existingAccount.uid, {
+          role: inviteRole,
+          status: 'active',
+          ...(schoolId ? { schoolId } : {}),
+          ...(schoolName ? { schoolName } : {}),
+          ...(inviteClassName.trim() ? { className: inviteClassName.trim() } : {}),
+        });
+        const roleLabel =
+          inviteRole === 'school_admin' ? 'នាយកសាលា' : 'គ្រូបន្ទុកថ្នាក់';
+        await appendAuditLog({
+          actorUid: user.uid,
+          actorName,
+          actorEmail: user.email || '',
+          action: 'assign_role_existing_account',
+          targetLabel: existingAccount.displayName || existingAccount.email,
+          details: `កំណត់តួនាទី ${existingAccount.email} ទៅជា ${roleLabel}`,
+        });
+        setInviteModalOpen(false);
+        showToast(
+          `គណនី ${existingAccount.displayName || existingAccount.email} ត្រូវបានកំណត់ជា «${roleLabel}» រួចរាល់`
+        );
+        await loadAllAdminData(true);
+        return;
+      }
+
       const created = await createTeacherInvite({
         adminUid: user.uid,
         fullName: inviteFullName,
@@ -517,7 +612,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         actorEmail: user.email || '',
         action: 'invite_teacher',
         targetLabel: created.fullName,
-        details: `បានអញ្ជើញ ${created.fullName} (${created.email})`,
+        details: `បានអញ្ជើញ ${created.fullName} (${created.email}) ជា ${
+          inviteRole === 'school_admin' ? 'នាយកសាលា' : 'គ្រូបន្ទុកថ្នាក់'
+        }`,
       });
       setCreatedInvitePreview(created);
       showToast(`បានបង្កើតការអញ្ជើញសម្រាប់ ${created.fullName} រួចរាល់`);
@@ -771,8 +868,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </span>
           </div>
 
-          {/* Right: Teacher View Shortcut + Theme Toggle + UserProfileMenu */}
+          {/* Right: Principal & Teacher View Shortcuts + Theme Toggle + UserProfileMenu */}
           <div className="flex items-center gap-2 shrink-0">
+            {onSwitchToPrincipalView && (
+              <button
+                type="button"
+                onClick={onSwitchToPrincipalView}
+                className="hidden sm:inline-flex min-h-[38px] px-3 rounded-xl border border-amber-300/90 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 text-xs font-bold text-amber-900 dark:text-amber-200 items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <School className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                <span>នាយកសាលា</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onSwitchToTeacherView}
@@ -814,6 +921,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               workspaceMode="admin"
               onSwitchWorkspaceMode={(mode) => {
                 if (mode === 'teacher') onSwitchToTeacherView();
+                else if (mode === 'principal') onSwitchToPrincipalView?.();
               }}
               onEditProfile={onEditProfile}
               onOpenSchoolInfo={onOpenSchoolInfo}
@@ -1281,8 +1389,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     )}
                                     {!isSysAdmin &&
                                       teacher.role === 'school_admin' && (
-                                        <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300 shrink-0">
-                                          Admin សាលា
+                                        <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200/80 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800/60 shrink-0">
+                                          នាយកសាលា
                                         </span>
                                       )}
                                   </div>
@@ -1366,6 +1474,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                         <Pencil className="w-3.5 h-3.5" />
                                         <span>កែប្រែសាលា / តួនាទី</span>
                                       </button>
+                                      {!isSysAdmin && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setOpenMenuId(null);
+                                            void handleQuickChangeRole(
+                                              teacher,
+                                              teacher.role === 'school_admin'
+                                                ? 'teacher'
+                                                : 'school_admin'
+                                            );
+                                          }}
+                                          className={`w-full px-3 py-2 rounded-lg text-left flex items-center gap-2 cursor-pointer ${
+                                            teacher.role === 'school_admin'
+                                              ? 'text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/50'
+                                              : 'text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/50'
+                                          }`}
+                                        >
+                                          <Building2 className="w-3.5 h-3.5 shrink-0" />
+                                          <span>
+                                            {teacher.role === 'school_admin'
+                                              ? 'ប្តូរជាគ្រូបន្ទុកថ្នាក់'
+                                              : 'តែងតាំងជានាយកសាលា'}
+                                          </span>
+                                        </button>
+                                      )}
                                       {!isSysAdmin && teacher.status === 'active' && (
                                         <button
                                           type="button"
@@ -1419,8 +1553,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   .toUpperCase()}
                               </div>
                               <div className="min-w-0">
-                                <div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                                  {inv.fullName}
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                                    {inv.fullName}
+                                  </span>
+                                  {inv.role === 'school_admin' && (
+                                    <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200/80 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800/60 shrink-0">
+                                      នាយកសាលា
+                                    </span>
+                                  )}
                                 </div>
                                 <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                                   {inv.schoolName || 'មិនទាន់កំណត់សាលា'} ·{' '}
@@ -1789,7 +1930,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </span>
                           <div className="min-w-0">
                             <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                              Admin ប្រព័ន្ធ
+                              Admin ប្រព័ន្ធ និង នាយកសាលា
                             </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
                               គ្រប់គ្រងគ្រប់សាលា (ouluon87@gmail.com, ouluonit@gmail.com)
@@ -2083,7 +2224,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 <label className="block space-y-1">
                   <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    ថ្នាក់
+                    {inviteRole === 'school_admin'
+                      ? 'ថ្នាក់ (មិនចាំបាច់សម្រាប់នាយកសាលា)'
+                      : 'ថ្នាក់'}
                   </span>
                   {selectedInviteSchool && selectedInviteSchool.classes.length > 0 ? (
                     <select
@@ -2091,7 +2234,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onChange={(e) => setInviteClassName(e.target.value)}
                       className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
                     >
-                      <option value="">ជ្រើសរើសថ្នាក់</option>
+                      <option value="">
+                        {inviteRole === 'school_admin'
+                          ? 'មិនទាន់កំណត់ថ្នាក់ (នាយកសាលា)'
+                          : 'ជ្រើសរើសថ្នាក់'}
+                      </option>
                       {selectedInviteSchool.classes.map((cls) => (
                         <option key={cls} value={cls}>
                           {cls}
@@ -2103,7 +2250,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       type="text"
                       value={inviteClassName}
                       onChange={(e) => setInviteClassName(e.target.value)}
-                      placeholder="ឧ. ថ្នាក់ទី ៤ (ខ)"
+                      placeholder={
+                        inviteRole === 'school_admin'
+                          ? 'មិនបាច់បំពេញ (ប្រសិនបើជានាយកសាលា)'
+                          : 'ឧ. ថ្នាក់ទី ៤ (ខ)'
+                      }
                       className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
                   )}
@@ -2127,20 +2278,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setInviteRole('school_admin')}
+                      onClick={() => {
+                        setInviteRole('school_admin');
+                        setInviteClassName('');
+                      }}
                       className={`min-h-[38px] rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                         inviteRole === 'school_admin'
                           ? 'bg-blue-600 text-white shadow-xs'
                           : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
-                      Admin សាលា
+                      នាយកសាលា
                     </button>
                   </div>
                 </div>
 
                 <div className="rounded-xl border border-blue-200/80 dark:border-blue-800/60 bg-blue-50/70 dark:bg-blue-950/40 px-3.5 py-2.5 text-[11px] font-medium text-blue-900 dark:text-blue-200 leading-relaxed">
-                  {securityConfig.allowPublicSignup
+                  {inviteRole === 'school_admin'
+                    ? 'គណនីដែលបានអញ្ជើញជា «នាយកសាលា» នឹងទទួលបានសិទ្ធិបើកផ្ទាំងនាយកសាលាដោយស្វ័យប្រវត្តិពេលចូលគណនីតាមអ៊ីមែលនេះ។'
+                    : securityConfig.allowPublicSignup
                     ? 'គ្រូដែលបានអញ្ជើញនឹងត្រូវបានអនុម័តដោយស្វ័យប្រវត្តិពេលចូលគណនីតាមអ៊ីមែលនេះ។'
                     : 'គ្មានការចុះឈ្មោះសាធារណៈទេ។ គ្រូអាចចូលបានតែតាមការអញ្ជើញពី Admin ប៉ុណ្ណោះ។'}
                 </div>
@@ -2255,7 +2411,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    Admin សាលា
+                    នាយកសាលា
                   </button>
                 </div>
               </div>
@@ -2379,7 +2535,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                បញ្ជី Admin ប្រព័ន្ធ
+                បញ្ជី Admin និងនាយកសាលា
               </h3>
               <button
                 type="button"
@@ -2416,8 +2572,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         {u.email}
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 font-semibold shrink-0">
-                      Admin សាលា
+                    <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60 font-semibold shrink-0">
+                      នាយកសាលា
                     </span>
                   </div>
                 ))}

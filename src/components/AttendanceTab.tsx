@@ -932,10 +932,12 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
           {students.length === 0 ? (
             <div className="surface-card rounded-2xl p-8 text-center space-y-1.5">
               <div className="text-base font-bold text-slate-700 dark:text-slate-200">
-                គ្មានទិន្នន័យសិស្ស
+                មិនទាន់មានទិន្នន័យសិស្ស
               </div>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                សូមចូលគណនី ឬចូលទៅផ្ទាំង «គ្រូ/សិស្ស» ដើម្បីបន្ថែមសិស្ស។
+                {user
+                  ? 'សូមចូលទៅផ្ទាំង «ព័ត៌មានសិស្ស» ដើម្បីបន្ថែមឈ្មោះសិស្ស។'
+                  : 'សូមចូលគណនី ឬចូលទៅផ្ទាំង «ព័ត៌មានសិស្ស» ដើម្បីបន្ថែមឈ្មោះសិស្ស។'}
               </p>
             </div>
           ) : (

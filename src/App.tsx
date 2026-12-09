@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { User } from 'firebase/auth';
 import {
   AlertCircle,
+  Building2,
   CalendarCheck,
   CheckCircle2,
   ClipboardList,
@@ -32,7 +33,6 @@ import {
   KHMER_MONTHS,
   MonthlyScoresByMonth,
   RemarksMap,
-  SAMPLE_STUDENTS,
   SemesterScoresByTerm,
   SpreadsheetInfo,
   Student,
@@ -120,6 +120,7 @@ import { ScoresTab, ScoreScopeMode } from './components/ScoresTab';
 import { RosterAndSheetTab } from './components/RosterAndSheetTab';
 import { AuthPortalView } from './components/AuthPortalView';
 import { AdminDashboard } from './components/AdminDashboard';
+import { PrincipalDashboard } from './components/PrincipalDashboard';
 import { AccountProfileModal } from './components/AccountProfileModal';
 import { AccountSheetsModal } from './components/AccountSheetsModal';
 import { SchoolClassInfoModal } from './components/SchoolClassInfoModal';
@@ -220,12 +221,12 @@ function saveCachedAccessInfo(
   }
 }
 
-function loadWorkspaceMode(uid?: string | null): 'teacher' | 'admin' {
+function loadWorkspaceMode(uid?: string | null): 'teacher' | 'principal' | 'admin' {
   if (!uid) return 'teacher';
   try {
-    return localStorage.getItem(`${WORKSPACE_MODE_PREFIX}${uid}`) === 'admin'
-      ? 'admin'
-      : 'teacher';
+    const raw = localStorage.getItem(`${WORKSPACE_MODE_PREFIX}${uid}`);
+    if (raw === 'admin' || raw === 'principal') return raw;
+    return 'teacher';
   } catch {
     return 'teacher';
   }
@@ -233,7 +234,7 @@ function loadWorkspaceMode(uid?: string | null): 'teacher' | 'admin' {
 
 function saveWorkspaceMode(
   uid: string | null | undefined,
-  mode: 'teacher' | 'admin'
+  mode: 'teacher' | 'principal' | 'admin'
 ): void {
   if (!uid) return;
   try {
@@ -314,7 +315,7 @@ function createFreshDraft(authedUser?: User | null): DraftState {
       ...DEFAULT_SETTINGS,
       teacherName: authedUser?.displayName || DEFAULT_SETTINGS.teacherName,
     },
-    students: authedUser ? SAMPLE_STUDENTS : [],
+    students: [],
     attendanceByMonth: {},
     attendanceReasonsByMonth: {},
     monthlyScoresByMonth: {},
@@ -440,11 +441,7 @@ function loadDraft(uid?: string | null, authedUser?: User | null): DraftState {
       }
       return {
         settings: normalizeLoadedSettings(parsed.settings, uid),
-        students: Array.isArray(parsed.students)
-          ? parsed.students
-          : uid
-          ? SAMPLE_STUDENTS
-          : [],
+        students: Array.isArray(parsed.students) ? parsed.students : [],
         attendanceByMonth: parsed.attendanceByMonth || {},
         attendanceReasonsByMonth: parsed.attendanceReasonsByMonth || {},
         monthlyScoresByMonth: parsed.monthlyScoresByMonth || {},
@@ -554,7 +551,7 @@ export default function App() {
         isSystemAdminEmail(auth.currentUser?.email)
     )
   );
-  const [workspaceMode, setWorkspaceMode] = useState<'teacher' | 'admin'>(() =>
+  const [workspaceMode, setWorkspaceMode] = useState<'teacher' | 'principal' | 'admin'>(() =>
     initialCachedUid ? loadWorkspaceMode(initialCachedUid) : 'teacher'
   );
   const [driveFiles, setDriveFiles] = useState<DriveSheetFile[]>([]);
@@ -640,7 +637,7 @@ export default function App() {
     setThemeMode(nextMode);
   };
 
-  const handleChangeWorkspaceMode = (nextMode: 'teacher' | 'admin') => {
+  const handleChangeWorkspaceMode = (nextMode: 'teacher' | 'principal' | 'admin') => {
     setWorkspaceMode(nextMode);
     saveWorkspaceMode(user?.uid, nextMode);
   };
@@ -1186,10 +1183,9 @@ export default function App() {
                 cloudGradebook.settings,
                 authedUser.uid
               ),
-              students:
-                cloudGradebook.students.length > 0
-                  ? cloudGradebook.students
-                  : SAMPLE_STUDENTS,
+              students: Array.isArray(cloudGradebook.students)
+                ? cloudGradebook.students
+                : [],
               attendanceByMonth: cloudGradebook.attendanceByMonth,
               attendanceReasonsByMonth: cloudGradebook.attendanceReasonsByMonth,
               monthlyScoresByMonth: cloudGradebook.monthlyScoresByMonth,
@@ -3411,8 +3407,95 @@ export default function App() {
     );
   }
 
-  // Admin Dashboard Workspace (Switchable for ouluon87@gmail.com, ouluonit@gmail.com & School Admins)
-  if (isAdmin && workspaceMode === 'admin') {
+  // Principal Dashboard Workspace (School Leadership: Classes, Teachers, Students & Tasks)
+  if (
+    isAdmin &&
+    (workspaceMode === 'principal' || (workspaceMode === 'admin' && !isSystemAdmin))
+  ) {
+    return (
+      <UserProfileProvider
+        value={{
+          profile: userProfile,
+          openProfileEditor: () => setIsProfileModalOpen(true),
+        }}
+      >
+        <PrincipalDashboard
+          user={user}
+          userProfile={userProfile}
+          directoryEntry={directoryEntry}
+          hasToken={hasToken}
+          autoSaveState={autoSaveState}
+          themeMode={themeMode}
+          isSystemAdmin={isSystemAdmin}
+          isAdmin={isAdmin}
+          defaultAcademicYear={settings.academicYear}
+          onToggleTheme={() =>
+            handleChangeTheme(themeMode === 'dark' ? 'light' : 'dark')
+          }
+          onSwitchWorkspaceMode={handleChangeWorkspaceMode}
+          onEditProfile={() => setIsProfileModalOpen(true)}
+          onOpenSchoolInfo={() => setIsSchoolInfoModalOpen(true)}
+          onOpenAccountSheets={() => setIsAccountSheetsModalOpen(true)}
+          onSignOut={handleSignOut}
+        />
+
+        <AccountProfileModal
+          open={isProfileModalOpen}
+          user={user}
+          initialProfile={userProfile}
+          defaultSchoolName={settings.schoolName}
+          defaultTeacherName={settings.teacherName}
+          onClose={() => setIsProfileModalOpen(false)}
+          onSave={handleSaveUserProfile}
+        />
+
+        <SchoolClassInfoModal
+          open={isSchoolInfoModalOpen}
+          settings={settings}
+          onClose={() => setIsSchoolInfoModalOpen(false)}
+          onSave={(next) => {
+            setSettings(next);
+            markDataEdited(true);
+            setBannerMsg({
+              type: 'success',
+              text: 'បានរក្សាទុកព័ត៌មានសាលារៀន និងថ្នាក់រៀនរួចរាល់។',
+            });
+          }}
+        />
+
+        <AccountSheetsModal
+          open={isAccountSheetsModalOpen}
+          user={user}
+          userProfile={userProfile}
+          hasToken={hasToken}
+          isLoggingIn={isLoggingIn}
+          activeSheet={activeSheet}
+          driveFiles={driveFiles}
+          isLoadingFiles={isLoadingFiles}
+          settings={settings}
+          onClose={() => setIsAccountSheetsModalOpen(false)}
+          onSignIn={() => void handleSignIn(false)}
+          onSignInRedirect={handleSignInRedirect}
+          onOpenAuthModal={() => void handleSignIn(false)}
+          onEditProfile={() => setIsProfileModalOpen(true)}
+          onResendVerification={handleResendVerification}
+          onRefreshVerification={handleRefreshVerification}
+          isCheckingVerification={isCheckingVerification}
+          onSignOut={handleSignOut}
+          onRefreshDriveFiles={() => refreshDriveFiles()}
+          onRequestCreateSheet={(title) => openCreateSheetConfirm(title)}
+          onLoadSheetById={handleLoadSheetById}
+        />
+
+        {topToastNode}
+        {signOutConfirmNode}
+        <OfflineIndicator />
+      </UserProfileProvider>
+    );
+  }
+
+  // Admin Dashboard Workspace (Switchable for System Admins: ouluon87@gmail.com, ouluonit@gmail.com)
+  if (isSystemAdmin && workspaceMode === 'admin') {
     return (
       <UserProfileProvider
         value={{
@@ -3430,6 +3513,7 @@ export default function App() {
             handleChangeTheme(themeMode === 'dark' ? 'light' : 'dark')
           }
           onSwitchToTeacherView={() => handleChangeWorkspaceMode('teacher')}
+          onSwitchToPrincipalView={() => handleChangeWorkspaceMode('principal')}
           onEditProfile={() => setIsProfileModalOpen(true)}
           onOpenSchoolInfo={() => setIsSchoolInfoModalOpen(true)}
           onOpenAccountSheets={() => setIsAccountSheetsModalOpen(true)}
@@ -3521,14 +3605,26 @@ export default function App() {
           {/* Zone 3: Admin Switch, Primary Sheet Action, Install CTA, Theme Icon & User Profile */}
           <div className="flex items-center gap-2 shrink-0">
             {isAdmin && (
-              <button
-                type="button"
-                onClick={() => handleChangeWorkspaceMode('admin')}
-                className="min-h-[38px] px-2.5 sm:px-3 rounded-xl border border-amber-300/90 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 text-amber-900 dark:text-amber-200 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span>ផ្ទាំង Admin</span>
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleChangeWorkspaceMode('principal')}
+                  className="min-h-[38px] px-2.5 sm:px-3 rounded-xl border border-amber-300/90 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Building2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>នាយកសាលា</span>
+                </button>
+                {isSystemAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => handleChangeWorkspaceMode('admin')}
+                    className="hidden sm:inline-flex min-h-[38px] px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                    <span>Admin</span>
+                  </button>
+                )}
+              </div>
             )}
             {hasToken && (
               <button
@@ -3578,6 +3674,7 @@ export default function App() {
               hasToken={hasToken}
               autoSaveState={autoSaveState}
               isAdmin={isAdmin}
+              canOpenAdminPanel={isSystemAdmin}
               workspaceMode={workspaceMode}
               onSwitchWorkspaceMode={handleChangeWorkspaceMode}
               onEditProfile={() => setIsProfileModalOpen(true)}

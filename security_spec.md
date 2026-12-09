@@ -11,8 +11,8 @@
 - **Schools & School Codes**:
   - `/schools/{schoolId}` (`SchoolRecord`) — readable/writable strictly by `isAdmin()` (`allow list: if isSystemAdminToken()`).
   - `/schoolCodes/{code}` (`SchoolCodeLookup`) — minimal non-PII code lookup (`allow get: if isSignedIn()`, `allow list: if isSystemAdminToken()`, writable strictly by `isAdmin()`).
-- **Teacher Directory & Approval**: `/teacherDirectory/{userId}` (`TeacherDirectoryEntry`) — `allow get` strictly for owner or admin, `allow list` strictly for `isSystemAdminToken()` (preventing cross-teacher PII enumeration). Self-registration can only create `role: 'teacher'` with `status: 'pending'` unless matching an active admin-issued invite or existing gradebook. Teachers cannot escalate `role` or `status` on update.
-- **Teacher Invitations**: `/teacherInvites/{inviteId}` (`TeacherInvite`) — created/managed by `isAdmin()`; invited verified user can only query their own email (`existing().email.lower() == request.auth.token.email.lower()`) and transition `status: 'pending' -> 'accepted'`.
+- **Teacher Directory & Approval**: `/teacherDirectory/{userId}` (`TeacherDirectoryEntry`) — `allow get` strictly for owner or admin, `allow list` strictly for `isSystemAdminToken()` or school-scoped `school_admin` (`existing().schoolId == principalSchoolId()`). Self-registration can only create `role: 'teacher'` (with `status: 'pending'` unless matching an active admin-issued invite or existing gradebook), or `role: 'school_admin'` strictly when backed by a matching pending admin-issued invite whose `role == 'school_admin'`. Users cannot self-escalate `role` or `status` on update without an authentic matching pending invite. Active `teacherDirectory` entries with `role == 'school_admin'` are recognized by `isAdmin()` alongside `/admins/{uid}`.
+- **Teacher Invitations**: `/teacherInvites/{inviteId}` (`TeacherInvite`) — created/managed by `isAdmin()` with `role in ['teacher', 'school_admin']`; invited verified user can only query their own email (`existing().email.lower() == request.auth.token.email.lower()`) and transition `status: 'pending' -> 'accepted'`.
 - **Append-Only Audit Log**: `/auditLogs/{logId}` (`AuditLogEntry`) — verified users can append logs strictly with `actorUid == request.auth.uid` and `createdAt == request.time`; readable only by Admins; updates/deletes forbidden.
 - **Delegated Admins**: `/admins/{adminUid}` (`AdminMember`) — managed strictly by `isSystemAdminToken()` (`ouluon87@gmail.com`, `ouluonit@gmail.com`).
 - **Admin Announcements**: `/announcements/{announcementId}` (`AdminAnnouncement`) — writable/deletable strictly by `isAdmin()`. Verified users can only read/list documents where `targetScope == 'all'` or `targetUid == request.auth.uid` (`isSystemAdminToken()` may list all). No email PII stored.
@@ -21,6 +21,11 @@
 - **QR Login Passes (Split-Knowledge)**:
   - `/users/{userId}/qrPasses/{passId}` (`UserQrPass`) — strictly owner-isolated (`isVerifiedOwner(userId)`), `allow list: if false;`. Stores the active `tokenId` and AES-256 `qrKey` for rendering/downloading the owner's QR code.
   - `/qrLoginPasses/{tokenId}` (`QrLoginPass`) — high-entropy (`32–64` char) random document ID storing strictly AES-256-GCM ciphertext (`encryptedCred` + `iv`), zero plaintext PII or credentials. `allow list: if false;`, `allow update: if false;`, `create` strictly by verified owner (`incoming().userId == request.auth.uid`), `delete` strictly by owner or Admin for instant QR revocation.
+- **Principal School Workspace (`/schools/{schoolId}/...`)**: Scoped strictly by `isPrincipalOfSchool(schoolId)` (either `isSystemAdminToken()` or verified active `isAdmin()` whose `teacherDirectory/{uid}.schoolId == schoolId`):
+  - `/schools/{schoolId}/schoolClasses/{classId}` (`SchoolClass`) — managed by `isPrincipalOfSchool(schoolId)`; readable by verified members of the same school.
+  - `/schools/{schoolId}/schoolStudents/{studentId}` (`SchoolStudent`) — PII-sensitive student & guardian details readable/writable strictly by `isPrincipalOfSchool(schoolId)` only. Validates `photoDataUrl` regex/size and immutable `schoolId`/`createdByUid`.
+  - `/schools/{schoolId}/tasks/{taskId}` (`SchoolTask`) — Principal-assigned teacher tasks managed by `isPrincipalOfSchool(schoolId)` and readable by verified members of that school.
+- **School-Scoped Gradebook Supervision**: `school_admin` principals (`isSameSchoolAdminAsUser(userId)`) may read (`get`) gradebooks and read/list `studentPhotos` strictly for teachers whose active `teacherDirectory/{userId}.schoolId` matches the principal's `schoolId`, and list `teacherDirectory` entries strictly for their own `schoolId`.
 
 ## The "Dirty Dozen" Attack Payloads (All Must Return PERMISSION_DENIED)
 1. **Unauthenticated Read**: Anonymous client calls `getDocs(/users/teacherA/customHolidays)` or `getDocs(/teacherDirectory)`.
@@ -41,3 +46,6 @@
 16. **QR Pass Enumeration / Cross-User Revoke**: Anonymous user calls `getDocs(/qrLoginPasses)` or `teacherB` attempts to create/delete `/qrLoginPasses/{tokenId}` with `userId: 'teacherA'`.
 17. **Cross-User Student Photo Snooping**: `teacherB` attempts to `list`, `get`, `create`, `update`, or `delete` `/users/teacherA/studentPhotos/...`.
 18. **Student Photo Protocol / Size / ID Poisoning**: Authenticated `teacherA` writes `photoDataUrl: 'javascript:alert(1)'`, oversized payload `> 45000` chars, mismatched `studentId`, or attempts to mutate immutable `studentId` on update.
+19. **Cross-School Principal Snooping / Mutation**: `principalSchoolA` attempts to list/write `/schools/schoolB/schoolStudents` or read `/users/teacherInSchoolB/gradebooks/default`.
+20. **Non-Admin Teacher Principal Write**: Regular `teacherA` attempts to create `/schools/schoolA/schoolClasses/c1` or `/schools/schoolA/tasks/t1`.
+
