@@ -5,7 +5,6 @@ import {
   getDoc,
   getDocs,
   limit,
-  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -370,7 +369,11 @@ export async function loadTeacherGradebookSnapshots(
       }
       try {
         const pSnap = await getDocs(
-          query(collection(db, 'users', uid, 'studentPhotos'), limit(200))
+          query(
+            collection(db, 'users', uid, 'studentPhotos'),
+            where('userId', '==', uid),
+            limit(200)
+          )
         );
         const map: StudentPhotosMap = {};
         for (const d of pSnap.docs) {
@@ -399,27 +402,32 @@ export async function listSchoolClasses(
   try {
     const q = query(
       collection(db, 'schools', schoolId, 'schoolClasses'),
-      orderBy('gradeLevel', 'asc'),
+      where('schoolId', '==', schoolId),
       limit(100)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => {
-      const raw = d.data();
-      return {
-        id: d.id,
-        schoolId: String(raw.schoolId || schoolId),
-        name: String(raw.name || ''),
-        gradeLevel: typeof raw.gradeLevel === 'number' ? raw.gradeLevel : 1,
-        academicYear: String(raw.academicYear || DEFAULT_ACADEMIC_YEAR),
-        shift: String(raw.shift || 'វេនព្រឹក 07:00 - 11:00'),
-        teacherUid: String(raw.teacherUid || ''),
-        teacherName: String(raw.teacherName || ''),
-        status: raw.status === 'closed' ? 'closed' : 'active',
-        createdByUid: String(raw.createdByUid || ''),
-        createdAtMs: tsToMs(raw.createdAt),
-        updatedAtMs: tsToMs(raw.updatedAt),
-      };
-    });
+    return snap.docs
+      .map((d) => {
+        const raw = d.data();
+        return {
+          id: d.id,
+          schoolId: String(raw.schoolId || schoolId),
+          name: String(raw.name || ''),
+          gradeLevel: typeof raw.gradeLevel === 'number' ? raw.gradeLevel : 1,
+          academicYear: String(raw.academicYear || DEFAULT_ACADEMIC_YEAR),
+          shift: String(raw.shift || 'វេនព្រឹក 07:00 - 11:00'),
+          teacherUid: String(raw.teacherUid || ''),
+          teacherName: String(raw.teacherName || ''),
+          status: raw.status === 'closed' ? ('closed' as const) : ('active' as const),
+          createdByUid: String(raw.createdByUid || ''),
+          createdAtMs: tsToMs(raw.createdAt),
+          updatedAtMs: tsToMs(raw.updatedAt),
+        };
+      })
+      .sort(
+        (a, b) =>
+          a.gradeLevel - b.gradeLevel || a.name.localeCompare(b.name, 'km')
+      );
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, path);
   }
@@ -558,6 +566,7 @@ export async function listSchoolStudents(
   try {
     const q = query(
       collection(db, 'schools', schoolId, 'schoolStudents'),
+      where('schoolId', '==', schoolId),
       limit(500)
     );
     const snap = await getDocs(q);
@@ -790,52 +799,54 @@ export async function listSchoolTasks(
   try {
     const q = query(
       collection(db, 'schools', schoolId, 'tasks'),
-      orderBy('createdAt', 'desc'),
+      where('schoolId', '==', schoolId),
       limit(150)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => {
-      const raw = d.data();
-      const taskType: SchoolTaskType =
-        raw.taskType === 'attendance' ||
-        raw.taskType === 'scores' ||
-        raw.taskType === 'report' ||
-        raw.taskType === 'meeting'
-          ? raw.taskType
-          : 'other';
-      const targetScope: SchoolTaskTargetScope =
-        raw.targetScope === 'byClass' || raw.targetScope === 'selectTeachers'
-          ? raw.targetScope
-          : 'all';
+    return snap.docs
+      .map((d) => {
+        const raw = d.data();
+        const taskType: SchoolTaskType =
+          raw.taskType === 'attendance' ||
+          raw.taskType === 'scores' ||
+          raw.taskType === 'report' ||
+          raw.taskType === 'meeting'
+            ? raw.taskType
+            : 'other';
+        const targetScope: SchoolTaskTargetScope =
+          raw.targetScope === 'byClass' || raw.targetScope === 'selectTeachers'
+            ? raw.targetScope
+            : 'all';
 
-      return {
-        id: d.id,
-        schoolId: String(raw.schoolId || schoolId),
-        title: String(raw.title || ''),
-        taskType,
-        targetScope,
-        targetGrades: Array.isArray(raw.targetGrades)
-          ? raw.targetGrades
-              .map((g) => Number(g))
-              .filter((g) => Number.isFinite(g) && g >= 1 && g <= 12)
-          : [],
-        targetTeacherUids: Array.isArray(raw.targetTeacherUids)
-          ? raw.targetTeacherUids.map((u) => String(u)).filter(Boolean)
-          : [],
-        dueDate: String(raw.dueDate || ''),
-        dueTime: String(raw.dueTime || '17:00'),
-        description: String(raw.description || ''),
-        notifyImmediately: Boolean(raw.notifyImmediately),
-        remindBefore1Day: Boolean(raw.remindBefore1Day),
-        completedTeacherUids: Array.isArray(raw.completedTeacherUids)
-          ? raw.completedTeacherUids.map((u) => String(u)).filter(Boolean)
-          : [],
-        status: raw.status === 'completed' ? 'completed' : 'active',
-        createdByUid: String(raw.createdByUid || ''),
-        createdAtMs: tsToMs(raw.createdAt),
-        updatedAtMs: tsToMs(raw.updatedAt),
-      };
-    });
+        return {
+          id: d.id,
+          schoolId: String(raw.schoolId || schoolId),
+          title: String(raw.title || ''),
+          taskType,
+          targetScope,
+          targetGrades: Array.isArray(raw.targetGrades)
+            ? raw.targetGrades
+                .map((g) => Number(g))
+                .filter((g) => Number.isFinite(g) && g >= 1 && g <= 12)
+            : [],
+          targetTeacherUids: Array.isArray(raw.targetTeacherUids)
+            ? raw.targetTeacherUids.map((u) => String(u)).filter(Boolean)
+            : [],
+          dueDate: String(raw.dueDate || ''),
+          dueTime: String(raw.dueTime || '17:00'),
+          description: String(raw.description || ''),
+          notifyImmediately: Boolean(raw.notifyImmediately),
+          remindBefore1Day: Boolean(raw.remindBefore1Day),
+          completedTeacherUids: Array.isArray(raw.completedTeacherUids)
+            ? raw.completedTeacherUids.map((u) => String(u)).filter(Boolean)
+            : [],
+          status: raw.status === 'completed' ? ('completed' as const) : ('active' as const),
+          createdByUid: String(raw.createdByUid || ''),
+          createdAtMs: tsToMs(raw.createdAt),
+          updatedAtMs: tsToMs(raw.updatedAt),
+        };
+      })
+      .sort((a, b) => b.createdAtMs - a.createdAtMs);
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, path);
   }
