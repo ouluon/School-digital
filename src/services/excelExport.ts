@@ -397,8 +397,10 @@ function appendAttendanceWorksheet(
             argb:
               mark === 'អច្ប'
                 ? 'FFBE123C'
-                : mark === 'ច្ប' || mark === 'ឈ'
+                : mark === 'ច្ប'
                 ? 'FFB45309'
+                : mark === 'យ'
+                ? 'FF0284C7'
                 : 'FF0F172A',
           },
         };
@@ -412,7 +414,7 @@ function appendAttendanceWorksheet(
 
     const excusedCell = row.getCell(excusedCol);
     excusedCell.value = {
-      formula: `COUNTIF(${dayRange},"ច្ប")+COUNTIF(${dayRange},"ឈ")`,
+      formula: `COUNTIF(${dayRange},"ច្ប")`,
       result: summary.excused,
     };
     excusedCell.alignment = { vertical: 'middle', horizontal: 'center' };
@@ -463,7 +465,7 @@ function appendAttendanceWorksheet(
     const daily = computeDailyAttendanceSummary(students, attendance, d.day);
     const cell = ws.getCell(summaryRowIdx, col);
     cell.value = {
-      formula: `${students.length}-COUNTIF(${colLetter}${startRow}:${colLetter}${endRow},"ច្ប")-COUNTIF(${colLetter}${startRow}:${colLetter}${endRow},"ឈ")-COUNTIF(${colLetter}${startRow}:${colLetter}${endRow},"អច្ប")`,
+      formula: `${students.length}-COUNTIF(${colLetter}${startRow}:${colLetter}${endRow},"ច្ប")-COUNTIF(${colLetter}${startRow}:${colLetter}${endRow},"អច្ប")`,
       result: daily.present,
     };
     cell.alignment = { vertical: 'middle', horizontal: 'center' };

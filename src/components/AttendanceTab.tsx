@@ -8,7 +8,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
+  Cloud,
+  Download,
   FileText,
+  Loader2,
   Pencil,
   Search,
   Smartphone,
@@ -90,6 +93,9 @@ interface AttendanceTabProps {
   onChangeLeaveReason: (studentId: string, day: number, reason: string) => void;
   onClearDayAllPresent: (day: number) => void;
   onChangeMonthYear: (month: number, year: number, isAutoRollover?: boolean) => void;
+  onDownloadReport?: () => void;
+  isDownloadingReport?: boolean;
+  autoSaveState?: 'idle' | 'saving' | 'saved_local' | 'saved_cloud' | 'synced_sheet';
 }
 
 export const AttendanceTab: React.FC<AttendanceTabProps> = ({
@@ -106,6 +112,9 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   onChangeLeaveReason,
   onClearDayAllPresent,
   onChangeMonthYear,
+  onDownloadReport,
+  isDownloadingReport = false,
+  autoSaveState = 'idle',
 }) => {
   const { month: activeMonth, year: activeYear } = getAttendanceMonthYear(settings);
 
@@ -172,6 +181,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   }>({ month: activeMonth, year: activeYear });
   const [draftYear, setDraftYear] = useState<number>(activeYear);
   const [editingLeaveStudentId, setEditingLeaveStudentId] = useState<string | null>(null);
+  const [expandedDesktopLeaveStudentId, setExpandedDesktopLeaveStudentId] = useState<string | null>(null);
   const dayScrollerRef = useRef<HTMLDivElement>(null);
 
   const openCalendarDrawer = useCallback(() => {
@@ -549,7 +559,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
     () =>
       students.some((stu) => {
         const mark = attendance[stu.id]?.[activeDay];
-        return mark === 'ច្ប' || mark === 'ឈ' || mark === 'អច្ប';
+        return mark === 'ច្ប' || mark === 'អច្ប';
       }),
     [students, attendance, activeDay]
   );
@@ -607,8 +617,659 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   }, [students, searchQuery]);
 
 
+  const activeStripIndex = useMemo(() => {
+    const idx = stripDays.findIndex(
+      (d) => !d.isPrevMonth && !d.isNextMonth && d.day === activeDay
+    );
+    return idx >= 0 ? idx : 0;
+  }, [stripDays, activeDay]);
+
+  const [desktopWindowStart, setDesktopWindowStart] = useState<number>(() => activeStripIndex);
+
+  useEffect(() => {
+    setDesktopWindowStart((prev) => {
+      const maxStart = Math.max(0, stripDays.length - 7);
+      if (activeStripIndex < prev || activeStripIndex > prev + 6) {
+        return Math.min(activeStripIndex, maxStart);
+      }
+      return Math.min(prev, maxStart);
+    });
+  }, [activeStripIndex, stripDays.length, activeMonth, activeYear]);
+
+  const desktopSevenDays = useMemo(() => {
+    const maxStart = Math.max(0, stripDays.length - 7);
+    const safeStart = Math.max(0, Math.min(desktopWindowStart, maxStart));
+    return stripDays.slice(safeStart, safeStart + 7);
+  }, [stripDays, desktopWindowStart]);
+
+  const handleStepDesktopDay = useCallback(
+    (delta: -1 | 1) => {
+      if (delta === -1) {
+        if (activeDay > 1) {
+          setSelectedDay(activeDay - 1);
+        } else {
+          const prevMonth = activeMonth === 1 ? 12 : activeMonth - 1;
+          const prevYear = activeMonth === 1 ? activeYear - 1 : activeYear;
+          const daysInPrev = getMonthCalendarDays(prevYear, prevMonth).length;
+          pendingSelectDayRef.current = daysInPrev;
+          onChangeMonthYear(prevMonth, prevYear);
+        }
+      } else {
+        if (activeDay < calendarDays.length) {
+          setSelectedDay(activeDay + 1);
+        } else {
+          const nextMonth = activeMonth === 12 ? 1 : activeMonth + 1;
+          const nextYear = activeMonth === 12 ? activeYear + 1 : activeYear;
+          pendingSelectDayRef.current = 1;
+          onChangeMonthYear(nextMonth, nextYear);
+        }
+      }
+    },
+    [activeDay, activeMonth, activeYear, calendarDays.length, onChangeMonthYear]
+  );
+
+  useEffect(() => {
+    setExpandedDesktopLeaveStudentId(null);
+  }, [activeDay, activeMonth, activeYear]);
+
+  const activeKhmerDateShortTitle = `${activeWeekdayFull} ${toKhmerDigits(
+    activeDay
+  )} ${monthLabel} ${toKhmerDigits(activeYear)}`;
+
   return (
     <div className="w-full min-w-0 space-y-4">
+      {/* ==================== DESKTOP HEADER TOOLBAR (lg+) ==================== */}
+      <div className="hidden lg:flex items-center justify-between gap-4 pb-1">
+        {/* Left: Selected Date */}
+        <div className="min-w-0 shrink-0">
+          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            {isSelectedToday ? 'ថ្ងៃនេះ៖' : 'ថ្ងៃដែលបានជ្រើស៖'}
+          </div>
+          <button
+            type="button"
+            onClick={openMonthPickerModal}
+            title="ជ្រើសរើសខែ និងឆ្នាំ"
+            className="text-left text-base xl:text-[17px] font-bold text-slate-900 dark:text-slate-100 hover:text-blue-700 dark:hover:text-blue-400 transition-colors leading-snug whitespace-nowrap cursor-pointer"
+          >
+            {activeKhmerDateShortTitle}
+          </button>
+          {(activeDayInfo?.isSunday || activeHoliday || activeIsHolyDay) && (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 text-[11px] font-semibold">
+              {activeDayInfo?.isSunday && (
+                <span className="text-rose-600 dark:text-rose-400">
+                  ថ្ងៃអាទិត្យ
+                </span>
+              )}
+              {activeHoliday && (
+                <span
+                  className={
+                    activeHoliday.isCustom && !activeHoliday.hasOfficialHoliday
+                      ? 'text-orange-600 dark:text-orange-400'
+                      : 'text-rose-700 dark:text-rose-400'
+                  }
+                >
+                  {activeHoliday.khmerName}
+                </span>
+              )}
+              {activeIsHolyDay && (
+                <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  <span>ថ្ងៃសីល</span>
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Center: < + 7-Day Strip + > */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => handleStepDesktopDay(-1)}
+            aria-label="ថ្ងៃមុន"
+            title="ថ្ងៃមុន"
+            className="w-8 h-8 rounded-lg border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+
+          <div className="flex items-center gap-1.5">
+            {desktopSevenDays.map((d) => {
+              const isOtherMonth = d.isPrevMonth || d.isNextMonth;
+              const isSelected = !isOtherMonth && d.day === activeDay;
+              const isToday =
+                d.day === todayDate &&
+                d.month === todayMonth &&
+                d.year === todayYear;
+              const tileHolidays = d.isPrevMonth
+                ? prevMonthHolidays
+                : d.isNextMonth
+                ? nextMonthHolidays
+                : holidays;
+              const holiday = getHolidayByDate(
+                tileHolidays,
+                d.year,
+                d.month,
+                d.day
+              );
+              const isCustomOnly = Boolean(
+                holiday?.isCustom && !holiday.hasOfficialHoliday
+              );
+
+              let pillClass =
+                'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-slate-200/90 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500';
+              if (isOtherMonth) {
+                pillClass =
+                  'bg-slate-50/70 dark:bg-slate-800/45 text-slate-400 dark:text-slate-500 border-slate-200/60 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800';
+              } else if (isSelected) {
+                pillClass =
+                  'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400 shadow-sm';
+              } else if (isCustomOnly) {
+                pillClass = `bg-orange-50/95 dark:bg-orange-950/45 text-orange-700 dark:text-orange-300 border-orange-300 dark:border-orange-700 hover:bg-orange-100 ${
+                  isToday ? 'ring-2 ring-[#0c2352] dark:ring-blue-400' : ''
+                }`;
+              } else if (d.isSunday || holiday) {
+                pillClass = `bg-rose-50/95 dark:bg-rose-950/45 text-rose-600 dark:text-rose-300 border-rose-200/80 dark:border-rose-800/70 hover:bg-rose-100/80 dark:hover:bg-rose-900/50 ${
+                  isToday ? 'ring-2 ring-[#0c2352] dark:ring-blue-400' : ''
+                }`;
+              } else if (isToday) {
+                pillClass =
+                  'bg-blue-50/85 dark:bg-blue-950/45 text-[#0c2352] dark:text-blue-200 border-[#0c2352]/70 dark:border-blue-400/70 ring-1 ring-[#0c2352]/40 dark:ring-blue-400/50';
+              }
+
+              return (
+                <button
+                  key={`desk-${d.year}-${d.month}-${d.day}`}
+                  type="button"
+                  onClick={() => {
+                    if (isOtherMonth) {
+                      pendingSelectDayRef.current = d.day;
+                      onChangeMonthYear(d.month, d.year);
+                    } else {
+                      setSelectedDay(d.day);
+                    }
+                  }}
+                  title={holiday?.khmerName || undefined}
+                  className={`w-[46px] h-[52px] rounded-xl border flex flex-col items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0 ${pillClass}`}
+                >
+                  <span className="text-[11px] font-medium leading-none mb-1">
+                    {d.khmerDay}
+                  </span>
+                  <span className="text-[15px] font-bold leading-none">
+                    {toKhmerDigits(d.day)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => handleStepDesktopDay(1)}
+            aria-label="ថ្ងៃបន្ទាប់"
+            title="ថ្ងៃបន្ទាប់"
+            className="w-8 h-8 rounded-lg border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+
+          {!isSelectedToday && (
+            <button
+              type="button"
+              onClick={handleJumpToToday}
+              className="ml-1 h-8 px-2.5 rounded-lg bg-[#0c2352] hover:bg-[#12316e] dark:bg-[#163b82] dark:hover:bg-[#1e4aa1] text-white text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0"
+            >
+              ថ្ងៃនេះ
+            </button>
+          )}
+        </div>
+
+        {/* Right: Segmented Mode Switch + Download */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div
+            role="group"
+            aria-label="របៀបបញ្ចូលវត្តមាន"
+            className="p-1 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700 inline-flex items-center"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('mobile')}
+              className={`h-8 px-3 rounded-lg text-xs whitespace-nowrap transition-all cursor-pointer ${
+                viewMode === 'mobile'
+                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 font-bold shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 font-semibold hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              បញ្ចូលរហ័ស
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('sheet')}
+              className={`h-8 px-3 rounded-lg text-xs whitespace-nowrap transition-all cursor-pointer ${
+                viewMode === 'sheet'
+                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 font-bold shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 font-semibold hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              តារាង Sheet
+            </button>
+          </div>
+
+          {onDownloadReport && (
+            <button
+              type="button"
+              onClick={onDownloadReport}
+              disabled={isDownloadingReport}
+              className="h-10 px-3.5 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-blue-700 dark:text-blue-300 text-xs font-bold inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap disabled:opacity-60 transition-colors cursor-pointer shrink-0"
+            >
+              {isDownloadingReport ? (
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              ) : (
+                <Download className="w-4 h-4 shrink-0" />
+              )}
+              <span>ទាញយក</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ==================== DESKTOP QUICK-ENTRY 2-COLUMN WORKSPACE (lg+) ==================== */}
+      {viewMode === 'mobile' && (
+        <div className="hidden lg:grid grid-cols-[minmax(0,1fr)_316px] xl:grid-cols-[minmax(0,1fr)_336px] gap-5 items-start">
+          {/* Left Main Column: Summary Strip + Student Attendance Table */}
+          <div className="min-w-0 space-y-4">
+            {/* Single-Row Summary Bar */}
+            <div className="surface-card rounded-2xl px-4 py-3 flex items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+                <div className="inline-flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0" />
+                  <span className="text-lg font-bold font-mono-num text-slate-900 dark:text-slate-100 leading-none">
+                    {students.length}
+                  </span>
+                  <span className="font-medium text-slate-500 dark:text-slate-400">
+                    សិស្សសរុប
+                  </span>
+                </div>
+
+                <span className="h-4 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
+
+                <div className="inline-flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
+                  <span className="text-lg font-bold font-mono-num text-emerald-600 dark:text-emerald-400 leading-none">
+                    {isDayOff ? 0 : dailySummary.present}
+                  </span>
+                  <span className="font-medium text-slate-500 dark:text-slate-400">
+                    មករៀន
+                  </span>
+                </div>
+
+                <span className="h-4 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
+
+                <div className="inline-flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
+                  <span className="text-lg font-bold font-mono-num text-amber-600 dark:text-amber-400 leading-none">
+                    {dailySummary.excused}
+                  </span>
+                  <span className="font-medium text-slate-500 dark:text-slate-400">
+                    ច្បាប់
+                  </span>
+                </div>
+
+                <span className="h-4 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
+
+                <div className="inline-flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0" />
+                  <span className="text-lg font-bold font-mono-num text-rose-600 dark:text-rose-400 leading-none">
+                    {dailySummary.unexcused}
+                  </span>
+                  <span className="font-medium text-slate-500 dark:text-slate-400">
+                    អត់ច្បាប់
+                  </span>
+                </div>
+
+                {!isDayOff && dailySummary.late > 0 && (
+                  <>
+                    <span className="h-4 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
+                    <div className="inline-flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full bg-sky-500 shrink-0" />
+                      <span className="text-lg font-bold font-mono-num text-sky-600 dark:text-sky-400 leading-none">
+                        {dailySummary.late}
+                      </span>
+                      <span className="font-medium text-slate-500 dark:text-slate-400">
+                        យឺត
+                      </span>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div className="shrink-0 flex flex-col items-end gap-1.5 min-w-[144px]">
+                <div className="text-xs font-medium text-slate-500 dark:text-slate-400 font-mono-num">
+                  បានកត់ត្រា {isDayOff ? 0 : students.length} / {students.length}
+                </div>
+                <div className="w-36 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-blue-600 dark:bg-blue-500 transition-all duration-300"
+                    style={{
+                      width: `${students.length > 0 && !isDayOff ? 100 : 0}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Table Card */}
+            <div className="surface-card rounded-2xl overflow-hidden">
+              {/* Card Toolbar: Search + Autosave + Mark All Present */}
+              <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+                <div className="relative w-64 xl:w-72">
+                  <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="ស្វែងរកឈ្មោះ ឬអត្តលេខ..."
+                    className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-slate-100/75 dark:bg-slate-800/80 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
+
+                <div className="flex items-center gap-3 shrink-0">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                    {autoSaveState === 'saving' ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 text-blue-600 animate-spin" />
+                        <span className="text-blue-600 dark:text-blue-400">
+                          កំពុងរក្សាទុក...
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Cloud className="w-3.5 h-3.5 shrink-0" />
+                        <span>បានរក្សាទុកស្វ័យប្រវត្តិ</span>
+                      </>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onClearDayAllPresent(activeDay)}
+                    className={`h-9 px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer ${
+                      hasMarkedAbsenceToday
+                        ? 'border-blue-200 dark:border-blue-800/80 bg-blue-50 hover:bg-blue-100/85 dark:bg-blue-950/45 dark:hover:bg-blue-900/55 text-blue-600 dark:text-blue-300 shadow-xs'
+                        : 'border-blue-600 dark:border-blue-500 bg-white dark:bg-slate-900 hover:bg-blue-50/70 dark:hover:bg-blue-950/40 text-blue-700 dark:text-blue-300 shadow-xs'
+                    }`}
+                  >
+                    <CheckCheck
+                      className={`w-4 h-4 shrink-0 ${
+                        hasMarkedAbsenceToday
+                          ? 'text-blue-500 dark:text-blue-400'
+                          : 'text-blue-600 dark:text-blue-400'
+                      }`}
+                    />
+                    <span>កំណត់មករៀនទាំងអស់</span>
+                  </button>
+                </div>
+              </div>
+
+              {students.length === 0 ? (
+                <div className="p-10 text-center space-y-1.5">
+                  <div className="text-base font-bold text-slate-700 dark:text-slate-200">
+                    មិនទាន់មានទិន្នន័យសិស្ស
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {user
+                      ? 'សូមចូលទៅផ្ទាំង «ព័ត៌មានសិស្ស» ដើម្បីបន្ថែមឈ្មោះសិស្ស។'
+                      : 'សូមចូលគណនី ឬចូលទៅផ្ទាំង «ព័ត៌មានសិស្ស» ដើម្បីបន្ថែមឈ្មោះសិស្ស។'}
+                  </p>
+                </div>
+              ) : (
+                <div className="w-full overflow-x-auto">
+                  <table className="w-full border-collapse text-left">
+                    <thead>
+                      <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                        <th className="py-2.5 pl-4 pr-2 w-11">#</th>
+                        <th className="py-2.5 px-2">សិស្ស</th>
+                        <th className="py-2.5 px-2">ស្ថានភាពថ្ងៃនេះ</th>
+                        <th className="py-2.5 pl-2 pr-4 text-right whitespace-nowrap">
+                          ប្រចាំខែ
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {filteredStudents.map((stu) => {
+                        const idx = students.findIndex((s) => s.id === stu.id);
+                        const mark = attendance[stu.id]?.[activeDay] || '';
+                        const leaveReason = attendanceReasons[stu.id]?.[activeDay] || '';
+                        const totals = computeStudentAttendanceSummary(
+                          stu.id,
+                          attendance,
+                          calendarDays.length
+                        );
+                        const isLeaveExpanded =
+                          mark === 'ច្ប' && expandedDesktopLeaveStudentId === stu.id;
+
+                        return (
+                          <React.Fragment key={`desk-row-${stu.id}`}>
+                            <tr className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                              <td className="py-2.5 pl-4 pr-2 text-xs font-medium font-mono-num text-slate-500 dark:text-slate-400">
+                                {idx + 1}
+                              </td>
+                              <td className="py-2.5 px-2">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <StudentAvatar
+                                    name={stu.name}
+                                    gender={stu.gender}
+                                    photoUrl={studentPhotos[stu.id]}
+                                    size="list"
+                                  />
+                                  <div className="min-w-0">
+                                    <div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                                      {stu.name}
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                      {stu.gender}
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-2">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => onChangeMark(stu.id, activeDay, '')}
+                                    className={`h-8 px-3 rounded-full border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
+                                      mark === '' && !isDayOff
+                                        ? 'border-emerald-500 dark:border-emerald-500/80 bg-emerald-50/90 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600'
+                                    }`}
+                                  >
+                                    {mark === '' && !isDayOff && (
+                                      <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                                    )}
+                                    <span>មករៀន</span>
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => onChangeMark(stu.id, activeDay, 'យ')}
+                                    className={`h-8 px-3 rounded-full border text-xs font-semibold inline-flex items-center justify-center whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
+                                      mark === 'យ'
+                                        ? 'border-sky-500 dark:border-sky-500/80 bg-sky-50/90 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300'
+                                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600'
+                                    }`}
+                                  >
+                                    យឺត
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => onChangeMark(stu.id, activeDay, 'ច្ប')}
+                                    className={`h-8 px-3 rounded-full border text-xs font-semibold inline-flex items-center justify-center whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
+                                      mark === 'ច្ប'
+                                        ? 'border-amber-500 dark:border-amber-500/80 bg-amber-50/95 dark:bg-amber-950/55 text-amber-800 dark:text-amber-300'
+                                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600'
+                                    }`}
+                                  >
+                                    ច្បាប់
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => onChangeMark(stu.id, activeDay, 'អច្ប')}
+                                    className={`h-8 px-3 rounded-full border text-xs font-semibold inline-flex items-center justify-center whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
+                                      mark === 'អច្ប'
+                                        ? 'border-rose-500 dark:border-rose-500/80 bg-rose-50/95 dark:bg-rose-950/55 text-rose-700 dark:text-rose-300'
+                                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600'
+                                    }`}
+                                  >
+                                    អត់ច្បាប់
+                                  </button>
+
+                                  {mark === 'ច្ប' && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedDesktopLeaveStudentId((prev) =>
+                                          prev === stu.id ? null : stu.id
+                                        )
+                                      }
+                                      title={
+                                        leaveReason.trim()
+                                          ? `មូលហេតុ៖ ${leaveReason}`
+                                          : 'សរសេរមូលហេតុសុំច្បាប់'
+                                      }
+                                      className={`ml-1 h-8 px-3 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                                        isLeaveExpanded || leaveReason.trim()
+                                          ? 'border-amber-600 bg-amber-100/85 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200'
+                                          : 'border-amber-500/80 dark:border-amber-500/70 bg-amber-50/60 dark:bg-amber-950/35 text-amber-800 dark:text-amber-300 hover:bg-amber-100/70'
+                                      }`}
+                                    >
+                                      <span>មូលហេតុ</span>
+                                      {leaveReason.trim() && (
+                                        <span className="w-1.5 h-1.5 rounded-full bg-amber-600 dark:bg-amber-400" />
+                                      )}
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="py-2.5 pl-2 pr-4 text-right text-xs text-slate-500 dark:text-slate-400 font-mono-num whitespace-nowrap">
+                                {totals.late > 0 ? `យ ${totals.late} · ` : ''}ច្បាប់{' '}
+                                {totals.excused} · អត់ច្បាប់ {totals.unexcused}
+                              </td>
+                            </tr>
+
+                            {isLeaveExpanded && (
+                              <tr className="bg-amber-50/45 dark:bg-amber-950/20">
+                                <td />
+                                <td colSpan={3} className="py-2.5 px-2 pr-4">
+                                  <div className="rounded-xl border border-amber-200/90 dark:border-amber-800/70 bg-white/95 dark:bg-slate-900/95 p-3 space-y-2">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <div className="flex items-center gap-2 text-xs font-bold text-amber-900 dark:text-amber-200">
+                                        <FileText className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
+                                        <span>
+                                          មូលហេតុសុំច្បាប់របស់ {stu.name} (ថ្ងៃទី {activeDay})
+                                        </span>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => setExpandedDesktopLeaveStudentId(null)}
+                                        className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                                      >
+                                        បិទ
+                                      </button>
+                                    </div>
+                                    <div className="relative flex items-center">
+                                      <input
+                                        type="text"
+                                        value={leaveReason}
+                                        maxLength={120}
+                                        onChange={(e) =>
+                                          onChangeLeaveReason(stu.id, activeDay, e.target.value)
+                                        }
+                                        placeholder="សរសេរមូលហេតុសុំច្បាប់ (ឧ. ធុរៈគ្រួសារ, ជូនដំណឹងតាមទូរស័ព្ទ...)"
+                                        className="w-full h-9 px-3 pr-8 rounded-lg border border-amber-200 dark:border-amber-800/70 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                                      />
+                                      {leaveReason && (
+                                        <button
+                                          type="button"
+                                          onClick={() => onChangeLeaveReason(stu.id, activeDay, '')}
+                                          aria-label="សម្អាតមូលហេតុសុំច្បាប់"
+                                          className="absolute right-1.5 w-6 h-6 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                                        >
+                                          <X className="w-3.5 h-3.5" />
+                                        </button>
+                                      )}
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {LEAVE_REASON_PRESETS.map((preset) => {
+                                        const isPresetSelected = leaveReason.trim() === preset;
+                                        return (
+                                          <button
+                                            key={preset}
+                                            type="button"
+                                            onClick={() =>
+                                              onChangeLeaveReason(stu.id, activeDay, preset)
+                                            }
+                                            className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+                                              isPresetSelected
+                                                ? 'bg-amber-500 text-white border-amber-500'
+                                                : 'bg-white dark:bg-slate-800 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-800/70 hover:bg-amber-100/70 dark:hover:bg-amber-900/50'
+                                            }`}
+                                          >
+                                            {preset}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right Sidebar Column: Embedded Calendar & Holidays */}
+          <aside className="min-w-0">
+            <AttendanceCalendarView
+              variant="sidebar"
+              user={user}
+              isLoggingIn={isLoggingIn}
+              activeYear={activeYear}
+              activeMonth={activeMonth}
+              activeDay={activeDay}
+              customEntries={customEntries}
+              isSavingCustom={isSavingCustomHoliday}
+              deletingCustomId={deletingCustomId}
+              customError={customHolidayError}
+              onSignIn={onSignIn}
+              onClearCustomError={() => setCustomHolidayError(null)}
+              onAddCustomHoliday={handleAddCustomHoliday}
+              onDeleteCustomHoliday={handleDeleteCustomHoliday}
+              onSelectDate={(yr, mo, dy) => {
+                if (yr !== activeYear || mo !== activeMonth) {
+                  pendingSelectDayRef.current = dy;
+                  onChangeMonthYear(mo, yr);
+                } else {
+                  setSelectedDay(dy);
+                }
+              }}
+              onOpenMonthPicker={openMonthPickerModal}
+              onOpenAnnualHolidays={() => setShowAnnualHolidays(true)}
+              onBack={closeCalendarDrawer}
+            />
+          </aside>
+        </div>
+      )}
+
+      {/* ==================== MOBILE / TABLET LAYOUT (< lg, UNCHANGED) ==================== */}
+      <div className="lg:hidden space-y-4">
           {/* Card 1: Date Header + Calendar Trigger + 7-Day Horizontal Strip */}
           <div className="w-full min-w-0 surface-card rounded-2xl p-3.5 sm:p-4 space-y-3">
             <div className="flex items-start justify-between gap-3">
@@ -852,13 +1513,20 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
           {/* Card 2: Attendance Summary Title + 4 Soft Cards */}
           {viewMode === 'mobile' && (
             <div className="w-full min-w-0 surface-card rounded-2xl p-3.5 sm:p-4 space-y-3">
-              <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800/70 text-[#0c2352] dark:text-blue-300 flex items-center justify-center shrink-0">
-                  <BarChart3 className="w-4 h-4" />
-                </span>
-                <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
-                  សង្ខេបវត្តមាន
-                </h2>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800/70 text-[#0c2352] dark:text-blue-300 flex items-center justify-center shrink-0">
+                    <BarChart3 className="w-4 h-4" />
+                  </span>
+                  <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
+                    សង្ខេបវត្តមាន
+                  </h2>
+                </div>
+                {!isDayOff && dailySummary.late > 0 && (
+                  <span className="text-[11px] sm:text-xs font-semibold text-sky-700 dark:text-sky-300 font-mono-num">
+                    យឺត (យ)៖ {dailySummary.late}
+                  </span>
+                )}
               </div>
 
               <div className="grid grid-cols-4 gap-2 sm:gap-3">
@@ -891,7 +1559,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                     <Clock3 className="w-4 h-4" />
                   </span>
                   <span className="text-[11px] sm:text-xs font-semibold text-amber-800 dark:text-amber-200 leading-tight truncate max-w-full">
-                    ច្បាប់/ឈឺ
+                    សុំច្បាប់
                   </span>
                   <span className="text-base sm:text-xl font-bold font-mono-num text-amber-700 dark:text-amber-300 leading-tight mt-0.5">
                     {dailySummary.excused}
@@ -913,7 +1581,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
             </div>
           )}
 
-          {viewMode === 'mobile' ? (
+          {viewMode === 'mobile' && (
             <>
               {/* Search & Bulk Action */}
           <div className="flex flex-col sm:flex-row gap-2.5">
@@ -992,7 +1660,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                             {stu.name}
                           </div>
                           <div className="text-xs text-slate-500 dark:text-slate-400 font-mono-num truncate">
-                            ច្ប {totals.excused} / អច្ប {totals.unexcused}
+                            {totals.late > 0 ? `យ ${totals.late} · ` : ''}ច្ប {totals.excused} / អច្ប {totals.unexcused}
                           </div>
                         </div>
                       </div>
@@ -1016,6 +1684,19 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                         </button>
                         <button
                           type="button"
+                          onClick={() => onChangeMark(stu.id, activeDay, 'យ')}
+                          aria-label="យឺត"
+                          title="យឺត"
+                          className={`min-h-[40px] sm:min-h-[42px] rounded-lg text-xs font-semibold flex items-center justify-center transition-all duration-150 active:scale-[0.97] whitespace-nowrap ${
+                            mark === 'យ'
+                              ? 'bg-gradient-to-b from-sky-500 to-sky-600 text-white shadow-[0_2px_8px_-2px_rgba(2,132,199,0.45),inset_0_1px_0_rgba(255,255,255,0.25)]'
+                              : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100'
+                          }`}
+                        >
+                          យ
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => onChangeMark(stu.id, activeDay, 'ច្ប')}
                           className={`min-h-[40px] sm:min-h-[42px] rounded-lg text-xs font-semibold flex items-center justify-center transition-all duration-150 active:scale-[0.97] whitespace-nowrap ${
                             mark === 'ច្ប'
@@ -1024,17 +1705,6 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                           }`}
                         >
                           ច្ប
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onChangeMark(stu.id, activeDay, 'ឈ')}
-                          className={`min-h-[40px] sm:min-h-[42px] rounded-lg text-xs font-semibold flex items-center justify-center transition-all duration-150 active:scale-[0.97] whitespace-nowrap ${
-                            mark === 'ឈ'
-                              ? 'bg-gradient-to-b from-sky-500 to-sky-600 text-white shadow-[0_2px_8px_-2px_rgba(2,132,199,0.45),inset_0_1px_0_rgba(255,255,255,0.25)]'
-                              : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100'
-                          }`}
-                        >
-                          ឈ
                         </button>
                         <button
                           type="button"
@@ -1112,15 +1782,18 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
               })}
             </div>
           )}
-        </>
-      ) : (
+            </>
+          )}
+      </div>
+
+      {viewMode === 'sheet' && (
         /* Exact Sheet 1 Matrix Preview matching Screenshot 1 */
         <div className="w-full min-w-0 surface-card rounded-2xl overflow-hidden">
           <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
             <span className="font-semibold text-slate-800 dark:text-slate-100">
               ទម្រង់តារាង Google Sheet: អវត្តមានប្រចាំខែ ({monthLabel} {activeYear})
             </span>
-            <span>ចុចលើប្រអប់ដើម្បីប្តូរ (ទទេ → ច្ប → ឈ → អច្ប)</span>
+            <span>ចុចលើប្រអប់ដើម្បីប្តូរ (ទទេ → យ → ច្ប → អច្ប)</span>
           </div>
           {/* Official Khmer Attendance Sheet Header */}
           <div className="px-4 py-4 sm:px-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 space-y-2.5 text-slate-900 dark:text-slate-100">
@@ -1305,10 +1978,10 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                           mark === 'ច្ប' ? (attendanceReasons[stu.id]?.[d.day] || '').trim() : '';
                         const nextMark: AttendanceMark =
                           mark === ''
+                            ? 'យ'
+                            : mark === 'យ'
                             ? 'ច្ប'
                             : mark === 'ច្ប'
-                            ? 'ឈ'
-                            : mark === 'ឈ'
                             ? 'អច្ប'
                             : '';
                         const cellTitle = [
@@ -1327,10 +2000,10 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                             className={`border border-slate-300 dark:border-slate-700 px-0.5 py-1 text-center text-[11px] font-semibold select-none relative ${
                               d.isSunday
                                 ? 'bg-red-600 text-white'
+                                : mark === 'យ'
+                                ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 cursor-pointer'
                                 : mark === 'ច្ប'
                                 ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 cursor-pointer'
-                                : mark === 'ឈ'
-                                ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 cursor-pointer'
                                 : mark === 'អច្ប'
                                 ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 cursor-pointer'
                                 : isCustomOnly

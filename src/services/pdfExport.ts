@@ -172,8 +172,10 @@ function buildAttendanceReportHtml(
             ? '#ffffff'
             : mark === 'អច្ប'
             ? '#be123c'
-            : mark === 'ច្ប' || mark === 'ឈ'
+            : mark === 'ច្ប'
             ? '#b45309'
+            : mark === 'យ'
+            ? '#0284c7'
             : '#0f172a';
           const fw = d.isSunday || mark ? '700' : '400';
           return `<td style="background:${bg};color:${color};font-weight:${fw};border:1px solid #cbd5e1;padding:4px 1px;text-align:center;vertical-align:middle;line-height:1.35;font-size:9px;">${escapeHtml(

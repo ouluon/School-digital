@@ -5,10 +5,12 @@ import {
   Building2,
   CalendarCheck,
   CheckCircle2,
+  ChevronDown,
   ClipboardList,
   CloudUpload,
   Download,
   ExternalLink,
+  Home,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -116,6 +118,7 @@ import {
   hasManualAttendanceMonthOverride,
   setManualAttendanceMonthOverride,
 } from './utils/calculations';
+import { toKhmerDigits } from './utils/khmerCalendar';
 import { DashboardTab } from './components/DashboardTab';
 import { AttendanceTab } from './components/AttendanceTab';
 import { ScoresTab, ScoreEntryMode, ScoreScopeMode } from './components/ScoresTab';
@@ -2100,7 +2103,7 @@ export default function App() {
     Object.values(attendanceByMonth).forEach((monthMap) => {
       Object.values(monthMap).forEach((stuDays) => {
         Object.values(stuDays).forEach((mark) => {
-          if (mark === 'ច្ប' || mark === 'ឈ' || mark === 'អច្ប') attendanceChangesCount++;
+          if (mark === 'យ' || mark === 'ច្ប' || mark === 'អច្ប') attendanceChangesCount++;
         });
       });
     });
@@ -2403,10 +2406,10 @@ export default function App() {
     markDataEdited(true);
     const studentName = students.find((s) => s.id === studentId)?.name;
     const markLabel =
-      mark === 'ច្ប'
+      mark === 'យ'
+        ? 'យឺត'
+        : mark === 'ច្ប'
         ? 'មានច្បាប់'
-        : mark === 'ឈ'
-        ? 'ឈឺ'
         : mark === 'អច្ប'
         ? 'អត់ច្បាប់'
         : 'វត្តមាន';
@@ -3682,106 +3685,161 @@ export default function App() {
       }}
     >
     <div className="min-h-screen w-full max-w-full overflow-x-clip text-slate-900 dark:text-slate-100 pb-24 lg:pb-0 flex flex-col">
-      {/* Top Bar (56px height) */}
-      <header className="sticky top-0 z-30 w-full h-14 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 shadow-[0_1px_12px_-4px_rgba(15,23,42,0.06)] dark:shadow-[0_1px_12px_-4px_rgba(0,0,0,0.45)]">
-        <div className="w-full h-full px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
-          {/* Brand Logo & Wordmark */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('dashboard')}
-            className="min-w-0 flex-1 sm:flex-none flex items-center gap-2 sm:gap-2.5 text-sm sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap text-left hover:text-blue-700 dark:hover:text-blue-400 transition-colors cursor-pointer"
-          >
-            <img
-              src="/assets/aistudio/Gemini_Generated_Image_32m1mh32m1mh32m1_fc5b9cee.jpg"
-              alt=""
-              aria-hidden="true"
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover ring-1 ring-slate-200/90 dark:ring-slate-700 shadow-xs shrink-0"
-            />
-            <span className="truncate">School Digital</span>
-          </button>
-
-          {/* Zone 3: Admin Switch, Primary Sheet Action, Install CTA, Theme Icon & User Profile */}
-          <div className="flex items-center gap-2 shrink-0">
-            {isAdmin && (
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleChangeWorkspaceMode('principal')}
-                  className="min-h-[38px] px-2.5 sm:px-3 rounded-xl border border-amber-300/90 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Building2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <span>នាយកសាលា</span>
-                </button>
-                {isSystemAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => handleChangeWorkspaceMode('admin')}
-                    className="hidden sm:inline-flex min-h-[38px] px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
-                    <span>Admin</span>
-                  </button>
-                )}
-              </div>
-            )}
-            {hasToken && (
-              <button
-                type="button"
-                onClick={openUpdateSheetConfirm}
-                className="btn-primary min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-              >
-                <CloudUpload className="w-4 h-4" />
-                <span>
-                  {activeSheet ? 'រក្សាទុក Sheet' : 'បង្កើត Sheet'}
-                  {hasUnsavedChanges ? ' *' : ''}
-                </span>
-              </button>
-            )}
-            <PWAInstallButton />
-            <NotificationBell
-              user={user}
-              userProfile={userProfile}
-              isAdmin={isAdmin}
-            />
+      {/* Top Bar (56px / 60px desktop height) */}
+      <header className="sticky top-0 z-30 w-full h-14 lg:h-[60px] bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 shadow-[0_1px_12px_-4px_rgba(15,23,42,0.06)] dark:shadow-[0_1px_12px_-4px_rgba(0,0,0,0.45)]">
+        <div className="w-full h-full px-3 sm:px-6 lg:px-0 flex items-center justify-between gap-2 sm:gap-4 lg:gap-0">
+          {/* Brand Logo & Wordmark (matches left sidebar width on lg+) */}
+          <div className="min-w-0 flex-1 sm:flex-none lg:w-60 xl:w-64 lg:h-full lg:px-5 lg:border-r lg:border-slate-200/80 lg:dark:border-slate-800 flex items-center shrink-0">
             <button
               type="button"
-              onClick={() =>
-                handleChangeTheme(themeMode === 'dark' ? 'light' : 'dark')
-              }
-              aria-label={
-                themeMode === 'dark'
-                  ? 'ប្តូរទៅរចនាបថភ្លឺ'
-                  : 'ប្តូរទៅរចនាបថងងឹត'
-              }
-              title={
-                themeMode === 'dark'
-                  ? 'ប្តូរទៅរចនាបថភ្លឺ'
-                  : 'ប្តូរទៅរចនាបថងងឹត'
-              }
-              aria-pressed={themeMode === 'dark'}
-              className="w-10 h-10 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-700 dark:text-amber-300 active:scale-95 transition-all shadow-xs flex items-center justify-center shrink-0 cursor-pointer"
+              onClick={() => setActiveTab('dashboard')}
+              className="min-w-0 flex items-center gap-2 sm:gap-2.5 text-sm sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap text-left hover:text-blue-700 dark:hover:text-blue-400 transition-colors cursor-pointer"
             >
-              {themeMode === 'dark' ? (
-                <Sun className="w-4.5 h-4.5" />
-              ) : (
-                <Moon className="w-4.5 h-4.5" />
-              )}
+              <img
+                src="/assets/aistudio/Gemini_Generated_Image_32m1mh32m1mh32m1_fc5b9cee.jpg"
+                alt=""
+                aria-hidden="true"
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover ring-1 ring-slate-200/90 dark:ring-slate-700 shadow-xs shrink-0"
+              />
+              <span className="truncate">School Digital</span>
             </button>
-            <UserProfileMenu
-              user={user}
-              hasToken={hasToken}
-              autoSaveState={autoSaveState}
-              isAdmin={isAdmin}
-              canOpenAdminPanel={isSystemAdmin}
-              workspaceMode={workspaceMode}
-              onSwitchWorkspaceMode={handleChangeWorkspaceMode}
-              onEditProfile={() => setIsProfileModalOpen(true)}
-              onOpenSchoolInfo={() => setIsSchoolInfoModalOpen(true)}
-              onOpenAccountInfo={() => setIsAccountSheetsModalOpen(true)}
-              onSignOut={handleSignOut}
-              onRefreshVerification={handleRefreshVerification}
-              onResendVerification={handleResendVerification}
-            />
+          </div>
+
+          {/* Right Workspace Header Bar */}
+          <div className="flex items-center justify-end lg:justify-between gap-2 lg:flex-1 lg:min-w-0 lg:px-6 shrink-0">
+            {/* Desktop Active Page Title */}
+            <h1 className="hidden lg:block text-lg xl:text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate">
+              {activeTabHeader.title}
+            </h1>
+
+            {/* Header Controls */}
+            <div className="flex items-center gap-2 shrink-0">
+              {/* Desktop Class Selector & Academic Year */}
+              <button
+                type="button"
+                onClick={() => setIsSchoolInfoModalOpen(true)}
+                title="កែសម្រួលព័ត៌មានសាលារៀន និងថ្នាក់រៀន"
+                className="hidden lg:inline-flex h-9 px-3 rounded-xl border border-blue-200/90 dark:border-blue-800/70 bg-blue-50/75 dark:bg-blue-950/40 hover:bg-blue-100/80 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-xs font-bold items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer shrink-0"
+              >
+                <Home className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {settings.className?.trim()
+                    ? settings.className.trim().startsWith('ថ្នាក់')
+                      ? toKhmerDigits(settings.className.trim())
+                      : `ថ្នាក់ទី ${toKhmerDigits(settings.className.trim())}`
+                    : 'កំណត់ថ្នាក់'}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 opacity-75 shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsSchoolInfoModalOpen(true)}
+                title="ឆ្នាំសិក្សា"
+                className="hidden lg:inline-flex h-9 px-3 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-slate-100/85 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold font-mono-num items-center whitespace-nowrap transition-colors cursor-pointer shrink-0"
+              >
+                {settings.academicYear}
+              </button>
+
+              {activeTab === 'scores' && (
+                <button
+                  type="button"
+                  onClick={() => void handleShareTelegram(scoreScope)}
+                  disabled={isPreparingShare}
+                  aria-label="ទាញយក ឬផ្ញើទៅ Telegram"
+                  title="ទាញយក"
+                  className="hidden lg:inline-flex h-9 px-3 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-blue-700 dark:text-blue-300 text-xs font-bold items-center gap-1.5 whitespace-nowrap disabled:opacity-60 cursor-pointer shrink-0"
+                >
+                  {isPreparingShare ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                  <span>ទាញយក</span>
+                </button>
+              )}
+
+              {isAdmin && (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleChangeWorkspaceMode('principal')}
+                    className="min-h-[38px] px-2.5 sm:px-3 rounded-xl border border-amber-300/90 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Building2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span>នាយកសាលា</span>
+                  </button>
+                  {isSystemAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => handleChangeWorkspaceMode('admin')}
+                      className="hidden sm:inline-flex min-h-[38px] px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                      <span>Admin</span>
+                    </button>
+                  )}
+                </div>
+              )}
+              {hasToken && (
+                <button
+                  type="button"
+                  onClick={openUpdateSheetConfirm}
+                  className="btn-primary min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                >
+                  <CloudUpload className="w-4 h-4" />
+                  <span>
+                    {activeSheet ? 'រក្សាទុក Sheet' : 'បង្កើត Sheet'}
+                    {hasUnsavedChanges ? ' *' : ''}
+                  </span>
+                </button>
+              )}
+              <PWAInstallButton />
+              <NotificationBell
+                user={user}
+                userProfile={userProfile}
+                isAdmin={isAdmin}
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  handleChangeTheme(themeMode === 'dark' ? 'light' : 'dark')
+                }
+                aria-label={
+                  themeMode === 'dark'
+                    ? 'ប្តូរទៅរចនាបថភ្លឺ'
+                    : 'ប្តូរទៅរចនាបថងងឹត'
+                }
+                title={
+                  themeMode === 'dark'
+                    ? 'ប្តូរទៅរចនាបថភ្លឺ'
+                    : 'ប្តូរទៅរចនាបថងងឹត'
+                }
+                aria-pressed={themeMode === 'dark'}
+                className="w-10 h-10 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-700 dark:text-amber-300 active:scale-95 transition-all shadow-xs flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                {themeMode === 'dark' ? (
+                  <Sun className="w-4.5 h-4.5" />
+                ) : (
+                  <Moon className="w-4.5 h-4.5" />
+                )}
+              </button>
+              <UserProfileMenu
+                user={user}
+                hasToken={hasToken}
+                autoSaveState={autoSaveState}
+                isAdmin={isAdmin}
+                canOpenAdminPanel={isSystemAdmin}
+                workspaceMode={workspaceMode}
+                onSwitchWorkspaceMode={handleChangeWorkspaceMode}
+                onEditProfile={() => setIsProfileModalOpen(true)}
+                onOpenSchoolInfo={() => setIsSchoolInfoModalOpen(true)}
+                onOpenAccountInfo={() => setIsAccountSheetsModalOpen(true)}
+                onSignOut={handleSignOut}
+                onRefreshVerification={handleRefreshVerification}
+                onResendVerification={handleResendVerification}
+              />
+            </div>
           </div>
         </div>
       </header>
@@ -3791,12 +3849,9 @@ export default function App() {
         {/* Left Vertical Sidebar Navigation (Desktop & Landscape Tablet lg+) */}
         <aside
           aria-label="ម៉ឺនុយចំហៀង"
-          className="hidden lg:flex flex-col w-60 xl:w-64 shrink-0 sticky top-14 h-[calc(100vh-3.5rem)] bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-r border-slate-200/80 dark:border-slate-800 px-3.5 py-5 justify-between overflow-y-auto"
+          className="hidden lg:flex flex-col w-60 xl:w-64 shrink-0 sticky top-[60px] h-[calc(100vh-3.75rem)] bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-r border-slate-200/80 dark:border-slate-800 px-3.5 py-5 justify-between overflow-y-auto"
         >
           <div className="space-y-1.5">
-            <div className="px-3 pb-2 text-xs font-semibold text-slate-400 dark:text-slate-500">
-              ម៉ឺនុយគ្រប់គ្រង
-            </div>
             <nav aria-label="ម៉ឺនុយចម្បង" className="space-y-1.5">
               <button
                 type="button"
@@ -3909,9 +3964,9 @@ export default function App() {
         {/* Right Workspace Column */}
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Main Content Container */}
-          <main className="w-full min-w-0 max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 space-y-4">
-        {/* Dynamic Page Heading */}
-        <div className="flex items-center justify-between gap-2.5 sm:gap-3 px-1 min-w-0">
+          <main className="w-full min-w-0 max-w-[1400px] mx-auto px-3.5 sm:px-6 lg:px-6 pt-4 lg:pt-5 space-y-4">
+        {/* Dynamic Page Heading (Mobile & Tablet only — Desktop shows title in Top Bar) */}
+        <div className="lg:hidden flex items-center justify-between gap-2.5 sm:gap-3 px-1 min-w-0">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div
               className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center shrink-0 ${activeTabHeader.iconClass}`}
@@ -4144,6 +4199,9 @@ export default function App() {
               }));
               markDataEdited(false);
             }}
+            onDownloadReport={() => void handleShareTelegram('attendance')}
+            isDownloadingReport={isPreparingShare}
+            autoSaveState={autoSaveState}
           />
         )}
 

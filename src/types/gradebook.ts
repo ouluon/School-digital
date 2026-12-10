@@ -1,6 +1,6 @@
 export type Gender = 'ប្រុស' | 'ស្រី';
 
-export type AttendanceMark = '' | 'ច្ប' | 'ឈ' | 'អច្ប';
+export type AttendanceMark = '' | 'យ' | 'ច្ប' | 'អច្ប';
 
 export interface Student {
   id: string;

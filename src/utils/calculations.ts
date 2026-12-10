@@ -139,33 +139,38 @@ export function computeStudentAttendanceSummary(
   studentId: string,
   attendance: AttendanceMap,
   daysCount: number
-): { excused: number; unexcused: number; totalAbsent: number } {
+): { excused: number; unexcused: number; late: number; totalAbsent: number } {
   const stuAtt = attendance[studentId] || {};
   let excused = 0;
   let unexcused = 0;
+  let late = 0;
   for (let d = 1; d <= daysCount; d++) {
-    if (stuAtt[d] === 'ច្ប' || stuAtt[d] === 'ឈ') excused++;
+    if (stuAtt[d] === 'ច្ប') excused++;
     else if (stuAtt[d] === 'អច្ប') unexcused++;
+    else if (stuAtt[d] === 'យ') late++;
   }
-  return { excused, unexcused, totalAbsent: excused + unexcused };
+  return { excused, unexcused, late, totalAbsent: excused + unexcused };
 }
 
 export function computeDailyAttendanceSummary(
   students: Student[],
   attendance: AttendanceMap,
   day: number
-): { present: number; excused: number; unexcused: number } {
+): { present: number; excused: number; unexcused: number; late: number } {
   let excused = 0;
   let unexcused = 0;
+  let late = 0;
   for (const stu of students) {
     const mark = attendance[stu.id]?.[day] || '';
-    if (mark === 'ច្ប' || mark === 'ឈ') excused++;
+    if (mark === 'ច្ប') excused++;
     else if (mark === 'អច្ប') unexcused++;
+    else if (mark === 'យ') late++;
   }
   return {
     present: Math.max(0, students.length - excused - unexcused),
     excused,
     unexcused,
+    late,
   };
 }
 

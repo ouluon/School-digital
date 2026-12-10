@@ -1356,7 +1356,7 @@ export function buildResolvedClassSummaries(params: {
       if (todayMark !== '') {
         hasAnyTodayMark = true;
       }
-      if (todayMark === 'ច្ប' || todayMark === 'ឈ') {
+      if (todayMark === 'ច្ប') {
         todayExcusedCount++;
       } else if (todayMark === 'អច្ប') {
         todayUnexcusedCount++;

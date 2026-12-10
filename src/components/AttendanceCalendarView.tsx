@@ -51,9 +51,11 @@ interface AttendanceCalendarViewProps {
   onOpenMonthPicker: () => void;
   onOpenAnnualHolidays: () => void;
   onBack: () => void;
+  variant?: 'drawer' | 'sidebar';
 }
 
 const WEEKDAY_HEADERS = ['អា', 'ច', 'អ', 'ព', 'ព្រ', 'សុ', 'ស'] as const;
+const SIDEBAR_WEEKDAY_HEADERS = ['ច', 'អ', 'ព', 'ព្រ', 'សុ', 'ស', 'អា'] as const;
 
 const QUICK_OFF_DAY_PRESETS = [
   'វិស្សមកាលតូច',
@@ -89,7 +91,9 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
   onOpenMonthPicker,
   onOpenAnnualHolidays,
   onBack,
+  variant = 'drawer',
 }) => {
+  const isSidebar = variant === 'sidebar';
   const [calYear, setCalYear] = useState(activeYear);
   const [calMonth, setCalMonth] = useState(activeMonth);
   const [officialHolidays, setOfficialHolidays] = useState<CambodiaHoliday[]>(() =>
@@ -160,6 +164,7 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
 
   const calendarGrid = useMemo<CalendarCellItem[]>(() => {
     const firstWeekday = new Date(calYear, calMonth - 1, 1).getDay(); // 0=Sun..6=Sat
+    const leadingCount = isSidebar ? (firstWeekday + 6) % 7 : firstWeekday;
     const daysInMonth = new Date(calYear, calMonth, 0).getDate();
     const prevMonth = calMonth === 1 ? 12 : calMonth - 1;
     const prevYear = calMonth === 1 ? calYear - 1 : calYear;
@@ -169,7 +174,7 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
 
     const cells: CalendarCellItem[] = [];
 
-    for (let i = firstWeekday - 1; i >= 0; i--) {
+    for (let i = leadingCount - 1; i >= 0; i--) {
       const dayNum = daysInPrevMonth - i;
       const dt = new Date(prevYear, prevMonth - 1, dayNum);
       cells.push({
@@ -211,7 +216,7 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
     }
 
     return cells;
-  }, [calYear, calMonth]);
+  }, [calYear, calMonth, isSidebar]);
 
   const monthHolidays = useMemo(
     () => getHolidaysInMonth(holidaysForCalYear, calYear, calMonth),
@@ -285,103 +290,163 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
     }
   };
 
+  const weekdayHeaders = isSidebar ? SIDEBAR_WEEKDAY_HEADERS : WEEKDAY_HEADERS;
+
   return (
     <div className="w-full min-w-0 space-y-4">
-      {/* Top Back Bar */}
-      <div className="flex items-center justify-between gap-2 px-1">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="ត្រឡប់ទៅវត្តមានប្រចាំខែ"
-            className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-          <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 truncate">
-            ប្រតិទិន
-          </h2>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {showTodayButton && (
+      {/* Top Back Bar (Mobile Drawer only) */}
+      {!isSidebar && (
+        <div className="flex items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
-              onClick={handleJumpToToday}
-              aria-label="ត្រឡប់មកថ្ងៃនេះ"
-              title="ត្រឡប់មកថ្ងៃបច្ចុប្បន្ន"
-              className="min-h-[36px] px-3 rounded-xl bg-[#0c2352] hover:bg-[#12316e] dark:bg-[#163b82] dark:hover:bg-[#1e4aa1] text-white text-xs font-bold shadow-xs flex items-center justify-center whitespace-nowrap transition-colors active:scale-95 cursor-pointer shrink-0"
+              onClick={onBack}
+              aria-label="ត្រឡប់ទៅវត្តមានប្រចាំខែ"
+              className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer shrink-0"
             >
-              ថ្ងៃនេះ
+              <ChevronLeft className="w-5 h-5" />
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onOpenAnnualHolidays}
-            className="min-h-[36px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-300 dark:hover:border-blue-600 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-          >
-            <CalendarDays className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-            <span>បញ្ជីប្រចាំឆ្នាំ</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Main Calendar Card */}
-      <div className="surface-card rounded-2xl p-4 sm:p-5 space-y-4">
-        {/* Month / Year & Steppers */}
-        <div className="flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={onOpenMonthPicker}
-            title="ជ្រើសរើសខែ និងឆ្នាំ"
-            className="text-left group cursor-pointer"
-          >
-            <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 group-hover:text-[#0c2352] dark:group-hover:text-blue-400 transition-colors leading-tight">
-              {calMonthLabel}
-            </div>
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-              ឆ្នាំ {toKhmerDigits(calYear)}
-            </div>
-          </button>
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 truncate">
+              ប្រតិទិន
+            </h2>
+          </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {showTodayButton && (
+              <button
+                type="button"
+                onClick={handleJumpToToday}
+                aria-label="ត្រឡប់មកថ្ងៃនេះ"
+                title="ត្រឡប់មកថ្ងៃបច្ចុប្បន្ន"
+                className="min-h-[36px] px-3 rounded-xl bg-[#0c2352] hover:bg-[#12316e] dark:bg-[#163b82] dark:hover:bg-[#1e4aa1] text-white text-xs font-bold shadow-xs flex items-center justify-center whitespace-nowrap transition-colors active:scale-95 cursor-pointer shrink-0"
+              >
+                ថ្ងៃនេះ
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => handleStepMonth(-1)}
-              aria-label="ខែមុន"
-              className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+              onClick={onOpenAnnualHolidays}
+              className="min-h-[36px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-300 dark:hover:border-blue-600 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
             >
-              <ChevronLeft className="w-4.5 h-4.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleStepMonth(1)}
-              aria-label="ខែបន្ទាប់"
-              className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <ChevronRight className="w-4.5 h-4.5" />
+              <CalendarDays className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+              <span>បញ្ជីប្រចាំឆ្នាំ</span>
             </button>
           </div>
         </div>
+      )}
+
+      {/* Main Calendar Card */}
+      <div
+        className={`surface-card rounded-2xl ${
+          isSidebar ? 'p-4 space-y-3' : 'p-4 sm:p-5 space-y-4'
+        }`}
+      >
+        {/* Month / Year & Steppers */}
+        {isSidebar ? (
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={onOpenMonthPicker}
+              title="ជ្រើសរើសខែ និងឆ្នាំ"
+              className="text-left text-base font-bold text-slate-900 dark:text-slate-100 hover:text-blue-700 dark:hover:text-blue-400 transition-colors cursor-pointer truncate"
+            >
+              {calMonthLabel} {toKhmerDigits(calYear)}
+            </button>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleJumpToToday}
+                title="ត្រឡប់មកថ្ងៃបច្ចុប្បន្ន"
+                className="px-1.5 py-0.5 rounded-md text-xs font-bold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                ថ្ងៃនេះ
+              </button>
+              <button
+                type="button"
+                onClick={() => handleStepMonth(-1)}
+                aria-label="ខែមុន"
+                className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleStepMonth(1)}
+                aria-label="ខែបន្ទាប់"
+                className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={onOpenAnnualHolidays}
+                aria-label="បញ្ជីថ្ងៃឈប់សម្រាកប្រចាំឆ្នាំ"
+                title="បញ្ជីថ្ងៃឈប់សម្រាកប្រចាំឆ្នាំ"
+                className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-blue-300 dark:hover:border-blue-600 text-rose-600 dark:text-rose-400 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <CalendarDays className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={onOpenMonthPicker}
+              title="ជ្រើសរើសខែ និងឆ្នាំ"
+              className="text-left group cursor-pointer"
+            >
+              <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 group-hover:text-[#0c2352] dark:group-hover:text-blue-400 transition-colors leading-tight">
+                {calMonthLabel}
+              </div>
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                ឆ្នាំ {toKhmerDigits(calYear)}
+              </div>
+            </button>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleStepMonth(-1)}
+                aria-label="ខែមុន"
+                className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-4.5 h-4.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleStepMonth(1)}
+                aria-label="ខែបន្ទាប់"
+                className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-4.5 h-4.5" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Weekday Headers */}
         <div className="grid grid-cols-7 gap-1 pb-2 border-b border-slate-100 dark:border-slate-800">
-          {WEEKDAY_HEADERS.map((wd, idx) => (
-            <div
-              key={`${wd}-${idx}`}
-              className={`text-center text-xs font-semibold ${
-                idx === 0
-                  ? 'text-rose-500 dark:text-rose-400'
-                  : 'text-slate-500 dark:text-slate-400'
-              }`}
-            >
-              {wd}
-            </div>
-          ))}
+          {weekdayHeaders.map((wd, idx) => {
+            const isSunHeader = isSidebar ? idx === 6 : idx === 0;
+            return (
+              <div
+                key={`${wd}-${idx}`}
+                className={`text-center text-xs font-semibold ${
+                  isSunHeader
+                    ? 'text-rose-500 dark:text-rose-400'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {wd}
+              </div>
+            );
+          })}
         </div>
 
         {/* 7-Column Calendar Grid */}
-        <div className="grid grid-cols-7 gap-y-1 gap-x-1">
+        <div className={`grid grid-cols-7 gap-x-1 ${isSidebar ? 'gap-y-0.5' : 'gap-y-1'}`}>
           {calendarGrid.map((cell) => {
             const isToday =
               cell.year === todayYear &&
@@ -441,14 +506,20 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
                   }
                 }}
                 title={holiday?.khmerName || (isHolyDay ? 'ថ្ងៃសីល' : undefined)}
-                className="flex flex-col items-center justify-center py-1 cursor-pointer focus:outline-none"
+                className={`flex flex-col items-center justify-center cursor-pointer focus:outline-none ${
+                  isSidebar ? 'py-0.5' : 'py-1'
+                }`}
               >
                 <span
-                  className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-sm sm:text-[15px] transition-all active:scale-95 ${circleClass}`}
+                  className={`${
+                    isSidebar
+                      ? 'w-8 h-8 rounded-xl text-[13px]'
+                      : 'w-9 h-9 sm:w-10 sm:h-10 rounded-full text-sm sm:text-[15px]'
+                  } flex items-center justify-center transition-all active:scale-95 ${circleClass}`}
                 >
                   {toKhmerDigits(cell.day)}
                 </span>
-                <span className="h-2 flex items-center justify-center mt-0.5">
+                <span className="h-1.5 flex items-center justify-center mt-0.5">
                   {isHolyDay && (
                     <span
                       aria-label="ថ្ងៃសីល"
@@ -463,11 +534,19 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
           })}
         </div>
 
-        {/* 4-Item Legend */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 text-[11px] sm:text-xs text-slate-600 dark:text-slate-300">
+        {/* Legend */}
+        <div
+          className={`flex flex-wrap items-center pt-1.5 text-slate-600 dark:text-slate-300 ${
+            isSidebar ? 'gap-x-3 gap-y-1.5 text-[11px]' : 'gap-x-4 gap-y-2 pt-2 text-[11px] sm:text-xs'
+          }`}
+        >
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-rose-100 dark:bg-rose-900 border border-rose-200 dark:border-rose-700 shrink-0" />
             <span>ថ្ងៃឈប់សម្រាក</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-orange-100 dark:bg-orange-950 border border-orange-400 dark:border-orange-600 shrink-0" />
+            <span>ថ្ងៃឈប់បន្ថែម</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full border-2 border-[#0c2352] dark:border-blue-400 shrink-0" />
@@ -484,18 +563,30 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
         </div>
 
         {/* Selected Date Detail Card */}
-        <div className="rounded-2xl bg-slate-100/85 dark:bg-slate-800/75 border border-slate-200/70 dark:border-slate-700/80 p-3.5 sm:p-4 space-y-3">
+        <div
+          className={`rounded-2xl bg-slate-100/85 dark:bg-slate-800/75 border border-slate-200/70 dark:border-slate-700/80 ${
+            isSidebar ? 'p-3 space-y-2.5' : 'p-3.5 sm:p-4 space-y-3'
+          }`}
+        >
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-[#0c2352] dark:bg-[#163b82] text-white flex items-center justify-center text-xl font-bold shrink-0 shadow-xs">
+            <div
+              className={`${
+                isSidebar ? 'w-10 h-10 text-lg' : 'w-12 h-12 text-xl'
+              } rounded-xl bg-[#0c2352] dark:bg-[#163b82] text-white flex items-center justify-center font-bold shrink-0 shadow-xs`}
+            >
               {toKhmerDigits(activeDay)}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
+              <div
+                className={`${
+                  isSidebar ? 'text-xs' : 'text-sm sm:text-base'
+                } font-bold text-slate-900 dark:text-slate-100 leading-snug`}
+              >
                 {selectedIsToday ? 'ថ្ងៃនេះ : ' : ''}ថ្ងៃទី
                 {toKhmerDigits(activeDay)} ខែ{selectedMonthLabel} ឆ្នាំ
                 {toKhmerDigits(activeYear)}
               </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
                 {selectedLunarInfo.lunarFullBeLine}
               </div>
             </div>
@@ -651,7 +742,7 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className={`grid grid-cols-1 ${isSidebar ? '' : 'sm:grid-cols-2'} gap-2.5`}>
                 <label className="block space-y-1">
                   <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                     ចាប់ពីថ្ងៃទី
@@ -738,18 +829,33 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
         </div>
       </div>
 
-      {/* Holidays List for Displayed Month */}
-      <div className="space-y-2.5">
-        <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 px-1">
-          ថ្ងៃឈប់សម្រាកក្នុងខែ{calMonthLabel}
-        </h3>
+      {/* Holidays List for Displayed Month (Single Consolidated Card) */}
+      <div className="surface-card rounded-2xl overflow-hidden">
+        <div
+          className={`border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 ${
+            isSidebar ? 'px-3.5 py-2.5' : 'px-4 py-3'
+          }`}
+        >
+          <h3
+            className={`${
+              isSidebar ? 'text-xs' : 'text-sm sm:text-base'
+            } font-bold text-slate-900 dark:text-slate-100`}
+          >
+            ថ្ងៃឈប់សម្រាកក្នុងខែ{calMonthLabel}
+          </h3>
+          {monthHolidays.length > 0 && (
+            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 font-mono-num shrink-0">
+              {toKhmerDigits(monthHolidays.length)} ថ្ងៃ
+            </span>
+          )}
+        </div>
 
         {monthHolidays.length === 0 ? (
-          <div className="surface-card rounded-2xl px-4 py-5 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+          <div className="px-4 py-4 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400">
             មិនមានថ្ងៃឈប់សម្រាកក្នុងខែ{calMonthLabel} {toKhmerDigits(calYear)} ទេ។
           </div>
         ) : (
-          <div className="space-y-2.5">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {monthHolidays.map((h) => {
               const dt = new Date(calYear, h.month - 1, h.day);
               const shortWd = WEEKDAY_HEADERS[dt.getDay()] || '';
@@ -762,21 +868,25 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
               return (
                 <div
                   key={h.date}
-                  className="surface-card rounded-2xl p-3 flex items-center justify-between gap-3 hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
+                  className={`flex items-center justify-between gap-2 hover:bg-slate-50/75 dark:hover:bg-slate-800/45 transition-colors ${
+                    isSidebar ? 'px-3 py-2' : 'px-3.5 py-2.5 gap-3'
+                  }`}
                 >
                   <button
                     type="button"
                     onClick={() => onSelectDate(calYear, h.month, h.day)}
-                    className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                    className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
                   >
                     <div
-                      className={`w-11 h-11 rounded-xl border flex flex-col items-center justify-center shrink-0 ${
+                      className={`${
+                        isSidebar ? 'w-9 h-9' : 'w-10 h-10'
+                      } rounded-xl border flex flex-col items-center justify-center shrink-0 ${
                         isCustomOnly
                           ? 'bg-orange-50 dark:bg-orange-950/50 border-orange-200/80 dark:border-orange-800/70 text-orange-700 dark:text-orange-300'
                           : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200/80 dark:border-rose-800/70 text-rose-600 dark:text-rose-300'
                       }`}
                     >
-                      <span className="text-sm font-bold leading-none">
+                      <span className="text-xs sm:text-sm font-bold leading-none">
                         {toKhmerDigits(h.day)}
                       </span>
                       <span className="text-[10px] font-medium mt-0.5 leading-none">
@@ -784,10 +894,14 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
                       </span>
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                      <div
+                        className={`${
+                          isSidebar ? 'text-xs' : 'text-xs sm:text-sm'
+                        } font-bold text-slate-900 dark:text-slate-100 leading-snug`}
+                      >
                         {h.khmerName}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
                         {lunarInfo.lunarFullBeLine}
                       </div>
                     </div>
@@ -806,13 +920,13 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
                       }}
                       aria-label={`លុប ${h.khmerName}`}
                       title="លុបថ្ងៃឈប់ដែលបានបន្ថែម"
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors shrink-0 disabled:opacity-40 cursor-pointer"
+                      className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors shrink-0 disabled:opacity-40 cursor-pointer"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   ) : (
                     <Info
-                      className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0 mr-1"
+                      className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0 mr-0.5"
                       aria-hidden="true"
                     />
                   )}

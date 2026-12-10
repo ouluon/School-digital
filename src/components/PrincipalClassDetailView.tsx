@@ -219,7 +219,7 @@ export const PrincipalClassDetailView: React.FC<PrincipalClassDetailViewProps> =
     for (const stu of students) {
       const m =
         stu.attendanceByMonth[summary.activeAttendanceMonthKey]?.[selectedDay] || '';
-      if (m === 'ច្ប' || m === 'ឈ') dayExcused++;
+      if (m === 'ច្ប') dayExcused++;
       else if (m === 'អច្ប') dayUnexcused++;
       else dayPresent++;
     }
@@ -577,7 +577,12 @@ export const PrincipalClassDetailView: React.FC<PrincipalClassDetailViewProps> =
                       label: 'អត់ច្បាប់',
                       cls: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300',
                     }
-                  : stu.todayAttendance === 'ច្ប' || stu.todayAttendance === 'ឈ'
+                  : stu.todayAttendance === 'យ'
+                  ? {
+                      label: 'យឺត',
+                      cls: 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300',
+                    }
+                  : stu.todayAttendance === 'ច្ប'
                   ? {
                       label: 'ច្បាប់',
                       cls: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300',

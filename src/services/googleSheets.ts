@@ -136,7 +136,7 @@ export function getSemesterTabName(semester: 1 | 2): string {
 function hasAnyAttendance(map?: AttendanceMap): boolean {
   if (!map) return false;
   return Object.values(map).some((days) =>
-    Object.values(days).some((mark) => mark === 'ច្ប' || mark === 'ឈ' || mark === 'អច្ប')
+    Object.values(days).some((mark) => mark === 'យ' || mark === 'ច្ប' || mark === 'អច្ប')
   );
 }
 
@@ -299,7 +299,7 @@ function buildAttendanceValues(
       stu.gender,
       ...calendarDays.map((d) => stuAtt[d.day] || ''),
       '',
-      `=COUNTIF(E${r}:${lastDayCol}${r},"ច្ប")+COUNTIF(E${r}:${lastDayCol}${r},"ឈ")`,
+      `=COUNTIF(E${r}:${lastDayCol}${r},"ច្ប")`,
       `=COUNTIF(E${r}:${lastDayCol}${r},"អច្ប")`,
       `=SUM(${excCol}${r}:${unexcCol}${r})`,
       remarks[stu.id] || '',
@@ -315,7 +315,7 @@ function buildAttendanceValues(
       if (d.isSunday) return '';
       const colL = colIndexToLetter(4 + idx);
       if (students.length === 0) return 0;
-      return `=COUNTA($C$3:$C$${lastStudentRow})-COUNTIF(${colL}3:${colL}${lastStudentRow},"ច្ប")-COUNTIF(${colL}3:${colL}${lastStudentRow},"ឈ")-COUNTIF(${colL}3:${colL}${lastStudentRow},"អច្ប")`;
+      return `=COUNTA($C$3:$C$${lastStudentRow})-COUNTIF(${colL}3:${colL}${lastStudentRow},"ច្ប")-COUNTIF(${colL}3:${colL}${lastStudentRow},"អច្ប")`;
     }),
     '',
     students.length > 0 ? `=SUM(${excCol}3:${excCol}${lastStudentRow})` : 0,
@@ -1833,10 +1833,10 @@ export async function loadDataFromSpreadsheet(
         const name = String(row[2]).trim();
         const stu = students[i - 2]?.name === name ? students[i - 2] : studentByName.get(name);
         if (!stu) continue;
-        const stuAtt: Record<number, '' | 'ច្ប' | 'ឈ' | 'អច្ប'> = {};
+        const stuAtt: Record<number, '' | 'យ' | 'ច្ប' | 'អច្ប'> = {};
         for (let d = 1; d <= daysCount; d++) {
           const val = String(row[3 + d] || '').trim();
-          if (val === 'ច្ប' || val === 'ឈ' || val === 'អច្ប') stuAtt[d] = val;
+          if (val === 'យ' || val === 'ច្ប' || val === 'អច្ប') stuAtt[d] = val;
         }
         attMap[stu.id] = stuAtt;
         const remarkCol = 8 + daysCount;

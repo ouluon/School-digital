@@ -143,6 +143,8 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
     ? 'បានភ្ជាប់ Cloud & Google Sheets'
     : 'គណនី Cloud បានបើក';
 
+  const desktopRoleLabel = profile?.roleTitle?.trim() || 'គ្រូបន្ទុកថ្នាក់';
+
   return (
     <div ref={containerRef} className="relative shrink-0">
       <button
@@ -151,8 +153,17 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={`គណនី ${displayName}`}
-        className="min-h-[40px] p-1 sm:pr-2.5 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 active:scale-[0.98] transition-all shadow-xs flex items-center gap-2 cursor-pointer"
+        title={displayName}
+        className="min-h-[40px] p-1 sm:pr-2.5 lg:pl-3 lg:pr-1 rounded-full border border-slate-200/90 lg:border-amber-200/90 dark:border-slate-700 lg:dark:border-amber-800/60 bg-white lg:bg-amber-50/75 dark:bg-slate-800 lg:dark:bg-amber-950/35 hover:bg-slate-50 lg:hover:bg-amber-50 dark:hover:bg-slate-700/80 active:scale-[0.98] transition-all shadow-xs flex items-center gap-2 cursor-pointer"
       >
+        <span className="hidden lg:inline-block text-xs font-bold text-amber-800 dark:text-amber-200 max-w-[140px] truncate">
+          {desktopRoleLabel}
+        </span>
+        <ChevronDown
+          className={`hidden lg:block w-3.5 h-3.5 text-amber-700/70 dark:text-amber-300/70 transition-transform ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
         <div className="relative shrink-0">
           <UserAvatar user={user} sizeClass="w-8 h-8" textClass="text-xs" />
           {autoSaveState === 'saving' ? (
@@ -181,11 +192,8 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
             />
           )}
         </div>
-        <span className="hidden lg:inline-block text-xs font-semibold text-slate-800 dark:text-slate-100 max-w-[120px] truncate">
-          {displayName}
-        </span>
         <ChevronDown
-          className={`hidden sm:block w-3.5 h-3.5 text-slate-400 dark:text-slate-400 transition-transform ${
+          className={`hidden sm:block lg:hidden w-3.5 h-3.5 text-slate-400 dark:text-slate-400 transition-transform ${
             open ? 'rotate-180' : ''
           }`}
         />
