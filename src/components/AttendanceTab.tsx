@@ -181,7 +181,6 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   }>({ month: activeMonth, year: activeYear });
   const [draftYear, setDraftYear] = useState<number>(activeYear);
   const [editingLeaveStudentId, setEditingLeaveStudentId] = useState<string | null>(null);
-  const [expandedDesktopLeaveStudentId, setExpandedDesktopLeaveStudentId] = useState<string | null>(null);
   const dayScrollerRef = useRef<HTMLDivElement>(null);
 
   const openCalendarDrawer = useCallback(() => {
@@ -668,10 +667,6 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
     [activeDay, activeMonth, activeYear, calendarDays.length, onChangeMonthYear]
   );
 
-  useEffect(() => {
-    setExpandedDesktopLeaveStudentId(null);
-  }, [activeDay, activeMonth, activeYear]);
-
   const activeKhmerDateShortTitle = `${activeWeekdayFull} ${toKhmerDigits(
     activeDay
   )} ${monthLabel} ${toKhmerDigits(activeYear)}`;
@@ -1042,8 +1037,6 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                           attendance,
                           calendarDays.length
                         );
-                        const isLeaveExpanded =
-                          mark === 'ច្ប' && expandedDesktopLeaveStudentId === stu.id;
 
                         return (
                           <React.Fragment key={`desk-row-${stu.id}`}>
@@ -1072,44 +1065,15 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                               </td>
                               <td className="py-2.5 pl-2 pr-4">
                                 <div className="flex flex-wrap items-center justify-end gap-1.5">
-                                  {mark === 'ច្ប' && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setExpandedDesktopLeaveStudentId((prev) =>
-                                          prev === stu.id ? null : stu.id
-                                        )
-                                      }
-                                      title={
-                                        leaveReason.trim()
-                                          ? `មូលហេតុ៖ ${leaveReason}`
-                                          : 'សរសេរមូលហេតុសុំច្បាប់'
-                                      }
-                                      className={`mr-1 h-8 px-3 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
-                                        isLeaveExpanded || leaveReason.trim()
-                                          ? 'border-amber-600 bg-amber-100/85 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200'
-                                          : 'border-amber-500/80 dark:border-amber-500/70 bg-amber-50/60 dark:bg-amber-950/35 text-amber-800 dark:text-amber-300 hover:bg-amber-100/70'
-                                      }`}
-                                    >
-                                      <span>មូលហេតុ</span>
-                                      {leaveReason.trim() && (
-                                        <span className="w-1.5 h-1.5 rounded-full bg-amber-600 dark:bg-amber-400" />
-                                      )}
-                                    </button>
-                                  )}
-
                                   <button
                                     type="button"
                                     onClick={() => onChangeMark(stu.id, activeDay, '')}
-                                    className={`h-8 px-3 rounded-full border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
+                                    className={`h-8 px-3 rounded-full border text-xs font-semibold inline-flex items-center justify-center whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
                                       mark === '' && !isDayOff
                                         ? 'border-emerald-500 dark:border-emerald-500/80 bg-emerald-50/90 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
                                         : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600'
                                     }`}
                                   >
-                                    {mark === '' && !isDayOff && (
-                                      <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-                                    )}
                                     <span>មករៀន</span>
                                   </button>
 
@@ -1152,25 +1116,16 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                               </td>
                             </tr>
 
-                            {isLeaveExpanded && (
+                            {mark === 'ច្ប' && (
                               <tr className="bg-amber-50/45 dark:bg-amber-950/20">
                                 <td />
                                 <td colSpan={2} className="py-2.5 px-2 pr-4">
                                   <div className="rounded-xl border border-amber-200/90 dark:border-amber-800/70 bg-white/95 dark:bg-slate-900/95 p-3 space-y-2">
-                                    <div className="flex items-center justify-between gap-2">
-                                      <div className="flex items-center gap-2 text-xs font-bold text-amber-900 dark:text-amber-200">
-                                        <FileText className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
-                                        <span>
-                                          មូលហេតុសុំច្បាប់របស់ {stu.name} (ថ្ងៃទី {activeDay})
-                                        </span>
-                                      </div>
-                                      <button
-                                        type="button"
-                                        onClick={() => setExpandedDesktopLeaveStudentId(null)}
-                                        className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
-                                      >
-                                        បិទ
-                                      </button>
+                                    <div className="flex items-center gap-2 text-xs font-bold text-amber-900 dark:text-amber-200">
+                                      <FileText className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
+                                      <span>
+                                        មូលហេតុសុំច្បាប់ (ថ្ងៃទី {activeDay})
+                                      </span>
                                     </div>
                                     <div className="relative flex items-center">
                                       <input
