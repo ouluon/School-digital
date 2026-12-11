@@ -1029,10 +1029,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                       <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs font-semibold text-slate-500 dark:text-slate-400">
                         <th className="py-2.5 pl-4 pr-2 w-11">#</th>
                         <th className="py-2.5 px-2">សិស្ស</th>
-                        <th className="py-2.5 px-2">ស្ថានភាពថ្ងៃនេះ</th>
-                        <th className="py-2.5 pl-2 pr-4 text-right whitespace-nowrap">
-                          ប្រចាំខែ
-                        </th>
+                        <th className="py-2.5 pl-2 pr-4 text-right">ស្ថានភាពថ្ងៃនេះ</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1066,14 +1063,41 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                                     <div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
                                       {stu.name}
                                     </div>
-                                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                      {stu.gender}
+                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-num truncate">
+                                      {stu.gender} · {totals.late > 0 ? `យ ${totals.late} · ` : ''}
+                                      ច្បាប់ {totals.excused} · អត់ច្បាប់ {totals.unexcused}
                                     </div>
                                   </div>
                                 </div>
                               </td>
-                              <td className="py-2.5 px-2">
-                                <div className="flex flex-wrap items-center gap-1.5">
+                              <td className="py-2.5 pl-2 pr-4">
+                                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                  {mark === 'ច្ប' && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedDesktopLeaveStudentId((prev) =>
+                                          prev === stu.id ? null : stu.id
+                                        )
+                                      }
+                                      title={
+                                        leaveReason.trim()
+                                          ? `មូលហេតុ៖ ${leaveReason}`
+                                          : 'សរសេរមូលហេតុសុំច្បាប់'
+                                      }
+                                      className={`mr-1 h-8 px-3 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                                        isLeaveExpanded || leaveReason.trim()
+                                          ? 'border-amber-600 bg-amber-100/85 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200'
+                                          : 'border-amber-500/80 dark:border-amber-500/70 bg-amber-50/60 dark:bg-amber-950/35 text-amber-800 dark:text-amber-300 hover:bg-amber-100/70'
+                                      }`}
+                                    >
+                                      <span>មូលហេតុ</span>
+                                      {leaveReason.trim() && (
+                                        <span className="w-1.5 h-1.5 rounded-full bg-amber-600 dark:bg-amber-400" />
+                                      )}
+                                    </button>
+                                  )}
+
                                   <button
                                     type="button"
                                     onClick={() => onChangeMark(stu.id, activeDay, '')}
@@ -1124,44 +1148,14 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                                   >
                                     អត់ច្បាប់
                                   </button>
-
-                                  {mark === 'ច្ប' && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setExpandedDesktopLeaveStudentId((prev) =>
-                                          prev === stu.id ? null : stu.id
-                                        )
-                                      }
-                                      title={
-                                        leaveReason.trim()
-                                          ? `មូលហេតុ៖ ${leaveReason}`
-                                          : 'សរសេរមូលហេតុសុំច្បាប់'
-                                      }
-                                      className={`ml-1 h-8 px-3 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
-                                        isLeaveExpanded || leaveReason.trim()
-                                          ? 'border-amber-600 bg-amber-100/85 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200'
-                                          : 'border-amber-500/80 dark:border-amber-500/70 bg-amber-50/60 dark:bg-amber-950/35 text-amber-800 dark:text-amber-300 hover:bg-amber-100/70'
-                                      }`}
-                                    >
-                                      <span>មូលហេតុ</span>
-                                      {leaveReason.trim() && (
-                                        <span className="w-1.5 h-1.5 rounded-full bg-amber-600 dark:bg-amber-400" />
-                                      )}
-                                    </button>
-                                  )}
                                 </div>
-                              </td>
-                              <td className="py-2.5 pl-2 pr-4 text-right text-xs text-slate-500 dark:text-slate-400 font-mono-num whitespace-nowrap">
-                                {totals.late > 0 ? `យ ${totals.late} · ` : ''}ច្បាប់{' '}
-                                {totals.excused} · អត់ច្បាប់ {totals.unexcused}
                               </td>
                             </tr>
 
                             {isLeaveExpanded && (
                               <tr className="bg-amber-50/45 dark:bg-amber-950/20">
                                 <td />
-                                <td colSpan={3} className="py-2.5 px-2 pr-4">
+                                <td colSpan={2} className="py-2.5 px-2 pr-4">
                                   <div className="rounded-xl border border-amber-200/90 dark:border-amber-800/70 bg-white/95 dark:bg-slate-900/95 p-3 space-y-2">
                                     <div className="flex items-center justify-between gap-2">
                                       <div className="flex items-center gap-2 text-xs font-bold text-amber-900 dark:text-amber-200">
