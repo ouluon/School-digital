@@ -16,6 +16,7 @@ import {
 import { CompetencyRubricModal } from './CompetencyRubricModal';
 import { HorizontalScrollStrip } from './HorizontalScrollStrip';
 import { StudentAvatar } from './StudentAvatar';
+import { ScoreBadgeInput } from './ScoreBadgeInput';
 import { StudentPhotosMap } from '../services/studentPhotos';
 import {
   COMPETENCY_STATUS_LABELS,
@@ -959,14 +960,14 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
             </div>
           ) : (
             <div className="surface-card rounded-2xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
-              <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 flex-wrap">
+              <div className="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 flex-wrap">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="truncate">
                     {isAnnualCompetencySelected
-                      ? `ប្រចាំឆ្នាំ · សម្បទាទាំង៣ — ${selectedCompSubject.label}`
+                      ? `ប្រចាំឆ្នាំ · សម្បទាទាំង៣ - ${selectedCompSubject.label}`
                       : isCompetencyGroupSelected
-                      ? `${semesterLabel} · សម្បទាទាំង៣ — ${selectedCompSubject.label}`
-                      : `${semesterLabel} · មុខវិជ្ជាប្រឡង៖ ${selectedSubject.label}`}
+                      ? `${semesterLabel} · សម្បទាទាំង៣ - ${selectedCompSubject.label}`
+                      : `${semesterLabel} · ${selectedSubject.label}`}
                   </span>
                   {!isCompetencyGroupSelected && !isAnnualCompetencySelected && (
                     <button
@@ -974,7 +975,7 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                       onClick={openEditLabelsModal}
                       title="កែចំណងជើងមុខវិជ្ជា"
                       aria-label="កែចំណងជើងមុខវិជ្ជា"
-                      className="w-6 h-6 rounded-md flex items-center justify-center text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 transition-colors shrink-0"
+                      className="w-6 h-6 rounded-md flex items-center justify-center text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 transition-colors shrink-0 cursor-pointer"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
@@ -988,7 +989,7 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                         ? onToggleAllAnnualKnowledge(!allKnowledgeEnabled)
                         : onToggleAllSemesterKnowledge(!allKnowledgeEnabled)
                     }
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors shrink-0 ${
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors shrink-0 cursor-pointer ${
                       allKnowledgeEnabled
                         ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
                         : 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
@@ -1002,7 +1003,7 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                   </span>
                 ) : (
                   <span className="font-mono-num text-slate-500 dark:text-slate-400 shrink-0">
-                    ០ – {settings.maxScore}
+                    ពិន្ទុ 0 - {settings.maxScore}
                   </span>
                 )}
               </div>
@@ -1011,8 +1012,6 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                 const val = isAnnualCompetencySelected
                   ? annualScores[stu.id]?.[normalizedSubKey]
                   : semesterScores[stu.id]?.[selectedSubKey];
-                const res = semesterResults[stu.id];
-                const annRes = annualResults[stu.id];
                 const rubricType: CompetencyType = isSkillsSubject ? 'skills' : 'attitude';
                 const scope: 'semester' | 'annual' = isAnnualCompetencySelected ? 'annual' : 'semester';
                 const statusUi = isRubricSubject
@@ -1028,7 +1027,7 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                         ? () => openCompetencyRubric(stu, rubricType, scope)
                         : undefined
                     }
-                    className={`px-3.5 py-2.5 flex items-center justify-between gap-3 ${
+                    className={`px-3.5 sm:px-4 py-3 flex items-center justify-between gap-3 ${
                       isRubricSubject
                         ? 'cursor-pointer hover:bg-blue-50/40 dark:hover:bg-blue-950/30 transition-colors'
                         : ''
@@ -1048,24 +1047,8 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                         <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                           {stu.name}
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 font-mono-num flex-wrap">
-                          <span>ប្រឡង {res?.examAverage.toFixed(2) ?? '0.00'}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-red-600 dark:text-red-400 font-bold">
-                            ឆមាស {res?.semesterAverage.toFixed(2) ?? '0.00'}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-semibold text-slate-700 dark:text-slate-200">
-                            #{res?.rank ?? 1} ({res?.grade ?? 'F'})
-                          </span>
-                          {isSem2 && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="text-blue-700 dark:text-blue-400 font-bold">
-                                ឆ្នាំ {annRes?.annualAverage.toFixed(2) ?? '0.00'} (#{annRes?.rank ?? 1} · {annRes?.grade ?? 'F'})
-                              </span>
-                            </>
-                          )}
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                          {stu.gender}
                         </div>
                       </div>
                     </div>
@@ -1118,23 +1101,13 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                         )}
                       </button>
                     ) : (
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        step="0.25"
-                        min={0}
-                        max={settings.maxScore}
-                        value={val === undefined ? '' : val}
-                        onChange={(e) =>
-                          onChangeSemesterScore(
-                            stu.id,
-                            selectedSubject.key,
-                            parseScoreInput(e.target.value)
-                          )
+                      <ScoreBadgeInput
+                        value={val}
+                        maxScore={settings.maxScore}
+                        onChange={(nextVal) =>
+                          onChangeSemesterScore(stu.id, selectedSubject.key, nextVal)
                         }
-                        placeholder="0"
-                        aria-label={`ពិន្ទុប្រឡង ${selectedSubject.label} សម្រាប់ ${stu.name}`}
-                        className="w-24 min-h-[46px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center text-base font-bold font-mono-num text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 shrink-0"
+                        ariaLabel={`ពិន្ទុប្រឡង ${selectedSubject.label} សម្រាប់ ${stu.name}`}
                       />
                     )}
                   </div>

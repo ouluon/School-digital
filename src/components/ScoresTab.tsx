@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  Download,
   EyeOff,
   FileText,
   FlaskConical,
@@ -20,6 +21,7 @@ import {
   Headphones,
   HeartHandshake,
   HeartPulse,
+  Info,
   Landmark,
   Languages,
   Lightbulb,
@@ -32,12 +34,9 @@ import {
   ScrollText,
   Shapes,
   Sigma,
-  Smartphone,
   Sparkles,
   Sprout,
-  Table2,
   Trophy,
-  UserCheck,
   Wrench,
   X,
 } from 'lucide-react';
@@ -78,10 +77,13 @@ import { StudentPhotosMap } from '../services/studentPhotos';
 
 export type ScoreScopeMode = 'monthly' | 'semester';
 export type ScoreEntryMode = 'bySubject' | 'byStudent' | 'sheet';
+export type ScoreViewMode = 'overview' | 'detail';
 
 interface ScoresTabProps {
   scopeMode: ScoreScopeMode;
   onChangeScopeMode: (mode: ScoreScopeMode) => void;
+  viewMode?: ScoreViewMode;
+  onChangeViewMode?: (mode: ScoreViewMode) => void;
   entryMode?: ScoreEntryMode;
   onChangeEntryMode?: (mode: ScoreEntryMode) => void;
   selectedMonthlyGroupKey?: string;
@@ -100,10 +102,14 @@ interface ScoresTabProps {
   semesterCompetencyRubrics: CompetencyRubricMap;
   domainGrades: DomainGradeMap;
   semester1Scores: ScoreMap;
+  semester2Scores?: ScoreMap;
+  semester1CompetencyRubrics?: CompetencyRubricMap;
+  semester2CompetencyRubrics?: CompetencyRubricMap;
   annualScores: ScoreMap;
   annualCompetencyRubrics: CompetencyRubricMap;
   annualDomainGrades: DomainGradeMap;
   remarks: RemarksMap;
+  onDownloadReport?: () => void;
   // Monthly handlers
   onChangeMonthlyScore: (studentId: string, subjectKey: string, value: number | undefined) => void;
   onToggleAllMonthlyKnowledge: (enable: boolean) => void;
@@ -222,6 +228,8 @@ function getSubjectIconMeta(key: string): {
 export const ScoresTab: React.FC<ScoresTabProps> = ({
   scopeMode,
   onChangeScopeMode,
+  viewMode: controlledViewMode,
+  onChangeViewMode,
   entryMode: controlledEntryMode,
   onChangeEntryMode,
   selectedMonthlyGroupKey: controlledMonthlyGroupKey,
@@ -240,10 +248,14 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
   semesterCompetencyRubrics,
   domainGrades,
   semester1Scores,
+  semester2Scores = {},
+  semester1CompetencyRubrics = {},
+  semester2CompetencyRubrics = {},
   annualScores,
   annualCompetencyRubrics,
   annualDomainGrades,
   remarks,
+  onDownloadReport,
   onChangeMonthlyScore,
   onToggleAllMonthlyKnowledge,
   onSaveMonthlyCompetencyRubric,
@@ -268,6 +280,13 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
   onChangeHiddenAnnualCompetencies,
   onClearAnnualSubjectColumn,
 }) => {
+  const [internalViewMode, setInternalViewMode] = useState<ScoreViewMode>('overview');
+  const viewMode = controlledViewMode ?? internalViewMode;
+  const setViewMode = (nextView: ScoreViewMode) => {
+    setInternalViewMode(nextView);
+    onChangeViewMode?.(nextView);
+  };
+
   const [internalEntryMode, setInternalEntryMode] = useState<ScoreEntryMode>('bySubject');
   const entryMode = controlledEntryMode ?? internalEntryMode;
   const setEntryMode = (nextMode: ScoreEntryMode) => {
@@ -579,8 +598,8 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
         isKnowledge: true,
         enteredCount: count80,
         pct,
-        avgDisplay: count80 > 0 ? '80%' : '0',
-        maxDisplay: count80 > 0 ? '80%' : '0',
+        minDisplay: count80 > 0 ? '80%' : '—',
+        maxDisplay: count80 > 0 ? '80%' : '—',
       };
     }
 
@@ -603,7 +622,7 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
     }
 
     const enteredCount = values.length;
-    const avg = enteredCount > 0 ? values.reduce((a, b) => a + b, 0) / enteredCount : 0;
+    const min = enteredCount > 0 ? Math.min(...values) : 0;
     const max = enteredCount > 0 ? Math.max(...values) : 0;
     const pct = students.length > 0 ? (enteredCount / students.length) * 100 : 0;
 
@@ -611,8 +630,8 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
       isKnowledge: false,
       enteredCount,
       pct,
-      avgDisplay: formatStatNumber(avg),
-      maxDisplay: formatStatNumber(max),
+      minDisplay: enteredCount > 0 ? formatStatNumber(min) : '—',
+      maxDisplay: enteredCount > 0 ? formatStatNumber(max) : '—',
     };
   }, [
     scopeMode,
@@ -627,6 +646,99 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
     isAnnualCompSelected,
     students,
   ]);
+
+  // Overview card student-completion counts (student has >= 1 score entered in that exam scope)
+  const overviewCardStats = useMemo(() => {
+    const countStudentsWithAnyScore = (
+      subjectKeys: string[],
+      scoreMap: ScoreMap,
+      rubricMap: CompetencyRubricMap
+    ) => {
+      if (students.length === 0) return 0;
+      let count = 0;
+      for (const stu of students) {
+        const stuScores = scoreMap[stu.id];
+        const stuRubrics = rubricMap[stu.id];
+        const hasAny = subjectKeys.some((key) => {
+          const val = stuScores?.[key];
+          if (typeof val === 'number' && !Number.isNaN(val)) return true;
+          if (key === 'comp_skills') {
+            return (
+              evaluateCompetencyRubric('skills', stuRubrics?.skills, val).status !==
+              'not_started'
+            );
+          }
+          if (key === 'comp_attitude') {
+            return (
+              evaluateCompetencyRubric('attitude', stuRubrics?.attitude, val).status !==
+              'not_started'
+            );
+          }
+          return false;
+        });
+        if (hasAny) count++;
+      }
+      return count;
+    };
+
+    const monthlyKeys = visibleMonthlySubjects.map((s) => s.key);
+    const semKeys = allVisibleSemesterSubjects.map((s) => s.key);
+
+    const sem1ActiveScores = settings.semester === 1 ? semesterScores : semester1Scores;
+    const sem1ActiveRubrics =
+      settings.semester === 1 ? semesterCompetencyRubrics : semester1CompetencyRubrics;
+    const sem2ActiveScores = settings.semester === 2 ? semesterScores : semester2Scores;
+    const sem2ActiveRubrics =
+      settings.semester === 2 ? semesterCompetencyRubrics : semester2CompetencyRubrics;
+
+    const monthlyEntered = countStudentsWithAnyScore(
+      monthlyKeys,
+      monthlyScores,
+      competencyRubrics
+    );
+    const sem1Entered = countStudentsWithAnyScore(
+      semKeys,
+      sem1ActiveScores,
+      sem1ActiveRubrics
+    );
+    const sem2Entered = countStudentsWithAnyScore(
+      semKeys,
+      sem2ActiveScores,
+      sem2ActiveRubrics
+    );
+
+    return {
+      monthlyEntered,
+      sem1Entered,
+      sem2Entered,
+    };
+  }, [
+    students,
+    visibleMonthlySubjects,
+    allVisibleSemesterSubjects,
+    settings.semester,
+    monthlyScores,
+    competencyRubrics,
+    semesterScores,
+    semesterCompetencyRubrics,
+    semester1Scores,
+    semester1CompetencyRubrics,
+    semester2Scores,
+    semester2CompetencyRubrics,
+  ]);
+
+  const rawClassName = settings.className?.trim() || '';
+  const classDisplayLabel = rawClassName
+    ? rawClassName.startsWith('ថ្នាក់')
+      ? toKhmerDigits(rawClassName)
+      : `ថ្នាក់ទី ${toKhmerDigits(rawClassName)}`
+    : 'កំណត់ថ្នាក់';
+
+  const activeMonthlySubjectTitle =
+    activeMonthlyGroup.subjects.length > 1 ||
+    (!activeMonthlyGroup.standalone && !activeMonthlyGroup.isCompetencyGroup)
+      ? `${activeMonthlyGroup.label} > ${activeMonthlySubject.label}`
+      : activeMonthlyGroup.label;
 
   // Open Month Picker modal
   const openMonthPickerModal = () => {
@@ -701,156 +813,55 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
   const isDraftSemCompGroup =
     !isDraftSemAnnualComp && COMPETENCY_SUBJECT_KEYS.has(draftSemesterSubKey);
 
-  return (
-    <div className="w-full min-w-0 space-y-4">
-      {/* Unified Top Score Control Card */}
-      <div className="w-full min-w-0 surface-card rounded-2xl p-3.5 sm:p-4 space-y-3">
-        {/* 1. 3-Way Scope Segmented Control: ប្រចាំខែ | ឆមាស ១ | ឆមាស ២ */}
-        <div
-          role="group"
-          aria-label="ជ្រើសរើសប្រភេទស្រង់ពិន្ទុ"
-          className="grid grid-cols-3 gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700 rounded-xl"
-        >
-          <button
-            type="button"
-            onClick={() => onChangeScopeMode('monthly')}
-            className={`min-h-[40px] px-2 rounded-lg text-xs sm:text-sm font-bold transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer ${
-              scopeMode === 'monthly'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700/70'
-            }`}
-          >
-            ប្រចាំខែ
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onChangeScopeMode('semester');
-              if (settings.semester !== 1) onChangeSemester(1);
-            }}
-            className={`min-h-[40px] px-2 rounded-lg text-xs sm:text-sm font-bold transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer ${
-              scopeMode === 'semester' && settings.semester === 1
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700/70'
-            }`}
-          >
-            ឆមាស ១
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onChangeScopeMode('semester');
-              if (settings.semester !== 2) onChangeSemester(2);
-            }}
-            className={`min-h-[40px] px-2 rounded-lg text-xs sm:text-sm font-bold transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer ${
-              scopeMode === 'semester' && settings.semester === 2
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700/70'
-            }`}
-          >
-            ឆមាស ២
-          </button>
+  const ringRadius = 16;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset =
+    ringCircumference * (1 - Math.min(100, Math.max(0, progressStats.pct)) / 100);
+
+  const getExamStatusLabel = (entered: number, total: number) => {
+    if (total > 0 && entered >= total) return 'រួចរាល់';
+    if (entered > 0) return 'កំពុងដំណើរការ';
+    return 'មិនទាន់ចាប់ផ្តើម';
+  };
+
+  const controlCardJsx = (
+    <div className="w-full min-w-0 surface-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+      {/* Month / Semester Months Picker Trigger */}
+      <div className="space-y-1.5">
+        <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          {scopeMode === 'monthly'
+            ? 'ជ្រើសរើសខែ'
+            : `ខែដែលត្រូវគិតមធ្យមសម្រាប់${semesterShortLabel}`}
         </div>
 
-        {/* 2. Centered Subject Count Subtitle */}
-        <div className="flex justify-center">
-          <span className="inline-flex items-center px-3 py-0.5 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/50 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            {scopeMode === 'monthly'
-              ? `${visibleMonthlyAcademicCount} មុខវិជ្ជាប្រឡង${hasVisibleMonthlyComp ? ' + សម្បទាទាំង៣' : ''}`
-              : `${visibleExamSubjects.length} មុខវិជ្ជាប្រឡង${visibleCompSubjects.length > 0 ? ' + សម្បទាទាំង៣' : ''}`}
-          </span>
-        </div>
-
-        {/* 3. Entry Mode Bar (3 Stacked Icon + Label Buttons) */}
-        <div
-          role="group"
-          aria-label="របៀបបញ្ចូលពិន្ទុ"
-          className="grid grid-cols-3 gap-2"
-        >
+        {scopeMode === 'monthly' ? (
           <button
             type="button"
-            onClick={() => setEntryMode('bySubject')}
-            className={`min-h-[58px] px-2 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer ${
-              entryMode === 'bySubject'
-                ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
-                : 'bg-slate-50/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
+            onClick={openMonthPickerModal}
+            aria-label="ជ្រើសរើសខែបញ្ចូលពិន្ទុ"
+            className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/90 hover:border-blue-300 dark:hover:border-blue-600 transition-colors flex items-center justify-between gap-2.5 cursor-pointer"
           >
-            <Smartphone className="w-4 h-4 shrink-0" />
-            <span className="text-[11px] sm:text-xs font-semibold whitespace-nowrap">
-              តាមមុខវិជ្ជា
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setEntryMode('byStudent')}
-            className={`min-h-[58px] px-2 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer ${
-              entryMode === 'byStudent'
-                ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
-                : 'bg-slate-50/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <UserCheck className="w-4 h-4 shrink-0" />
-            <span className="text-[11px] sm:text-xs font-semibold whitespace-nowrap">
-              តាមសិស្ស
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setEntryMode('sheet')}
-            className={`min-h-[58px] px-2 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer ${
-              entryMode === 'sheet'
-                ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
-                : 'bg-slate-50/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <Table2
-              className={`w-4 h-4 shrink-0 ${
-                entryMode === 'sheet' ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'
-              }`}
-            />
-            <span className="text-[11px] sm:text-xs font-semibold whitespace-nowrap">
-              តារាង Sheet
-            </span>
-          </button>
-        </div>
-
-        {/* 4. Month / Semester Months Picker Trigger */}
-        <div className="space-y-1.5">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {scopeMode === 'monthly'
-              ? 'ជ្រើសរើសខែ'
-              : `ខែដែលត្រូវគិតមធ្យមសម្រាប់${semesterShortLabel}`}
-          </div>
-
-          {scopeMode === 'monthly' ? (
-            <button
-              type="button"
-              onClick={openMonthPickerModal}
-              aria-label="ជ្រើសរើសខែបញ្ចូលពិន្ទុ"
-              className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/90 hover:border-blue-300 dark:hover:border-blue-600 transition-colors flex items-center justify-between gap-2.5 cursor-pointer"
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Calendar className="w-4.5 h-4.5 text-rose-500 shrink-0" />
-                <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                  ប្រឡងខែ{monthlyMonthLabel}{' '}
-                  <span className="font-semibold text-slate-400 dark:text-slate-500">
-                    ({toKhmerDigits(activeMonthlyYear)})
-                  </span>
+            <span className="flex items-center gap-2.5 min-w-0">
+              <Calendar className="w-4.5 h-4.5 text-rose-500 shrink-0" />
+              <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                ប្រឡងខែ{monthlyMonthLabel}{' '}
+                <span className="font-semibold text-slate-400 dark:text-slate-500">
+                  ({toKhmerDigits(activeMonthlyYear)})
                 </span>
               </span>
-              <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={openMonthPickerModal}
-              aria-label={`ជ្រើសរើសខែដែលត្រូវគិតមធ្យមសម្រាប់${semesterShortLabel}`}
-              className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/90 hover:border-blue-300 dark:hover:border-blue-600 transition-colors flex items-center justify-between gap-2 cursor-pointer"
-            >
-              <span className="flex-1 text-center text-xs sm:text-sm truncate">
+            </span>
+            <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={openMonthPickerModal}
+            aria-label={`ជ្រើសរើសខែដែលត្រូវគិតមធ្យមសម្រាប់${semesterShortLabel}`}
+            className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/90 hover:border-blue-300 dark:hover:border-blue-600 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+          >
+            <span className="flex items-center gap-2.5 min-w-0 flex-1 text-left">
+              <Calendar className="w-4.5 h-4.5 text-rose-500 shrink-0" />
+              <span className="text-xs sm:text-sm truncate">
                 {selectedSemesterMonths.length > 0 ? (
                   selectedSemesterMonths.map((m, i) => {
                     const lbl = KHMER_MONTHS.find((km) => km.value === m)?.label;
@@ -880,178 +891,471 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
                   </span>
                 )}
               </span>
-              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-            </button>
-          )}
-        </div>
-
-        {/* 5. Subject Picker Trigger & Live Progress Bar (in bySubject mode) */}
-        {entryMode === 'bySubject' && (
-          <div className="space-y-2.5">
-            <div className="space-y-1.5">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                ជ្រើសរើសមុខវិជ្ជា
-              </div>
-              <button
-                type="button"
-                onClick={openSubjectPickerModal}
-                aria-label="ជ្រើសរើសមុខវិជ្ជា"
-                className="w-full min-h-[46px] px-3.5 rounded-xl border border-blue-200 dark:border-blue-800/80 bg-blue-50/45 dark:bg-blue-950/35 hover:border-blue-400 dark:hover:border-blue-600 transition-colors flex items-center justify-between gap-2 text-left cursor-pointer"
-              >
-                {(() => {
-                  const activeIconKey =
-                    scopeMode === 'monthly'
-                      ? activeMonthlySubject.key
-                      : isAnnualCompSelected || isSemesterCompGroupSelected
-                      ? activeSemesterCompSubject.key
-                      : activeSemesterExamSubject.key;
-                  const { Icon: ActiveSubjectIcon, colorClass } =
-                    getSubjectIconMeta(activeIconKey);
-                  return (
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <ActiveSubjectIcon
-                        className={`w-4.5 h-4.5 shrink-0 ${colorClass}`}
-                      />
-                      <span className="text-xs sm:text-sm truncate">
-                        {scopeMode === 'monthly' ? (
-                          <>
-                            <span className="font-bold text-blue-700 dark:text-blue-300">
-                              {activeMonthlyGroup.subjects.length > 1 ||
-                              (!activeMonthlyGroup.standalone &&
-                                !activeMonthlyGroup.isCompetencyGroup)
-                                ? `${activeMonthlyGroup.label} > ${activeMonthlySubject.label}`
-                                : activeMonthlyGroup.label}
-                            </span>{' '}
-                            <span className="text-slate-500 dark:text-slate-400 font-medium">
-                              (ខែ{monthlyMonthLabel} {toKhmerDigits(activeMonthlyYear)})
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            <span className="font-bold text-blue-700 dark:text-blue-300">
-                              {isAnnualCompSelected || isSemesterCompGroupSelected
-                                ? activeSemesterCompSubject.label
-                                : activeSemesterExamSubject.label}
-                            </span>{' '}
-                            <span className="text-slate-500 dark:text-slate-400 font-medium">
-                              ( {isAnnualCompSelected ? 'ប្រចាំឆ្នាំ' : semesterSpacedLabel} )
-                            </span>
-                          </>
-                        )}
-                      </span>
-                    </span>
-                  );
-                })()}
-                <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
-              </button>
-            </div>
-
-            {/* Live Progress Bar */}
-            <div>
-              <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
-                <span>
-                  បានបញ្ចូល{' '}
-                  <span className="font-mono-num font-bold text-slate-900 dark:text-slate-100">
-                    {progressStats.enteredCount} / {students.length}
-                  </span>
-                </span>
-                <span>
-                  {progressStats.isKnowledge ? (
-                    <>
-                      បានដាក់ 80%{' '}
-                      <span className="font-mono-num font-bold text-slate-900 dark:text-slate-100">
-                        {progressStats.enteredCount}
-                      </span>{' '}
-                      នាក់
-                    </>
-                  ) : (
-                    <>
-                      មធ្យម{' '}
-                      <span className="font-mono-num font-bold text-slate-900 dark:text-slate-100">
-                        {progressStats.avgDisplay}
-                      </span>{' '}
-                      · ខ្ពស់បំផុត{' '}
-                      <span className="font-mono-num font-bold text-slate-900 dark:text-slate-100">
-                        {progressStats.maxDisplay}
-                      </span>
-                    </>
-                  )}
-                </span>
-              </div>
-              <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-blue-600 transition-all duration-300"
-                  style={{ width: `${Math.min(100, Math.max(0, progressStats.pct))}%` }}
-                />
-              </div>
-            </div>
-          </div>
+            </span>
+            <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+          </button>
         )}
       </div>
 
-      {/* Embedded Score Entry & Sheet Content */}
-      {scopeMode === 'monthly' ? (
-        <MonthlyScoresTab
-          embedded
-          controlledEntryMode={entryMode}
-          controlledGroupKey={activeMonthlyGroup.key}
-          controlledSubjectKey={activeMonthlySubject.key}
-          onSelectGroupKey={setSelectedMonthlyGroupKey}
-          onSelectSubjectKey={setSelectedMonthlySubjectKey}
-          openManageColumnsRequest={monthlyManageColsReq}
-          openEditLabelsRequest={monthlyEditLabelsReq}
-          settings={settings}
-          students={students}
-          studentPhotos={studentPhotos}
-          monthlyScores={monthlyScores}
-          competencyRubrics={competencyRubrics}
-          remarks={remarks}
-          onChangeScore={onChangeMonthlyScore}
-          onToggleAllKnowledge={onToggleAllMonthlyKnowledge}
-          onSaveCompetencyRubric={onSaveMonthlyCompetencyRubric}
-          onChangeRemark={onChangeRemark}
-          onChangeMonthYear={onChangeMonthYear}
-          onChangeCustomSubjectLabels={onChangeCustomSubjectLabels}
-          onChangeHiddenMonthlySubjects={onChangeHiddenMonthlySubjects}
-          onClearMonthlySubjectColumn={onClearMonthlySubjectColumn}
-        />
+      {/* Subject Picker Trigger & Circular Progress Ring + Min/Max Tiles */}
+      {entryMode === 'bySubject' && (
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              ជ្រើសរើសមុខវិជ្ជា
+            </div>
+            <button
+              type="button"
+              onClick={openSubjectPickerModal}
+              aria-label="ជ្រើសរើសមុខវិជ្ជា"
+              className="w-full min-h-[46px] px-3.5 rounded-xl border border-blue-200 dark:border-blue-800/80 bg-blue-50/45 dark:bg-blue-950/35 hover:border-blue-400 dark:hover:border-blue-600 transition-colors flex items-center justify-between gap-2 text-left cursor-pointer"
+            >
+              {(() => {
+                const activeIconKey =
+                  scopeMode === 'monthly'
+                    ? activeMonthlySubject.key
+                    : isAnnualCompSelected || isSemesterCompGroupSelected
+                    ? activeSemesterCompSubject.key
+                    : activeSemesterExamSubject.key;
+                const { Icon: ActiveSubjectIcon, colorClass } =
+                  getSubjectIconMeta(activeIconKey);
+                return (
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <ActiveSubjectIcon
+                      className={`w-4.5 h-4.5 shrink-0 ${colorClass}`}
+                    />
+                    <span className="text-xs sm:text-sm truncate">
+                      {scopeMode === 'monthly' ? (
+                        <>
+                          <span className="font-bold text-blue-700 dark:text-blue-300">
+                            {activeMonthlySubjectTitle}
+                          </span>{' '}
+                          <span className="text-slate-500 dark:text-slate-400 font-medium">
+                            (ខែ{monthlyMonthLabel} {toKhmerDigits(activeMonthlyYear)})
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-bold text-blue-700 dark:text-blue-300">
+                            {isAnnualCompSelected || isSemesterCompGroupSelected
+                              ? activeSemesterCompSubject.label
+                              : activeSemesterExamSubject.label}
+                          </span>{' '}
+                          <span className="text-slate-500 dark:text-slate-400 font-medium">
+                            ({isAnnualCompSelected ? 'ប្រចាំឆ្នាំ' : semesterSpacedLabel})
+                          </span>
+                        </>
+                      )}
+                    </span>
+                  </span>
+                );
+              })()}
+              <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+            </button>
+          </div>
+
+          {/* Circular Progress Ring + Min/Max Tiles */}
+          <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <svg
+                width="44"
+                height="44"
+                viewBox="0 0 40 40"
+                className="shrink-0 -rotate-90"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="20"
+                  cy="20"
+                  r={ringRadius}
+                  fill="none"
+                  strokeWidth="4"
+                  className="stroke-slate-200 dark:stroke-slate-700"
+                />
+                <circle
+                  cx="20"
+                  cy="20"
+                  r={ringRadius}
+                  fill="none"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  strokeDasharray={ringCircumference}
+                  strokeDashoffset={ringOffset}
+                  className="stroke-blue-600 dark:stroke-blue-400 transition-all duration-300"
+                />
+              </svg>
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
+                  បានបញ្ចូល
+                </div>
+                <div className="text-base font-bold font-mono-num tabular-nums text-slate-900 dark:text-slate-100 leading-tight mt-0.5">
+                  {progressStats.enteredCount}{' '}
+                  <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">
+                    / {students.length}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {progressStats.isKnowledge ? (
+              <div className="rounded-xl bg-blue-50 dark:bg-blue-950/50 px-3 py-1.5 text-center shrink-0">
+                <div className="text-[10px] font-medium text-blue-700 dark:text-blue-300">
+                  បានដាក់ 80%
+                </div>
+                <div className="text-sm font-bold font-mono-num tabular-nums text-blue-800 dark:text-blue-200">
+                  {progressStats.enteredCount} នាក់
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="rounded-xl bg-slate-100/90 dark:bg-slate-800/90 px-3 py-1.5 min-w-[68px] text-center">
+                  <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                    ទាបបំផុត
+                  </div>
+                  <div className="text-sm font-bold font-mono-num tabular-nums text-slate-900 dark:text-slate-100">
+                    {progressStats.minDisplay}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 px-3 py-1.5 min-w-[68px] text-center">
+                  <div className="text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                    ខ្ពស់បំផុត
+                  </div>
+                  <div className="text-sm font-bold font-mono-num tabular-nums text-emerald-700 dark:text-emerald-300">
+                    {progressStats.maxDisplay}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const entryModeBarJsx = (
+    <div
+      role="group"
+      aria-label="របៀបបញ្ចូលពិន្ទុ"
+      className="grid grid-cols-3 gap-2"
+    >
+      <button
+        type="button"
+        onClick={() => setEntryMode('bySubject')}
+        className={`min-h-[42px] px-2.5 rounded-xl border text-xs font-bold transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer ${
+          entryMode === 'bySubject'
+            ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
+            : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200/90 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+        }`}
+      >
+        តាមមុខវិជ្ជា
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setEntryMode('byStudent')}
+        className={`min-h-[42px] px-2.5 rounded-xl border text-xs font-bold transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer ${
+          entryMode === 'byStudent'
+            ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
+            : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200/90 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+        }`}
+      >
+        តាមសិស្ស
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setEntryMode('sheet')}
+        className={`min-h-[42px] px-2.5 rounded-xl border text-xs font-bold transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer ${
+          entryMode === 'sheet'
+            ? 'bg-[#0c2352] dark:bg-[#163b82] text-white border-[#0c2352] dark:border-blue-400/70 shadow-sm'
+            : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200/90 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+        }`}
+      >
+        តារាង Sheet
+      </button>
+    </div>
+  );
+
+  const embeddedContentJsx =
+    scopeMode === 'monthly' ? (
+      <MonthlyScoresTab
+        embedded
+        controlledEntryMode={entryMode}
+        controlledGroupKey={activeMonthlyGroup.key}
+        controlledSubjectKey={activeMonthlySubject.key}
+        onSelectGroupKey={setSelectedMonthlyGroupKey}
+        onSelectSubjectKey={setSelectedMonthlySubjectKey}
+        openManageColumnsRequest={monthlyManageColsReq}
+        openEditLabelsRequest={monthlyEditLabelsReq}
+        settings={settings}
+        students={students}
+        studentPhotos={studentPhotos}
+        monthlyScores={monthlyScores}
+        competencyRubrics={competencyRubrics}
+        remarks={remarks}
+        onChangeScore={onChangeMonthlyScore}
+        onToggleAllKnowledge={onToggleAllMonthlyKnowledge}
+        onSaveCompetencyRubric={onSaveMonthlyCompetencyRubric}
+        onChangeRemark={onChangeRemark}
+        onChangeMonthYear={onChangeMonthYear}
+        onChangeCustomSubjectLabels={onChangeCustomSubjectLabels}
+        onChangeHiddenMonthlySubjects={onChangeHiddenMonthlySubjects}
+        onClearMonthlySubjectColumn={onClearMonthlySubjectColumn}
+      />
+    ) : (
+      <SemesterResultsTab
+        embedded
+        controlledEntryMode={entryMode}
+        controlledSubKey={selectedSemesterSubKey}
+        onSelectSubKey={setSelectedSemesterSubKey}
+        openManageColumnsRequest={semesterManageColsReq}
+        openEditLabelsRequest={semesterEditLabelsReq}
+        settings={settings}
+        students={students}
+        studentPhotos={studentPhotos}
+        monthlyScoresByMonth={monthlyScoresByMonth}
+        semesterScores={semesterScores}
+        competencyRubrics={semesterCompetencyRubrics}
+        domainGrades={domainGrades}
+        semester1Scores={semester1Scores}
+        annualScores={annualScores}
+        annualCompetencyRubrics={annualCompetencyRubrics}
+        annualDomainGrades={annualDomainGrades}
+        remarks={remarks}
+        onChangeSemester={onChangeSemester}
+        onToggleSemesterMonth={onToggleSemesterMonth}
+        onChangeSemesterScore={onChangeSemesterScore}
+        onToggleAllSemesterKnowledge={onToggleAllSemesterKnowledge}
+        onSaveSemesterCompetencyRubric={onSaveSemesterCompetencyRubric}
+        onChangeDomainGrade={onChangeDomainGrade}
+        onChangeAnnualScore={onChangeAnnualScore}
+        onToggleAllAnnualKnowledge={onToggleAllAnnualKnowledge}
+        onSaveAnnualCompetencyRubric={onSaveAnnualCompetencyRubric}
+        onChangeAnnualDomainGrade={onChangeAnnualDomainGrade}
+        onChangeRemark={onChangeRemark}
+        onChangeCustomSemesterSubjectLabels={onChangeCustomSemesterSubjectLabels}
+        onChangeHiddenSemesterSubjects={onChangeHiddenSemesterSubjects}
+        onClearSemesterSubjectColumn={onClearSemesterSubjectColumn}
+        onChangeHiddenAnnualCompetencies={onChangeHiddenAnnualCompetencies}
+        onClearAnnualSubjectColumn={onClearAnnualSubjectColumn}
+      />
+    );
+
+  const overviewCards = [
+    {
+      id: 'monthly' as const,
+      title: 'ប្រឡងប្រចាំខែ',
+      subtitle: `ខែ${monthlyMonthLabel} ${activeMonthlyYear} · ${activeMonthlySubjectTitle}`,
+      subjectInfo: `${visibleMonthlyAcademicCount} មុខវិជ្ជា${
+        hasVisibleMonthlyComp ? ' + សម្បទា' : ''
+      }`,
+      entered: overviewCardStats.monthlyEntered,
+      total: students.length,
+      gradientClass:
+        'bg-gradient-to-br from-[#1d54d4] via-[#2674eb] to-[#41a4f6] shadow-lg shadow-blue-600/20',
+      Icon: Calendar,
+      onClick: () => {
+        onChangeScopeMode('monthly');
+        setViewMode('detail');
+      },
+    },
+    {
+      id: 'sem1' as const,
+      title: 'ប្រឡងឆមាសទី១',
+      subtitle: 'គិតមធ្យមពីពិន្ទុប្រចាំខែ + ប្រឡងឆមាស',
+      subjectInfo: `${visibleExamSubjects.length} មុខវិជ្ជា${
+        visibleCompSubjects.length > 0 ? ' + សម្បទាទាំង3' : ''
+      }`,
+      entered: overviewCardStats.sem1Entered,
+      total: students.length,
+      gradientClass:
+        'bg-gradient-to-br from-[#0d6e55] via-[#10896b] to-[#28bd99] shadow-lg shadow-emerald-700/20',
+      Icon: Award,
+      onClick: () => {
+        onChangeScopeMode('semester');
+        if (settings.semester !== 1) onChangeSemester(1);
+        setViewMode('detail');
+      },
+    },
+    {
+      id: 'sem2' as const,
+      title: 'ប្រឡងឆមាសទី២',
+      subtitle: 'គិតមធ្យមពីពិន្ទុប្រចាំខែ + ប្រឡងឆមាស',
+      subjectInfo: `${visibleExamSubjects.length} មុខវិជ្ជា${
+        visibleCompSubjects.length > 0 ? ' + សម្បទាទាំង3' : ''
+      }`,
+      entered: overviewCardStats.sem2Entered,
+      total: students.length,
+      gradientClass:
+        'bg-gradient-to-br from-[#b45309] via-[#e06a14] to-[#f7a022] shadow-lg shadow-orange-600/20',
+      Icon: Award,
+      onClick: () => {
+        onChangeScopeMode('semester');
+        if (settings.semester !== 2) onChangeSemester(2);
+        setViewMode('detail');
+      },
+    },
+  ];
+
+  const activeDetailTitle =
+    scopeMode === 'monthly'
+      ? 'ប្រឡងប្រចាំខែ'
+      : settings.semester === 1
+      ? 'ប្រឡងឆមាសទី១'
+      : 'ប្រឡងឆមាសទី២';
+
+  return (
+    <div className="w-full min-w-0 space-y-4">
+      {viewMode === 'overview' ? (
+        <div className="space-y-4">
+          {/* Mobile Page Heading matching screenshot */}
+          <div className="lg:hidden space-y-0.5 px-0.5">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-snug">
+              ស្រង់ពិន្ទុ
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              {classDisplayLabel} · ឆ្នាំសិក្សា {settings.academicYear}
+            </p>
+          </div>
+
+          <p className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 px-0.5">
+            ជ្រើសរើសប្រភេទប្រឡង ដើម្បីចាប់ផ្តើមបញ្ចូលពិន្ទុ
+          </p>
+
+          {/* 3 Vibrant Exam Cards */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 sm:gap-4">
+            {overviewCards.map((card) => {
+              const IconComp = card.Icon;
+              const pct =
+                card.total > 0
+                  ? Math.min(100, Math.round((card.entered / card.total) * 100))
+                  : 0;
+              const statusLabel = getExamStatusLabel(card.entered, card.total);
+              const isStarted = card.entered > 0;
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={card.onClick}
+                  className={`group w-full text-left rounded-3xl p-4 sm:p-5 text-white flex flex-col justify-between gap-4 transition-all hover:brightness-[1.03] active:scale-[0.99] cursor-pointer ${card.gradientClass}`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="w-12 h-12 rounded-2xl bg-white/18 border border-white/25 flex items-center justify-center shrink-0 backdrop-blur-xs">
+                        <IconComp className="w-6 h-6 text-white" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-lg sm:text-xl font-bold leading-snug truncate">
+                          {card.title}
+                        </div>
+                        <div className="text-xs text-white/90 mt-0.5 truncate">
+                          {card.subtitle}
+                        </div>
+                      </div>
+                    </div>
+
+                    <span className="w-9 h-9 rounded-full bg-white text-slate-900 flex items-center justify-center shrink-0 shadow-sm transition-transform group-hover:translate-x-0.5">
+                      <ChevronRight className="w-4.5 h-4.5" />
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
+                            isStarted
+                              ? 'bg-white text-emerald-700 shadow-xs'
+                              : 'bg-white/20 text-white border border-white/20'
+                          }`}
+                        >
+                          {statusLabel}
+                        </span>
+                        <span className="text-xs font-medium text-white/95 truncate">
+                          {card.subjectInfo}
+                        </span>
+                      </div>
+                      <span className="text-sm font-bold font-mono-num tabular-nums text-white shrink-0">
+                        {card.entered}/{card.total}
+                      </span>
+                    </div>
+
+                    <div className="relative h-1.5 w-full rounded-full bg-white/25">
+                      <div
+                        className="h-full rounded-full bg-white transition-all duration-300 relative"
+                        style={{ width: `${pct}%` }}
+                      >
+                        <span className="absolute -right-0.5 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-white shadow-xs" />
+                      </div>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Annual Average Auto-Calculation Info Box */}
+          <div className="rounded-2xl bg-blue-50/90 dark:bg-blue-950/35 border border-blue-200/75 dark:border-blue-800/60 px-4 py-3 flex items-start gap-2.5 text-xs sm:text-sm text-blue-900 dark:text-blue-200">
+            <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+            <span className="leading-relaxed">
+              ពិន្ទុប្រចាំឆ្នាំនឹងគណនាស្វ័យប្រវត្តិ ពេលបញ្ចូលគ្រប់ឆមាសទាំងពីរ
+            </span>
+          </div>
+        </div>
       ) : (
-        <SemesterResultsTab
-          embedded
-          controlledEntryMode={entryMode}
-          controlledSubKey={selectedSemesterSubKey}
-          onSelectSubKey={setSelectedSemesterSubKey}
-          openManageColumnsRequest={semesterManageColsReq}
-          openEditLabelsRequest={semesterEditLabelsReq}
-          settings={settings}
-          students={students}
-          studentPhotos={studentPhotos}
-          monthlyScoresByMonth={monthlyScoresByMonth}
-          semesterScores={semesterScores}
-          competencyRubrics={semesterCompetencyRubrics}
-          domainGrades={domainGrades}
-          semester1Scores={semester1Scores}
-          annualScores={annualScores}
-          annualCompetencyRubrics={annualCompetencyRubrics}
-          annualDomainGrades={annualDomainGrades}
-          remarks={remarks}
-          onChangeSemester={onChangeSemester}
-          onToggleSemesterMonth={onToggleSemesterMonth}
-          onChangeSemesterScore={onChangeSemesterScore}
-          onToggleAllSemesterKnowledge={onToggleAllSemesterKnowledge}
-          onSaveSemesterCompetencyRubric={onSaveSemesterCompetencyRubric}
-          onChangeDomainGrade={onChangeDomainGrade}
-          onChangeAnnualScore={onChangeAnnualScore}
-          onToggleAllAnnualKnowledge={onToggleAllAnnualKnowledge}
-          onSaveAnnualCompetencyRubric={onSaveAnnualCompetencyRubric}
-          onChangeAnnualDomainGrade={onChangeAnnualDomainGrade}
-          onChangeRemark={onChangeRemark}
-          onChangeCustomSemesterSubjectLabels={onChangeCustomSemesterSubjectLabels}
-          onChangeHiddenSemesterSubjects={onChangeHiddenSemesterSubjects}
-          onClearSemesterSubjectColumn={onClearSemesterSubjectColumn}
-          onChangeHiddenAnnualCompetencies={onChangeHiddenAnnualCompetencies}
-          onClearAnnualSubjectColumn={onClearAnnualSubjectColumn}
-        />
+        <div className="space-y-4">
+          {/* Detail Sub-Header with Back Button & Mobile Download Action */}
+          <div className="flex items-center justify-between gap-3 px-0.5">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setViewMode('overview')}
+                aria-label="ត្រឡប់ទៅជ្រើសរើសប្រភេទប្រឡង"
+                className="w-10 h-10 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-xs flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <div className="min-w-0">
+                <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">
+                  {activeDetailTitle}
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  {classDisplayLabel} · {settings.academicYear}
+                </p>
+              </div>
+            </div>
+
+            {onDownloadReport && (
+              <button
+                type="button"
+                onClick={onDownloadReport}
+                aria-label="ទាញយក ឬផ្ញើទៅ Telegram"
+                title="ទាញយក"
+                className="lg:hidden w-10 h-10 rounded-xl bg-[#0c2352] hover:bg-[#133273] text-white shadow-sm flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+              >
+                <Download className="w-4.5 h-4.5" />
+              </button>
+            )}
+          </div>
+
+          {entryMode === 'sheet' ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto] gap-3 items-center">
+                {controlCardJsx}
+                <div className="lg:w-[340px]">{entryModeBarJsx}</div>
+              </div>
+              {embeddedContentJsx}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-[370px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)] gap-4 lg:gap-5 items-start">
+              <div className="space-y-3.5 lg:sticky lg:top-20">
+                {controlCardJsx}
+                {entryModeBarJsx}
+              </div>
+              <div className="min-w-0">{embeddedContentJsx}</div>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Month & Year Picker Bottom-Sheet Modal */}

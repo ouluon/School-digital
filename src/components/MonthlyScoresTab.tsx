@@ -16,6 +16,7 @@ import {
 import { CompetencyRubricModal } from './CompetencyRubricModal';
 import { HorizontalScrollStrip } from './HorizontalScrollStrip';
 import { StudentAvatar } from './StudentAvatar';
+import { ScoreBadgeInput } from './ScoreBadgeInput';
 import { StudentPhotosMap } from '../services/studentPhotos';
 import {
   COMPETENCY_STATUS_LABELS,
@@ -656,10 +657,13 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
             </div>
           ) : (
             <div className="surface-card rounded-2xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
-              <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 flex-wrap">
+              <div className="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 flex-wrap">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="truncate">
-                    ខែ{monthLabel} · {selectedGroup.label} — {selectedSubject.label}
+                    {selectedGroup.subjects.length > 1 ||
+                    (!selectedGroup.standalone && !selectedGroup.isCompetencyGroup)
+                      ? `ខែ${monthLabel} · ${selectedGroup.label} - ${selectedSubject.label}`
+                      : `ខែ${monthLabel} · ${selectedGroup.label}`}
                   </span>
                   {selectedGroup.subjects.length > 1 && !selectedGroup.isCompetencyGroup && (
                     <button
@@ -667,7 +671,7 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
                       onClick={() => openEditLabelsModal(selectedGroup.key)}
                       title="កែចំណងជើងមុខវិជ្ជារង"
                       aria-label="កែចំណងជើងមុខវិជ្ជារង"
-                      className="w-6 h-6 rounded-md flex items-center justify-center text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 transition-colors shrink-0"
+                      className="w-6 h-6 rounded-md flex items-center justify-center text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 transition-colors shrink-0 cursor-pointer"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
@@ -677,7 +681,7 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
                   <button
                     type="button"
                     onClick={() => onToggleAllKnowledge(!allKnowledgeEnabled)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors shrink-0 ${
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors shrink-0 cursor-pointer ${
                       allKnowledgeEnabled
                         ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
                         : 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
@@ -691,14 +695,13 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
                   </span>
                 ) : (
                   <span className="font-mono-num text-slate-500 dark:text-slate-400 shrink-0">
-                    ០ – {settings.maxScore}
+                    ពិន្ទុ 0 - {settings.maxScore}
                   </span>
                 )}
               </div>
               {filteredStudents.map((stu) => {
                 const idx = students.findIndex((s) => s.id === stu.id);
                 const val = monthlyScores[stu.id]?.[selectedSubject.key];
-                const res = results[stu.id];
                 const rubricType: CompetencyType = isSkillsSubject ? 'skills' : 'attitude';
                 const statusUi = isRubricSubject
                   ? getCompetencyStatusUi(stu.id, rubricType)
@@ -713,7 +716,7 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
                         ? () => openCompetencyRubric(stu, rubricType)
                         : undefined
                     }
-                    className={`px-3.5 py-2.5 flex items-center justify-between gap-3 ${
+                    className={`px-3.5 sm:px-4 py-3 flex items-center justify-between gap-3 ${
                       isRubricSubject
                         ? 'cursor-pointer hover:bg-blue-50/40 dark:hover:bg-blue-950/30 transition-colors'
                         : ''
@@ -733,16 +736,8 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
                         <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                           {stu.name}
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                          <span>{stu.gender}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono-num text-red-600 dark:text-red-400 font-semibold">
-                            មធ្យម {res?.average.toFixed(2) ?? '0.00'}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono-num font-semibold text-slate-700 dark:text-slate-300">
-                            ចំណាត់ #{res?.rank ?? 1} ({res?.grade ?? 'F'})
-                          </span>
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                          {stu.gender}
                         </div>
                       </div>
                     </div>
@@ -789,23 +784,13 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
                         )}
                       </button>
                     ) : (
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        step="0.25"
-                        min={0}
-                        max={settings.maxScore}
-                        value={val === undefined ? '' : val}
-                        onChange={(e) =>
-                          onChangeScore(
-                            stu.id,
-                            selectedSubject.key,
-                            parseScoreInput(e.target.value)
-                          )
+                      <ScoreBadgeInput
+                        value={val}
+                        maxScore={settings.maxScore}
+                        onChange={(nextVal) =>
+                          onChangeScore(stu.id, selectedSubject.key, nextVal)
                         }
-                        placeholder="0"
-                        aria-label={`ពិន្ទុ ${selectedSubject.label} សម្រាប់ ${stu.name}`}
-                        className="w-24 min-h-[46px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 text-center text-base font-bold font-mono-num text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600 shrink-0"
+                        ariaLabel={`ពិន្ទុ ${selectedSubject.label} សម្រាប់ ${stu.name}`}
                       />
                     )}
                   </div>

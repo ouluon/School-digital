@@ -119,7 +119,12 @@ import {
 import { toKhmerDigits } from './utils/khmerCalendar';
 import { DashboardTab } from './components/DashboardTab';
 import { AttendanceTab } from './components/AttendanceTab';
-import { ScoresTab, ScoreEntryMode, ScoreScopeMode } from './components/ScoresTab';
+import {
+  ScoresTab,
+  ScoreEntryMode,
+  ScoreScopeMode,
+  ScoreViewMode,
+} from './components/ScoresTab';
 import { RosterAndSheetTab } from './components/RosterAndSheetTab';
 import { AuthPortalView } from './components/AuthPortalView';
 import { AdminDashboard } from './components/AdminDashboard';
@@ -560,6 +565,7 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
   const [scoreScope, setScoreScope] = useState<ScoreScopeMode>('monthly');
+  const [scoresViewMode, setScoresViewMode] = useState<ScoreViewMode>('overview');
   const [scoresPrefs, setScoresPrefs] = useState<ScoresSelectionPrefs>(() =>
     loadScoresSelectionPrefs(initialCachedUid)
   );
@@ -3945,49 +3951,47 @@ export default function App() {
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Main Content Container */}
           <main className="w-full min-w-0 max-w-[1400px] mx-auto px-3.5 sm:px-6 lg:px-6 pt-4 lg:pt-5 space-y-4">
-        {/* Dynamic Page Heading (Mobile & Tablet only — Desktop shows title in Top Bar) */}
-        <div className="lg:hidden flex items-center justify-between gap-2.5 sm:gap-3 px-1 min-w-0">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div
-              className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center shrink-0 ${activeTabHeader.iconClass}`}
-              aria-hidden="true"
-            >
-              <ActiveTabIcon className="w-5 h-5 sm:w-6 sm:h-6" />
-            </div>
-            <h1 className="text-lg sm:text-2xl md:text-[26px] font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-snug text-balance min-w-0">
-              {activeTabHeader.title}
-            </h1>
-          </div>
-
-          {(activeTab === 'attendance' || activeTab === 'scores') && (
-            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-              <span className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                ឆ្នាំសិក្សា{' '}
-                <span className="font-mono-num font-bold text-slate-900 dark:text-white">
-                  {settings.academicYear}
-                </span>
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  void handleShareTelegram(
-                    activeTab === 'attendance' ? 'attendance' : scoreScope
-                  )
-                }
-                disabled={isPreparingShare}
-                aria-label="ទាញយក ឬផ្ញើទៅ Telegram"
-                title="ទាញយក"
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl btn-primary flex items-center justify-center shrink-0 disabled:opacity-60 cursor-pointer"
+        {/* Dynamic Page Heading (Mobile & Tablet only — Desktop shows title in Top Bar; ScoresTab owns its own mobile header) */}
+        {activeTab !== 'scores' && (
+          <div className="lg:hidden flex items-center justify-between gap-2.5 sm:gap-3 px-1 min-w-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div
+                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center shrink-0 ${activeTabHeader.iconClass}`}
+                aria-hidden="true"
               >
-                {isPreparingShare ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Download className="w-4 h-4" />
-                )}
-              </button>
+                <ActiveTabIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+              </div>
+              <h1 className="text-lg sm:text-2xl md:text-[26px] font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-snug text-balance min-w-0">
+                {activeTabHeader.title}
+              </h1>
             </div>
-          )}
-        </div>
+
+            {activeTab === 'attendance' && (
+              <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                <span className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                  ឆ្នាំសិក្សា{' '}
+                  <span className="font-mono-num font-bold text-slate-900 dark:text-white">
+                    {settings.academicYear}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleShareTelegram('attendance')}
+                  disabled={isPreparingShare}
+                  aria-label="ទាញយក ឬផ្ញើទៅ Telegram"
+                  title="ទាញយក"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl btn-primary flex items-center justify-center shrink-0 disabled:opacity-60 cursor-pointer"
+                >
+                  {isPreparingShare ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Account Auto-Reload Progress Indicator */}
         {isHydratingAccount && (
@@ -4140,9 +4144,11 @@ export default function App() {
             onNavigateTab={(tab) => {
               if (tab === 'monthly') {
                 setScoreScope('monthly');
+                setScoresViewMode('detail');
                 setActiveTab('scores');
               } else if (tab === 'semester') {
                 setScoreScope('semester');
+                setScoresViewMode('detail');
                 setActiveTab('scores');
               } else {
                 setActiveTab(tab);
@@ -4190,6 +4196,8 @@ export default function App() {
             key={user?.uid || 'guest'}
             scopeMode={scoreScope}
             onChangeScopeMode={setScoreScope}
+            viewMode={scoresViewMode}
+            onChangeViewMode={setScoresViewMode}
             entryMode={scoresPrefs.entryMode}
             onChangeEntryMode={(mode) =>
               setScoresPrefs((prev) => {
@@ -4232,10 +4240,14 @@ export default function App() {
             semesterCompetencyRubrics={currentSemesterCompetencyRubrics}
             domainGrades={currentDomainGrades}
             semester1Scores={semesterScoresByTerm['1'] || {}}
+            semester2Scores={semesterScoresByTerm['2'] || {}}
+            semester1CompetencyRubrics={competencyRubricsByTerm['1'] || {}}
+            semester2CompetencyRubrics={competencyRubricsByTerm['2'] || {}}
             annualScores={semesterScoresByTerm['annual'] || {}}
             annualCompetencyRubrics={competencyRubricsByTerm['annual'] || {}}
             annualDomainGrades={domainGradesByTerm['annual'] || {}}
             remarks={remarks}
+            onDownloadReport={() => void handleShareTelegram(scoreScope)}
             onChangeMonthlyScore={handleChangeMonthlyScore}
             onToggleAllMonthlyKnowledge={handleToggleAllKnowledge}
             onSaveMonthlyCompetencyRubric={handleSaveCompetencyRubric}
