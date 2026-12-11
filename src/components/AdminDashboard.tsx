@@ -69,6 +69,7 @@ import { UserProfileData } from '../services/userProfile';
 import { ThemeMode } from '../utils/theme';
 import { NotificationBell } from './NotificationBell';
 import { UserProfileMenu } from './UserProfileMenu';
+import { WorkspaceRoleDropdown } from './WorkspaceRoleDropdown';
 
 type AdminTab = 'overview' | 'teachers' | 'schools' | 'security';
 type TeacherFilter = 'all' | 'active' | 'pending' | 'disabled';
@@ -912,27 +913,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </span>
           </div>
 
-          {/* Right: Principal & Teacher View Shortcuts + Theme Toggle + UserProfileMenu */}
-          <div className="flex items-center gap-2 shrink-0">
-            {onSwitchToPrincipalView && (
-              <button
-                type="button"
-                onClick={onSwitchToPrincipalView}
-                className="hidden sm:inline-flex min-h-[38px] px-3 rounded-xl border border-amber-300/90 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 text-xs font-bold text-amber-900 dark:text-amber-200 items-center gap-1.5 whitespace-nowrap cursor-pointer"
-              >
-                <School className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                <span>នាយកសាលា</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onSwitchToTeacherView}
-              className="hidden sm:inline-flex min-h-[38px] px-3 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 items-center gap-1.5 whitespace-nowrap cursor-pointer"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>ផ្ទាំងគ្រូបង្រៀន</span>
-            </button>
-
+          {/* Right: Notification + Theme Toggle + Role Dropdown + UserProfileMenu */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <NotificationBell
               user={user}
               userProfile={userProfile}
@@ -957,16 +939,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               )}
             </button>
 
+            <WorkspaceRoleDropdown
+              workspaceMode="admin"
+              canOpenAdminPanel
+              onSelectMode={(mode) => {
+                if (mode === 'teacher') onSwitchToTeacherView();
+                else if (mode === 'principal') onSwitchToPrincipalView?.();
+              }}
+            />
+
             <UserProfileMenu
               user={user}
               hasToken={hasToken}
               autoSaveState={autoSaveState}
-              isAdmin
-              workspaceMode="admin"
-              onSwitchWorkspaceMode={(mode) => {
-                if (mode === 'teacher') onSwitchToTeacherView();
-                else if (mode === 'principal') onSwitchToPrincipalView?.();
-              }}
               onEditProfile={onEditProfile}
               onOpenSchoolInfo={onOpenSchoolInfo}
               onOpenAccountInfo={onOpenAccountSheets}

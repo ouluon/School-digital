@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { User } from 'firebase/auth';
 import {
   AlertCircle,
-  Building2,
   CalendarCheck,
   CheckCircle2,
   ChevronDown,
@@ -16,7 +15,6 @@ import {
   LogOut,
   Mail,
   Moon,
-  ShieldCheck,
   Sun,
   Users,
   X,
@@ -131,6 +129,7 @@ import { AccountSheetsModal } from './components/AccountSheetsModal';
 import { SchoolClassInfoModal } from './components/SchoolClassInfoModal';
 import { NotificationBell } from './components/NotificationBell';
 import { UserProfileMenu } from './components/UserProfileMenu';
+import { WorkspaceRoleDropdown } from './components/WorkspaceRoleDropdown';
 import { ConfirmSyncModal, PendingSyncSummary } from './components/ConfirmSyncModal';
 import { ShareExcelModal } from './components/ShareExcelModal';
 import {
@@ -3759,28 +3758,6 @@ export default function App() {
                 </button>
               )}
 
-              {isAdmin && (
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleChangeWorkspaceMode('principal')}
-                    className="min-h-[38px] px-2.5 sm:px-3 rounded-xl border border-amber-300/90 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <Building2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                    <span>នាយកសាលា</span>
-                  </button>
-                  {isSystemAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => handleChangeWorkspaceMode('admin')}
-                      className="hidden sm:inline-flex min-h-[38px] px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
-                      <span>Admin</span>
-                    </button>
-                  )}
-                </div>
-              )}
               {hasToken && (
                 <button
                   type="button"
@@ -3824,14 +3801,17 @@ export default function App() {
                   <Moon className="w-4.5 h-4.5" />
                 )}
               </button>
+              {isAdmin && (
+                <WorkspaceRoleDropdown
+                  workspaceMode={workspaceMode}
+                  canOpenAdminPanel={isSystemAdmin}
+                  onSelectMode={handleChangeWorkspaceMode}
+                />
+              )}
               <UserProfileMenu
                 user={user}
                 hasToken={hasToken}
                 autoSaveState={autoSaveState}
-                isAdmin={isAdmin}
-                canOpenAdminPanel={isSystemAdmin}
-                workspaceMode={workspaceMode}
-                onSwitchWorkspaceMode={handleChangeWorkspaceMode}
                 onEditProfile={() => setIsProfileModalOpen(true)}
                 onOpenSchoolInfo={() => setIsSchoolInfoModalOpen(true)}
                 onOpenAccountInfo={() => setIsAccountSheetsModalOpen(true)}

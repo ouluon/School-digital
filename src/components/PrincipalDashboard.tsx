@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   AlertCircle,
@@ -9,7 +9,6 @@ import {
   Building2,
   Check,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   ClipboardCheck,
   ClipboardList,
@@ -100,6 +99,7 @@ import {
 } from './PrincipalModals';
 import { StudentAvatar } from './StudentAvatar';
 import { UserProfileMenu } from './UserProfileMenu';
+import { WorkspaceRoleDropdown } from './WorkspaceRoleDropdown';
 
 export type PrincipalTabKey = 'overview' | 'classes' | 'directory' | 'tasks';
 type ClassGradeFilter = 'all' | '1-2' | '3-4' | '5-6';
@@ -269,8 +269,6 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
   const [taskStatusFilter, setTaskStatusFilter] = useState<TaskStatusFilter>('all');
 
   // Menus & Modals
-  const [roleSwitchOpen, setRoleSwitchOpen] = useState(false);
-  const roleSwitchRef = useRef<HTMLDivElement>(null);
   const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
 
   const [classModalOpen, setClassModalOpen] = useState(false);
@@ -314,20 +312,6 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
     const t = setTimeout(() => setToastMsg(null), 3200);
     return () => clearTimeout(t);
   }, [toastMsg]);
-
-  useEffect(() => {
-    if (!roleSwitchOpen) return;
-    const handleOutside = (e: MouseEvent) => {
-      if (
-        roleSwitchRef.current &&
-        !roleSwitchRef.current.contains(e.target as Node)
-      ) {
-        setRoleSwitchOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, [roleSwitchOpen]);
 
   const activeSchool = useMemo(
     () => schools.find((s) => s.id === selectedSchoolId) || schools[0] || null,
@@ -1263,55 +1247,6 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
 
           {/* Right Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Role Switcher Badge ("នាយកសាលា" matching PDF Page 1) */}
-            <div ref={roleSwitchRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setRoleSwitchOpen((v) => !v)}
-                className="min-h-[36px] px-2.5 sm:px-3 rounded-xl border border-amber-300/90 dark:border-amber-700/80 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-              >
-                <span>នាយកសាលា</span>
-                <ChevronDown className="w-3.5 h-3.5 opacity-80" />
-              </button>
-
-              {roleSwitchOpen && (
-                <div className="absolute right-0 mt-1.5 w-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-1.5 z-50 space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => setRoleSwitchOpen(false)}
-                    className="w-full min-h-[40px] px-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 text-xs font-bold flex items-center justify-between cursor-pointer"
-                  >
-                    <span>ផ្ទាំងនាយកសាលា</span>
-                    <Check className="w-4 h-4 text-amber-600" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRoleSwitchOpen(false);
-                      onSwitchWorkspaceMode('teacher');
-                    }}
-                    className="w-full min-h-[40px] px-3 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-2 cursor-pointer"
-                  >
-                    <BookOpen className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                    <span>ប្តូរទៅផ្ទាំងគ្រូបង្រៀន</span>
-                  </button>
-                  {isSystemAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRoleSwitchOpen(false);
-                        onSwitchWorkspaceMode('admin');
-                      }}
-                      className="w-full min-h-[40px] px-3 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-2 cursor-pointer"
-                    >
-                      <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                      <span>បើកផ្ទាំង Admin</span>
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-
             <button
               type="button"
               onClick={() => void refreshSchoolData(activeSchool?.id, true)}
@@ -1346,14 +1281,16 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
               )}
             </button>
 
+            <WorkspaceRoleDropdown
+              workspaceMode="principal"
+              canOpenAdminPanel={isSystemAdmin}
+              onSelectMode={onSwitchWorkspaceMode}
+            />
+
             <UserProfileMenu
               user={user}
               hasToken={hasToken}
               autoSaveState={autoSaveState}
-              isAdmin={isAdmin}
-              canOpenAdminPanel={isSystemAdmin}
-              workspaceMode="principal"
-              onSwitchWorkspaceMode={onSwitchWorkspaceMode}
               onEditProfile={onEditProfile}
               onOpenSchoolInfo={onOpenSchoolInfo}
               onOpenAccountInfo={onOpenAccountSheets}
