@@ -647,42 +647,59 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
     students,
   ]);
 
-  // Overview card student-completion counts (student has >= 1 score entered in that exam scope)
+  // Overview card subject-completion counts (how many subjects have at least 1 score entered)
   const overviewCardStats = useMemo(() => {
-    const countStudentsWithAnyScore = (
+    const countEnteredSubjects = (
       subjectKeys: string[],
-      scoreMap: ScoreMap,
-      rubricMap: CompetencyRubricMap
+      scoreMap: ScoreMap
     ) => {
       if (students.length === 0) return 0;
       let count = 0;
-      for (const stu of students) {
-        const stuScores = scoreMap[stu.id];
-        const stuRubrics = rubricMap[stu.id];
-        const hasAny = subjectKeys.some((key) => {
-          const val = stuScores?.[key];
+      for (const key of subjectKeys) {
+        const hasAnyStudentScore = students.some((stu) => {
+          const val = scoreMap[stu.id]?.[key];
+          return typeof val === 'number' && !Number.isNaN(val);
+        });
+        if (hasAnyStudentScore) count++;
+      }
+      return count;
+    };
+
+    const hasAnyCompProgress = (
+      compKeys: string[],
+      scoreMap: ScoreMap,
+      rubricMap: CompetencyRubricMap
+    ) => {
+      if (students.length === 0) return false;
+      return students.some((stu) =>
+        compKeys.some((key) => {
+          const val = scoreMap[stu.id]?.[key];
           if (typeof val === 'number' && !Number.isNaN(val)) return true;
           if (key === 'comp_skills') {
             return (
-              evaluateCompetencyRubric('skills', stuRubrics?.skills, val).status !==
+              evaluateCompetencyRubric('skills', rubricMap[stu.id]?.skills, val).status !==
               'not_started'
             );
           }
           if (key === 'comp_attitude') {
             return (
-              evaluateCompetencyRubric('attitude', stuRubrics?.attitude, val).status !==
-              'not_started'
+              evaluateCompetencyRubric('attitude', rubricMap[stu.id]?.attitude, val)
+                .status !== 'not_started'
             );
           }
           return false;
-        });
-        if (hasAny) count++;
-      }
-      return count;
+        })
+      );
     };
 
-    const monthlyKeys = visibleMonthlySubjects.map((s) => s.key);
-    const semKeys = allVisibleSemesterSubjects.map((s) => s.key);
+    const monthlyAcademicKeys = visibleMonthlySubjects
+      .filter((s) => !COMPETENCY_SUBJECT_KEYS.has(s.key))
+      .map((s) => s.key);
+    const monthlyCompKeys = visibleMonthlySubjects
+      .filter((s) => COMPETENCY_SUBJECT_KEYS.has(s.key))
+      .map((s) => s.key);
+    const semExamKeys = visibleExamSubjects.map((s) => s.key);
+    const semCompKeys = visibleCompSubjects.map((s) => s.key);
 
     const sem1ActiveScores = settings.semester === 1 ? semesterScores : semester1Scores;
     const sem1ActiveRubrics =
@@ -691,31 +708,29 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
     const sem2ActiveRubrics =
       settings.semester === 2 ? semesterCompetencyRubrics : semester2CompetencyRubrics;
 
-    const monthlyEntered = countStudentsWithAnyScore(
-      monthlyKeys,
-      monthlyScores,
-      competencyRubrics
-    );
-    const sem1Entered = countStudentsWithAnyScore(
-      semKeys,
-      sem1ActiveScores,
-      sem1ActiveRubrics
-    );
-    const sem2Entered = countStudentsWithAnyScore(
-      semKeys,
-      sem2ActiveScores,
-      sem2ActiveRubrics
-    );
+    const monthlyEntered = countEnteredSubjects(monthlyAcademicKeys, monthlyScores);
+    const sem1Entered = countEnteredSubjects(semExamKeys, sem1ActiveScores);
+    const sem2Entered = countEnteredSubjects(semExamKeys, sem2ActiveScores);
 
     return {
       monthlyEntered,
+      monthlyHasAny:
+        monthlyEntered > 0 ||
+        hasAnyCompProgress(monthlyCompKeys, monthlyScores, competencyRubrics),
       sem1Entered,
+      sem1HasAny:
+        sem1Entered > 0 ||
+        hasAnyCompProgress(semCompKeys, sem1ActiveScores, sem1ActiveRubrics),
       sem2Entered,
+      sem2HasAny:
+        sem2Entered > 0 ||
+        hasAnyCompProgress(semCompKeys, sem2ActiveScores, sem2ActiveRubrics),
     };
   }, [
     students,
     visibleMonthlySubjects,
-    allVisibleSemesterSubjects,
+    visibleExamSubjects,
+    visibleCompSubjects,
     settings.semester,
     monthlyScores,
     competencyRubrics,
@@ -818,9 +833,13 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
   const ringOffset =
     ringCircumference * (1 - Math.min(100, Math.max(0, progressStats.pct)) / 100);
 
-  const getExamStatusLabel = (entered: number, total: number) => {
+  const getExamStatusLabel = (
+    entered: number,
+    total: number,
+    hasAny: boolean
+  ) => {
     if (total > 0 && entered >= total) return 'រួចរាល់';
-    if (entered > 0) return 'កំពុងដំណើរការ';
+    if (hasAny) return 'កំពុងដំណើរការ';
     return 'មិនទាន់ចាប់ផ្តើម';
   };
 
@@ -1147,10 +1166,11 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
       title: 'ប្រឡងប្រចាំខែ',
       subtitle: `ខែ${monthlyMonthLabel} ${activeMonthlyYear} · ${activeMonthlySubjectTitle}`,
       subjectInfo: `${visibleMonthlyAcademicCount} មុខវិជ្ជា${
-        hasVisibleMonthlyComp ? ' + សម្បទា' : ''
+        hasVisibleMonthlyComp ? ' + សម្បទាទាំង3' : ''
       }`,
       entered: overviewCardStats.monthlyEntered,
-      total: students.length,
+      total: visibleMonthlyAcademicCount,
+      hasAny: overviewCardStats.monthlyHasAny,
       gradientClass:
         'bg-gradient-to-br from-[#1d54d4] via-[#2674eb] to-[#41a4f6] shadow-lg shadow-blue-600/20',
       Icon: Calendar,
@@ -1167,7 +1187,8 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
         visibleCompSubjects.length > 0 ? ' + សម្បទាទាំង3' : ''
       }`,
       entered: overviewCardStats.sem1Entered,
-      total: students.length,
+      total: visibleExamSubjects.length,
+      hasAny: overviewCardStats.sem1HasAny,
       gradientClass:
         'bg-gradient-to-br from-[#0d6e55] via-[#10896b] to-[#28bd99] shadow-lg shadow-emerald-700/20',
       Icon: Award,
@@ -1185,7 +1206,8 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
         visibleCompSubjects.length > 0 ? ' + សម្បទាទាំង3' : ''
       }`,
       entered: overviewCardStats.sem2Entered,
-      total: students.length,
+      total: visibleExamSubjects.length,
+      hasAny: overviewCardStats.sem2HasAny,
       gradientClass:
         'bg-gradient-to-br from-[#b45309] via-[#e06a14] to-[#f7a022] shadow-lg shadow-orange-600/20',
       Icon: Award,
@@ -1230,8 +1252,12 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
                 card.total > 0
                   ? Math.min(100, Math.round((card.entered / card.total) * 100))
                   : 0;
-              const statusLabel = getExamStatusLabel(card.entered, card.total);
-              const isStarted = card.entered > 0;
+              const statusLabel = getExamStatusLabel(
+                card.entered,
+                card.total,
+                card.hasAny
+              );
+              const isStarted = card.hasAny;
               return (
                 <button
                   key={card.id}

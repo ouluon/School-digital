@@ -566,6 +566,11 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
   const [scoreScope, setScoreScope] = useState<ScoreScopeMode>('monthly');
   const [scoresViewMode, setScoresViewMode] = useState<ScoreViewMode>('overview');
+  useEffect(() => {
+    if (activeTab !== 'scores') {
+      setScoresViewMode('overview');
+    }
+  }, [activeTab]);
   const [scoresPrefs, setScoresPrefs] = useState<ScoresSelectionPrefs>(() =>
     loadScoresSelectionPrefs(initialCachedUid)
   );
@@ -3885,7 +3890,10 @@ export default function App() {
 
               <button
                 type="button"
-                onClick={() => setActiveTab('scores')}
+                onClick={() => {
+                  setScoresViewMode('overview');
+                  setActiveTab('scores');
+                }}
                 aria-current={activeTab === 'scores' ? 'page' : undefined}
                 className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-3 text-sm transition-all duration-150 whitespace-nowrap cursor-pointer text-left ${
                   activeTab === 'scores'
@@ -4503,7 +4511,10 @@ export default function App() {
 
         <button
           type="button"
-          onClick={() => setActiveTab('scores')}
+          onClick={() => {
+            setScoresViewMode('overview');
+            setActiveTab('scores');
+          }}
           className={`h-12 mx-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
             activeTab === 'scores'
               ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/60 shadow-[inset_0_0_0_1px_rgba(16,185,129,0.2)] dark:shadow-[inset_0_0_0_1px_rgba(52,211,153,0.3)]'
