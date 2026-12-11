@@ -742,6 +742,81 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
     semester2CompetencyRubrics,
   ]);
 
+  const recentEntryItems = useMemo(() => {
+    type EntryItem = {
+      groupKey: string;
+      subjectKey: string;
+      label: string;
+      entered: number;
+      total: number;
+    };
+    const allAcademic: EntryItem[] = [];
+    for (const grp of visibleMonthlyGroups) {
+      if (grp.isCompetencyGroup) continue;
+      for (const sub of grp.subjects) {
+        let entered = 0;
+        for (const stu of students) {
+          const val = monthlyScores[stu.id]?.[sub.key];
+          if (typeof val === 'number' && !Number.isNaN(val)) {
+            entered++;
+          }
+        }
+        const label =
+          grp.subjects.length > 1 || !grp.standalone
+            ? `${grp.label} > ${sub.label}`
+            : grp.label;
+        allAcademic.push({
+          groupKey: grp.key,
+          subjectKey: sub.key,
+          label,
+          entered,
+          total: students.length,
+        });
+      }
+    }
+
+    const activeKey = activeMonthlySubject.key;
+    const withScores = allAcademic.filter((item) => item.entered > 0);
+    const selected: EntryItem[] = [];
+    const seen = new Set<string>();
+
+    const addItem = (item: EntryItem | undefined) => {
+      if (!item || seen.has(item.subjectKey)) return;
+      seen.add(item.subjectKey);
+      selected.push(item);
+    };
+
+    const activeItem = allAcademic.find((item) => item.subjectKey === activeKey);
+    if (activeItem && activeItem.entered > 0) {
+      addItem(activeItem);
+    }
+
+    for (const item of withScores) {
+      if (selected.length >= 4) break;
+      addItem(item);
+    }
+
+    if (selected.length < 4 && activeItem) {
+      addItem(activeItem);
+    }
+    if (selected.length < 4) {
+      const representedGroups = new Set(selected.map((s) => s.groupKey));
+      for (const item of allAcademic) {
+        if (selected.length >= 4) break;
+        if (!representedGroups.has(item.groupKey)) {
+          representedGroups.add(item.groupKey);
+          addItem(item);
+        }
+      }
+    }
+    for (const item of allAcademic) {
+      if (selected.length >= 4) break;
+      addItem(item);
+    }
+
+    return selected.slice(0, 4);
+  }, [visibleMonthlyGroups, students, monthlyScores, activeMonthlySubject.key]);
+
   const rawClassName = settings.className?.trim() || '';
   const classDisplayLabel = rawClassName
     ? rawClassName.startsWith('ថ្នាក់')
@@ -1229,8 +1304,8 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
   return (
     <div className="w-full min-w-0 space-y-4">
       {viewMode === 'overview' ? (
-        <div className="space-y-4">
-          {/* Mobile Page Heading matching screenshot */}
+        <div className="space-y-4 lg:space-y-5">
+          {/* Mobile Page Heading matching mobile screenshot */}
           <div className="lg:hidden space-y-0.5 px-0.5">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-snug">
               ស្រង់ពិន្ទុ
@@ -1240,12 +1315,22 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
             </p>
           </div>
 
-          <p className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 px-0.5">
+          <p className="lg:hidden text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 px-0.5">
             ជ្រើសរើសប្រភេទប្រឡង ដើម្បីចាប់ផ្តើមបញ្ចូលពិន្ទុ
           </p>
 
+          {/* Desktop Overview Heading matching desktop screenshot */}
+          <div className="hidden lg:block space-y-1 px-0.5">
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-snug">
+              ស្រង់ពិន្ទុ
+            </h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {classDisplayLabel} · ជ្រើសរើសប្រភេទប្រឡង ដើម្បីចាប់ផ្តើមបញ្ចូលពិន្ទុ
+            </p>
+          </div>
+
           {/* 3 Vibrant Exam Cards */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 sm:gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 lg:gap-5">
             {overviewCards.map((card) => {
               const IconComp = card.Icon;
               const pct =
@@ -1263,62 +1348,185 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
                   key={card.id}
                   type="button"
                   onClick={card.onClick}
-                  className={`group w-full text-left rounded-3xl p-4 sm:p-5 text-white flex flex-col justify-between gap-4 transition-all hover:brightness-[1.03] active:scale-[0.99] cursor-pointer ${card.gradientClass}`}
+                  className={`group w-full text-left rounded-3xl p-4 sm:p-5 lg:p-6 lg:min-h-[214px] text-white relative overflow-hidden flex flex-col justify-between transition-all hover:brightness-[1.03] active:scale-[0.99] cursor-pointer ${card.gradientClass}`}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-12 h-12 rounded-2xl bg-white/18 border border-white/25 flex items-center justify-center shrink-0 backdrop-blur-xs">
-                        <IconComp className="w-6 h-6 text-white" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-lg sm:text-xl font-bold leading-snug truncate">
-                          {card.title}
-                        </div>
-                        <div className="text-xs text-white/90 mt-0.5 truncate">
-                          {card.subtitle}
-                        </div>
-                      </div>
-                    </div>
+                  {/* Subtle decorative top-right radial arc on desktop */}
+                  <span
+                    aria-hidden="true"
+                    className="hidden lg:block pointer-events-none absolute -top-12 -right-10 w-44 h-44 rounded-full bg-white/10"
+                  />
 
-                    <span className="w-9 h-9 rounded-full bg-white text-slate-900 flex items-center justify-center shrink-0 shadow-sm transition-transform group-hover:translate-x-0.5">
-                      <ChevronRight className="w-4.5 h-4.5" />
-                    </span>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
-                            isStarted
-                              ? 'bg-white text-emerald-700 shadow-xs'
-                              : 'bg-white/20 text-white border border-white/20'
-                          }`}
-                        >
-                          {statusLabel}
-                        </span>
-                        <span className="text-xs font-medium text-white/95 truncate">
-                          {card.subjectInfo}
-                        </span>
+                  {/* Mobile Card Layout (< lg) */}
+                  <div className="lg:hidden flex flex-col justify-between gap-4 w-full">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="w-12 h-12 rounded-2xl bg-white/18 border border-white/25 flex items-center justify-center shrink-0 backdrop-blur-xs">
+                          <IconComp className="w-6 h-6 text-white" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-lg sm:text-xl font-bold leading-snug truncate">
+                            {card.title}
+                          </div>
+                          <div className="text-xs text-white/90 mt-0.5 truncate">
+                            {card.subtitle}
+                          </div>
+                        </div>
                       </div>
-                      <span className="text-sm font-bold font-mono-num tabular-nums text-white shrink-0">
-                        {card.entered}/{card.total}
+
+                      <span className="w-9 h-9 rounded-full bg-white text-slate-900 flex items-center justify-center shrink-0 shadow-sm transition-transform group-hover:translate-x-0.5">
+                        <ChevronRight className="w-4.5 h-4.5" />
                       </span>
                     </div>
 
-                    <div className="relative h-1.5 w-full rounded-full bg-white/25">
-                      <div
-                        className="h-full rounded-full bg-white transition-all duration-300 relative"
-                        style={{ width: `${pct}%` }}
-                      >
-                        <span className="absolute -right-0.5 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-white shadow-xs" />
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
+                              isStarted
+                                ? 'bg-white text-emerald-700 shadow-xs'
+                                : 'bg-white/20 text-white border border-white/20'
+                            }`}
+                          >
+                            {statusLabel}
+                          </span>
+                          <span className="text-xs font-medium text-white/95 truncate">
+                            {card.subjectInfo}
+                          </span>
+                        </div>
+                        <span className="text-sm font-bold font-mono-num tabular-nums text-white shrink-0">
+                          {card.entered}/{card.total}
+                        </span>
                       </div>
+
+                      <div className="relative h-1.5 w-full rounded-full bg-white/25">
+                        <div
+                          className="h-full rounded-full bg-white transition-all duration-300 relative"
+                          style={{ width: `${pct}%` }}
+                        >
+                          <span className="absolute -right-0.5 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-white shadow-xs" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Desktop Card Layout (lg+) matching desktop screenshot */}
+                  <div className="hidden lg:flex flex-col justify-between gap-5 h-full w-full relative z-10">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="w-12 h-12 rounded-2xl bg-white/18 border border-white/25 flex items-center justify-center shrink-0 backdrop-blur-xs">
+                        <IconComp className="w-6 h-6 text-white" />
+                      </div>
+                      <span
+                        className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold shrink-0 ${
+                          isStarted
+                            ? 'bg-white/95 text-emerald-700 shadow-xs'
+                            : 'bg-white/20 text-white border border-white/25'
+                        }`}
+                      >
+                        {statusLabel}
+                      </span>
+                    </div>
+
+                    <div className="min-w-0">
+                      <div className="text-[22px] font-bold leading-snug truncate">
+                        {card.title}
+                      </div>
+                      <div className="text-xs text-white/90 mt-1 truncate">
+                        {card.subtitle}
+                      </div>
+                    </div>
+
+                    <div className="flex items-end justify-between gap-4 pt-1">
+                      <div className="flex-1 min-w-0 space-y-2">
+                        <div className="flex items-center justify-between gap-2 text-xs text-white/95">
+                          <span className="font-medium truncate">
+                            {card.subjectInfo}
+                          </span>
+                          <span className="font-bold font-mono-num tabular-nums shrink-0">
+                            {card.entered}/{card.total}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-white/25 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-white transition-all duration-300"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <span className="inline-flex items-center gap-1 bg-white group-hover:bg-slate-50 text-slate-900 font-bold text-xs px-3.5 py-2.5 rounded-xl shadow-sm transition-colors whitespace-nowrap shrink-0">
+                        <span>បញ្ចូលពិន្ទុ</span>
+                        <ChevronRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                      </span>
                     </div>
                   </div>
                 </button>
               );
             })}
           </div>
+
+          {/* Desktop Recent Subject Entries Card ("ការបញ្ចូលចុងក្រោយ") */}
+          {recentEntryItems.length > 0 && (
+            <div className="hidden lg:block surface-card rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  ការបញ្ចូលចុងក្រោយ
+                </h3>
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  ប្រចាំខែ · ខែ{monthlyMonthLabel} {activeMonthlyYear}
+                </span>
+              </div>
+
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {recentEntryItems.map((item) => {
+                  const pct =
+                    item.total > 0
+                      ? Math.min(100, Math.round((item.entered / item.total) * 100))
+                      : 0;
+                  const isComplete = item.total > 0 && item.entered >= item.total;
+                  return (
+                    <button
+                      key={item.subjectKey}
+                      type="button"
+                      onClick={() => {
+                        setSelectedMonthlyGroupKey(item.groupKey);
+                        setSelectedMonthlySubjectKey(item.subjectKey);
+                        onChangeScopeMode('monthly');
+                        setEntryMode('bySubject');
+                        setViewMode('detail');
+                      }}
+                      className="w-full px-5 py-3.5 grid grid-cols-[minmax(200px,280px)_minmax(0,1fr)_auto] items-center gap-5 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors cursor-pointer group"
+                    >
+                      <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
+                        {item.label}
+                      </span>
+
+                      <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            isComplete
+                              ? 'bg-emerald-600 dark:bg-emerald-500'
+                              : 'bg-blue-600 dark:bg-blue-500'
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-6 shrink-0">
+                        <span className="text-xs font-bold font-mono-num tabular-nums text-slate-900 dark:text-slate-100 min-w-[42px] text-right">
+                          {item.entered}/{item.total}
+                        </span>
+                        <span className="text-xs font-bold text-blue-600 dark:text-blue-400 group-hover:text-blue-700 dark:group-hover:text-blue-300 inline-flex items-center gap-0.5 whitespace-nowrap">
+                          <span>បន្ត</span>
+                          <ChevronRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Annual Average Auto-Calculation Info Box */}
           <div className="rounded-2xl bg-blue-50/90 dark:bg-blue-950/35 border border-blue-200/75 dark:border-blue-800/60 px-4 py-3 flex items-start gap-2.5 text-xs sm:text-sm text-blue-900 dark:text-blue-200">
