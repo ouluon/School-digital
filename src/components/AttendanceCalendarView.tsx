@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { User } from 'firebase/auth';
 import {
   AlertCircle,
@@ -9,6 +10,7 @@ import {
   Lock,
   Plus,
   Trash2,
+  X,
 } from 'lucide-react';
 import { KHMER_MONTHS } from '../types/gradebook';
 import {
@@ -129,6 +131,17 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
       mounted = false;
     };
   }, [calYear]);
+
+  useEffect(() => {
+    if (!showAddForm) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSavingCustom) {
+        setShowAddForm(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showAddForm, isSavingCustom]);
 
   const holidaysForCalYear = useMemo(
     () =>
@@ -649,7 +662,10 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
             type="button"
             onClick={() => {
               onClearCustomError?.();
-              setShowAddForm((prev) => !prev);
+              const nextDate = buildHolidayDateKey(activeYear, activeMonth, activeDay);
+              setStartDate(nextDate);
+              setEndDate(nextDate);
+              setShowAddForm(true);
             }}
             className="w-full min-h-[44px] rounded-xl bg-[#0c2352] hover:bg-[#12316e] dark:bg-[#163b82] dark:hover:bg-[#1e4aa1] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors active:scale-[0.99] cursor-pointer"
           >
@@ -657,7 +673,7 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
             <span>បន្ថែមថ្ងៃឈប់សម្រាក</span>
           </button>
 
-          {customError && (
+          {!showAddForm && customError && (
             <div
               role="alert"
               className="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/60 px-3 py-2 text-xs font-medium text-rose-900 dark:text-rose-200 flex items-start justify-between gap-2"
@@ -670,164 +686,236 @@ export const AttendanceCalendarView: React.FC<AttendanceCalendarViewProps> = ({
                 <button
                   type="button"
                   onClick={onClearCustomError}
-                  className="text-xs underline shrink-0"
+                  className="text-xs underline shrink-0 cursor-pointer"
                 >
                   បិទ
                 </button>
               )}
             </div>
           )}
-
-          {showAddForm && !user && (
-            <div className="rounded-xl border border-blue-200 dark:border-blue-800/70 bg-white dark:bg-slate-900 p-3 space-y-2.5">
-              <div className="flex items-start gap-2">
-                <Lock className="w-4 h-4 text-blue-700 dark:text-blue-400 shrink-0 mt-0.5" />
-                <div className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                  សូមចូល ឬបង្កើតគណនីជាមុនសិន ដើម្បីកត់ត្រាថ្ងៃឈប់សម្រាកផ្ទាល់ខ្លួនរបស់អ្នក។
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onSignIn}
-                  disabled={isLoggingIn}
-                  className="btn-primary min-h-[38px] px-4 rounded-xl text-xs font-semibold cursor-pointer"
-                >
-                  {isLoggingIn ? 'កំពុងភ្ជាប់...' : 'ចូល / បង្កើតគណនី'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowAddForm(false)}
-                  className="btn-secondary min-h-[38px] px-3 rounded-xl text-xs font-semibold cursor-pointer"
-                >
-                  បិទ
-                </button>
-              </div>
-            </div>
-          )}
-
-          {showAddForm && user && !user.emailVerified && (
-            <div className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/50 p-3 text-xs text-amber-950 dark:text-amber-200 space-y-1">
-              <div className="font-bold">
-                សូមបញ្ជាក់អ៊ីមែល ({user.email}) ជាមុនសិន
-              </div>
-              <p className="leading-relaxed">
-                ដើម្បីរក្សាទុកថ្ងៃឈប់សម្រាកផ្ទាល់ខ្លួនលើ Cloud សូមបើកតំណបញ្ជាក់ក្នុងអ៊ីមែលរបស់អ្នក។
-              </p>
-            </div>
-          )}
-
-          {showAddForm && user && user.emailVerified && (
-            <form
-              onSubmit={handleSubmitCustom}
-              className="rounded-xl border border-orange-200 dark:border-orange-800/70 bg-white dark:bg-slate-900 p-3.5 space-y-3"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
-                  បន្ថែមថ្ងៃឈប់ផ្ទាល់ខ្លួន
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowAddForm(false)}
-                  className="text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                >
-                  បិទ
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300">
-                <UserAvatar user={user} sizeClass="w-5 h-5" textClass="text-[10px]" />
-                <span className="truncate">
-                  គណនី៖ <strong className="text-slate-900 dark:text-slate-100">{user.email || user.displayName}</strong>
-                </span>
-              </div>
-
-              <div className={`grid grid-cols-1 ${isSidebar ? '' : 'sm:grid-cols-2'} gap-2.5`}>
-                <label className="block space-y-1">
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    ចាប់ពីថ្ងៃទី
-                  </span>
-                  <input
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => {
-                      setStartDate(e.target.value);
-                      if (!endDate || e.target.value > endDate) {
-                        setEndDate(e.target.value);
-                      }
-                    }}
-                    required
-                    disabled={isSavingCustom}
-                    className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm font-mono-num text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0c2352]"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    ដល់ថ្ងៃទី (បើឈប់ច្រើនថ្ងៃ)
-                  </span>
-                  <input
-                    type="date"
-                    value={endDate}
-                    min={startDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    disabled={isSavingCustom}
-                    className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm font-mono-num text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0c2352]"
-                  />
-                </label>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block space-y-1">
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    មូលហេតុ ឬឈ្មោះថ្ងៃឈប់សម្រាក
-                  </span>
-                  <input
-                    type="text"
-                    value={title}
-                    maxLength={MAX_CUSTOM_HOLIDAY_TITLE_LENGTH}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="ឧ. វិស្សមកាលតូច, ប្រជុំគណៈគ្រប់គ្រង..."
-                    required
-                    disabled={isSavingCustom}
-                    className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0c2352]"
-                  />
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {QUICK_OFF_DAY_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      disabled={isSavingCustom}
-                      onClick={() => setTitle(preset)}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:border-[#0c2352]/40 transition-colors cursor-pointer"
-                    >
-                      + {preset}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={isSavingCustom}
-                  onClick={() => setShowAddForm(false)}
-                  className="btn-secondary flex-1 min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer"
-                >
-                  បោះបង់
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSavingCustom}
-                  className="flex-1 min-h-[40px] rounded-xl bg-[#0c2352] hover:bg-[#12316e] text-white text-xs font-bold disabled:opacity-60 transition-colors cursor-pointer"
-                >
-                  {isSavingCustom ? 'កំពុងរក្សាទុក...' : 'រក្សាទុកថ្ងៃឈប់'}
-                </button>
-              </div>
-            </form>
-          )}
         </div>
       </div>
+
+      {/* Add Custom Holiday Popup Modal */}
+      {showAddForm &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 backdrop-blur-xs p-0 sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-custom-holiday-modal-title"
+            onClick={() => {
+              if (!isSavingCustom) setShowAddForm(false);
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full sm:max-w-md max-h-[90vh] flex flex-col bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden"
+            >
+              <div className="sm:hidden w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mt-3 shrink-0" />
+
+              <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-950/60 border border-orange-200/80 dark:border-orange-800/70 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+                    <CalendarDays className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3
+                      id="add-custom-holiday-modal-title"
+                      className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate"
+                    >
+                      បន្ថែមថ្ងៃឈប់សម្រាក
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                      កំណត់ថ្ងៃឈប់ផ្ទាល់ខ្លួនក្នុងប្រតិទិនវត្តមាន
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isSavingCustom}
+                  onClick={() => setShowAddForm(false)}
+                  aria-label="បិទផ្ទាំងបន្ថែមថ្ងៃឈប់សម្រាក"
+                  className="min-w-[36px] min-h-[36px] -mr-1 flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="overflow-y-auto p-4 sm:p-5 space-y-3.5 flex-1">
+                {customError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/60 px-3 py-2 text-xs font-medium text-rose-900 dark:text-rose-200 flex items-start justify-between gap-2"
+                  >
+                    <div className="flex items-start gap-2 min-w-0">
+                      <AlertCircle className="w-4 h-4 text-rose-700 dark:text-rose-400 shrink-0 mt-0.5" />
+                      <span>{customError}</span>
+                    </div>
+                    {onClearCustomError && (
+                      <button
+                        type="button"
+                        onClick={onClearCustomError}
+                        className="text-xs underline shrink-0 cursor-pointer"
+                      >
+                        បិទ
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {!user && (
+                  <div className="space-y-3">
+                    <div className="rounded-xl border border-blue-200 dark:border-blue-800/70 bg-blue-50/70 dark:bg-blue-950/40 p-3.5 flex items-start gap-2.5">
+                      <Lock className="w-4 h-4 text-blue-700 dark:text-blue-400 shrink-0 mt-0.5" />
+                      <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                        សូមចូល ឬបង្កើតគណនីជាមុនសិន ដើម្បីកត់ត្រាថ្ងៃឈប់សម្រាកផ្ទាល់ខ្លួនរបស់អ្នក។
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setShowAddForm(false)}
+                        className="btn-secondary flex-1 min-h-[42px] rounded-xl text-xs sm:text-sm font-semibold cursor-pointer"
+                      >
+                        បិទ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onSignIn}
+                        disabled={isLoggingIn}
+                        className="btn-primary flex-1 min-h-[42px] px-4 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer"
+                      >
+                        {isLoggingIn ? 'កំពុងភ្ជាប់...' : 'ចូល / បង្កើតគណនី'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {user && !user.emailVerified && (
+                  <div className="space-y-3">
+                    <div className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/50 p-3.5 text-xs sm:text-sm text-amber-950 dark:text-amber-200 space-y-1">
+                      <div className="font-bold">
+                        សូមបញ្ជាក់អ៊ីមែល ({user.email}) ជាមុនសិន
+                      </div>
+                      <p className="leading-relaxed">
+                        ដើម្បីរក្សាទុកថ្ងៃឈប់សម្រាកផ្ទាល់ខ្លួនលើ Cloud សូមបើកតំណបញ្ជាក់ក្នុងអ៊ីមែលរបស់អ្នក។
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowAddForm(false)}
+                      className="btn-secondary w-full min-h-[42px] rounded-xl text-xs sm:text-sm font-semibold cursor-pointer"
+                    >
+                      បិទ
+                    </button>
+                  </div>
+                )}
+
+                {user && user.emailVerified && (
+                  <form onSubmit={handleSubmitCustom} className="space-y-3.5">
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300">
+                      <UserAvatar user={user} sizeClass="w-5 h-5" textClass="text-[10px]" />
+                      <span className="truncate">
+                        គណនី៖{' '}
+                        <strong className="text-slate-900 dark:text-slate-100">
+                          {user.email || user.displayName}
+                        </strong>
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <label className="block space-y-1">
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          ចាប់ពីថ្ងៃទី
+                        </span>
+                        <input
+                          type="date"
+                          value={startDate}
+                          onChange={(e) => {
+                            setStartDate(e.target.value);
+                            if (!endDate || e.target.value > endDate) {
+                              setEndDate(e.target.value);
+                            }
+                          }}
+                          required
+                          disabled={isSavingCustom}
+                          className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm font-mono-num text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0c2352]"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          ដល់ថ្ងៃទី (បើឈប់ច្រើនថ្ងៃ)
+                        </span>
+                        <input
+                          type="date"
+                          value={endDate}
+                          min={startDate}
+                          onChange={(e) => setEndDate(e.target.value)}
+                          disabled={isSavingCustom}
+                          className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm font-mono-num text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0c2352]"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="block space-y-1">
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          មូលហេតុ ឬឈ្មោះថ្ងៃឈប់សម្រាក
+                        </span>
+                        <input
+                          type="text"
+                          value={title}
+                          maxLength={MAX_CUSTOM_HOLIDAY_TITLE_LENGTH}
+                          onChange={(e) => setTitle(e.target.value)}
+                          placeholder="ឧ. វិស្សមកាលតូច, ប្រជុំគណៈគ្រប់គ្រង..."
+                          required
+                          disabled={isSavingCustom}
+                          autoFocus
+                          className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0c2352]"
+                        />
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {QUICK_OFF_DAY_PRESETS.map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            disabled={isSavingCustom}
+                            onClick={() => setTitle(preset)}
+                            className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:border-[#0c2352]/40 transition-colors cursor-pointer"
+                          >
+                            + {preset}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={isSavingCustom}
+                        onClick={() => setShowAddForm(false)}
+                        className="btn-secondary flex-1 min-h-[42px] rounded-xl text-xs sm:text-sm font-semibold cursor-pointer"
+                      >
+                        បោះបង់
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSavingCustom}
+                        className="flex-1 min-h-[42px] rounded-xl bg-[#0c2352] hover:bg-[#12316e] dark:bg-[#163b82] dark:hover:bg-[#1e4aa1] text-white text-xs sm:text-sm font-bold disabled:opacity-60 transition-colors cursor-pointer"
+                      >
+                        {isSavingCustom ? 'កំពុងរក្សាទុក...' : 'រក្សាទុកថ្ងៃឈប់'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Holidays List for Displayed Month (Single Consolidated Card) */}
       <div className="surface-card rounded-2xl overflow-hidden">
