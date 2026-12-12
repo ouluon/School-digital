@@ -100,6 +100,7 @@ import {
 import { StudentAvatar } from './StudentAvatar';
 import { UserProfileMenu } from './UserProfileMenu';
 import { WorkspaceRoleDropdown } from './WorkspaceRoleDropdown';
+import { AppFooter } from './AppFooter';
 
 export type PrincipalTabKey = 'overview' | 'classes' | 'directory' | 'tasks';
 type ClassGradeFilter = 'all' | '1-2' | '3-4' | '5-6';
@@ -1434,7 +1435,8 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
         </aside>
 
         {/* Main Content Canvas */}
-        <main className="flex-1 min-w-0 px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
+        <div className="flex-1 min-w-0 flex flex-col">
+          <main className="w-full min-w-0 px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
           <div className="max-w-4xl mx-auto space-y-5">
             {toastMsg && (
               <div className="fixed top-16 right-4 z-50 px-4 py-3 rounded-2xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-semibold shadow-xl border border-slate-700 flex items-center gap-2">
@@ -2885,7 +2887,9 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
               </>
             )}
           </div>
-        </main>
+          </main>
+          <AppFooter />
+        </div>
       </div>
 
       {/* Mobile Fixed Bottom Navigation (matches PDF 4 tabs) */}

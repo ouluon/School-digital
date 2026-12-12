@@ -135,6 +135,7 @@ import { SchoolClassInfoModal } from './components/SchoolClassInfoModal';
 import { NotificationBell } from './components/NotificationBell';
 import { UserProfileMenu } from './components/UserProfileMenu';
 import { WorkspaceRoleDropdown } from './components/WorkspaceRoleDropdown';
+import { AppFooter } from './components/AppFooter';
 import { ConfirmSyncModal, PendingSyncSummary } from './components/ConfirmSyncModal';
 import { ShareExcelModal } from './components/ShareExcelModal';
 import {
@@ -3958,7 +3959,7 @@ export default function App() {
         {/* Right Workspace Column */}
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Main Content Container */}
-          <main className="w-full min-w-0 max-w-[1400px] mx-auto px-3.5 sm:px-6 lg:px-6 pt-4 lg:pt-5 space-y-4">
+          <main className="w-full min-w-0 max-w-[1400px] mx-auto px-3.5 sm:px-6 lg:px-6 pt-4 lg:pt-5 pb-4 lg:pb-8 space-y-4">
         {/* Dynamic Page Heading (Mobile & Tablet only — Desktop shows title in Top Bar; ScoresTab owns its own mobile header) */}
         {activeTab !== 'scores' && (
           <div className="lg:hidden flex items-center justify-between gap-2.5 sm:gap-3 px-1 min-w-0">
@@ -4407,58 +4408,7 @@ export default function App() {
         )}
           </main>
 
-          {/* Developer Credit Footer */}
-          <footer className="max-w-7xl w-full min-w-0 mx-auto px-3.5 sm:px-6 lg:px-8 mt-auto pt-6 lg:pb-6">
-            <div className="surface-card rounded-2xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
-              <div className="text-xs text-slate-600 dark:text-slate-400 text-center sm:text-left">
-                <span className="font-mono-num font-semibold text-slate-800 dark:text-slate-200">© 2026</span>{' '}
-                <span className="font-bold text-slate-900 dark:text-slate-100">OU Luon</span>
-                <span className="mx-1.5 text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
-                <span>School Digital</span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <a
-                  href="https://www.facebook.com/OuLuon"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Facebook OU Luon"
-                  title="Facebook"
-                  className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[#1877F2] hover:bg-[#1877F2]/10 hover:border-[#1877F2]/40 active:scale-95 transition-all flex items-center justify-center shadow-xs"
-                >
-                  <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M22.675 0h-21.35C.595 0 0 .593 0 1.326v21.348C0 23.407.595 24 1.325 24H12.82v-9.294H9.692v-3.622h3.128V8.413c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.796.715-1.796 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116C23.405 24 24 23.407 24 22.674V1.326C24 .593 23.405 0 22.675 0z" />
-                  </svg>
-                </a>
-
-                <a
-                  href="https://www.youtube.com/@shorts_tech_IT"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="YouTube @shorts_tech_IT"
-                  title="YouTube"
-                  className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[#FF0000] hover:bg-[#FF0000]/10 hover:border-[#FF0000]/40 active:scale-95 transition-all flex items-center justify-center shadow-xs"
-                >
-                  <svg className="w-4.5 h-4.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
-                  </svg>
-                </a>
-
-                <a
-                  href="https://t.me/OuLuon"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Telegram OU Luon"
-                  title="Telegram"
-                  className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[#229ED9] hover:bg-[#229ED9]/10 hover:border-[#229ED9]/40 active:scale-95 transition-all flex items-center justify-center shadow-xs"
-                >
-                  <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M20.665 3.717l-17.73 6.837c-1.21.486-1.203 1.161-.222 1.462l4.552 1.42 10.532-6.645c.498-.303.953-.14.579.192l-8.533 7.701h-.002l.002.001-.314 4.692c.46 0 .663-.211.921-.46l2.211-2.15 4.599 3.397c.848.467 1.457.227 1.668-.785l3.019-14.228c.309-1.239-.473-1.8-1.282-1.434z" />
-                  </svg>
-                </a>
-              </div>
-            </div>
-          </footer>
+          <AppFooter />
         </div>
       </div>
 

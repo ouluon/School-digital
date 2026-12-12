@@ -70,6 +70,7 @@ import { ThemeMode } from '../utils/theme';
 import { NotificationBell } from './NotificationBell';
 import { UserProfileMenu } from './UserProfileMenu';
 import { WorkspaceRoleDropdown } from './WorkspaceRoleDropdown';
+import { AppFooter } from './AppFooter';
 
 type AdminTab = 'overview' | 'teachers' | 'schools' | 'security';
 type TeacherFilter = 'all' | 'active' | 'pending' | 'disabled';
@@ -1023,7 +1024,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </aside>
 
         {/* Main Content */}
-        <main className="flex-1 min-w-0 max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 space-y-5">
+        <div className="flex-1 min-w-0 flex flex-col">
+          <main className="w-full min-w-0 max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 space-y-5">
           {errorMsg && (
             <div
               role="alert"
@@ -2073,7 +2075,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               )}
             </>
           )}
-        </main>
+          </main>
+          <AppFooter />
+        </div>
       </div>
 
       {/* Mobile Bottom Navigation */}
