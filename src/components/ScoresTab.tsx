@@ -1698,10 +1698,16 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
 
           {/* Desktop Top Control Bar (lg+): Horizontal pickers + segmented mode tabs */}
           <div className="hidden lg:flex items-end justify-between gap-4 surface-card rounded-2xl px-4 py-3.5">
-            <div className="flex items-end gap-3 min-w-0 flex-1">
+            <div
+              className={
+                entryMode === 'bySubject'
+                  ? 'grid grid-cols-2 gap-3 min-w-0 flex-1 max-w-[680px]'
+                  : 'w-full max-w-[334px]'
+              }
+            >
               {/* Month Picker */}
-              <div className="min-w-[220px] max-w-[310px]">
-                <div className="text-[11px] font-medium text-slate-400 dark:text-slate-500 mb-1">
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium text-slate-400 dark:text-slate-500 mb-1 truncate">
                   {scopeMode === 'monthly'
                     ? 'ជ្រើសរើសខែ'
                     : `ខែគិតមធ្យមសម្រាប់${semesterShortLabel}`}
@@ -1772,8 +1778,8 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
 
               {/* Subject Picker (shown in bySubject mode) */}
               {entryMode === 'bySubject' && (
-                <div className="min-w-[260px] max-w-[380px] flex-1">
-                  <div className="text-[11px] font-medium text-slate-400 dark:text-slate-500 mb-1">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium text-slate-400 dark:text-slate-500 mb-1 truncate">
                     ជ្រើសរើសមុខវិជ្ជា
                   </div>
                   <button
