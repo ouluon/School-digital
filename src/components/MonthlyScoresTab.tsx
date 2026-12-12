@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ChevronRight,
+  Cloud,
   Eye,
   EyeOff,
+  Loader2,
   Pencil,
   RotateCcw,
   Search,
@@ -66,6 +68,7 @@ interface MonthlyScoresTabProps {
   onSelectSubjectKey?: (subjectKey: string) => void;
   openManageColumnsRequest?: number;
   openEditLabelsRequest?: number;
+  autoSaveState?: 'idle' | 'saving' | 'saved_local' | 'saved_cloud' | 'synced_sheet';
 }
 
 export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
@@ -91,12 +94,14 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
   onSelectSubjectKey,
   openManageColumnsRequest = 0,
   openEditLabelsRequest = 0,
+  autoSaveState = 'saved_cloud',
 }) => {
   const [internalEntryMode, setInternalEntryMode] = useState<'bySubject' | 'byStudent' | 'sheet'>('bySubject');
   const [internalGroupKey, setInternalGroupKey] = useState<string>(MONTHLY_SUBJECT_GROUPS[0].key);
   const [internalSubjectKey, setInternalSubjectKey] = useState<string>(
     MONTHLY_SUBJECT_GROUPS[0].subjects[0].key
   );
+  const desktopScoreInputsRef = useRef<Record<string, HTMLInputElement | null>>({});
   const entryMode = controlledEntryMode ?? internalEntryMode;
   const setEntryMode = setInternalEntryMode;
   const selectedGroupKey = controlledGroupKey ?? internalGroupKey;
@@ -633,171 +638,430 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
           </div>
           )}
 
-          {/* Search */}
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ស្វែងរកឈ្មោះសិស្ស..."
-              className="w-full min-h-[46px] pl-10 pr-4 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white/95 dark:bg-slate-900/90 shadow-xs text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600"
-            />
-          </div>
-
-          {/* Fast Score List */}
-          {students.length === 0 ? (
-            <div className="surface-card rounded-2xl p-8 text-center space-y-1.5">
-              <div className="text-base font-bold text-slate-700 dark:text-slate-200">
-                មិនទាន់មានទិន្នន័យសិស្ស
-              </div>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                សូមចូលទៅផ្ទាំង «ព័ត៌មានសិស្ស» ដើម្បីបន្ថែមឈ្មោះសិស្ស។
-              </p>
+          {/* Mobile Score List (< lg) */}
+          <div className="lg:hidden space-y-3.5">
+            {/* Search */}
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="ស្វែងរកឈ្មោះសិស្ស..."
+                className="w-full min-h-[46px] pl-10 pr-4 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white/95 dark:bg-slate-900/90 shadow-xs text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
             </div>
-          ) : (
-            <div className="surface-card rounded-2xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
-              <div className="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 flex-wrap">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="truncate">
-                    {selectedGroup.subjects.length > 1 ||
-                    (!selectedGroup.standalone && !selectedGroup.isCompetencyGroup)
-                      ? `ខែ${monthLabel} · ${selectedGroup.label} - ${selectedSubject.label}`
-                      : `ខែ${monthLabel} · ${selectedGroup.label}`}
-                  </span>
-                  {selectedGroup.subjects.length > 1 && !selectedGroup.isCompetencyGroup && (
-                    <button
-                      type="button"
-                      onClick={() => openEditLabelsModal(selectedGroup.key)}
-                      title="កែចំណងជើងមុខវិជ្ជារង"
-                      aria-label="កែចំណងជើងមុខវិជ្ជារង"
-                      className="w-6 h-6 rounded-md flex items-center justify-center text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 transition-colors shrink-0 cursor-pointer"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                  )}
+
+            {/* Fast Score List */}
+            {students.length === 0 ? (
+              <div className="surface-card rounded-2xl p-8 text-center space-y-1.5">
+                <div className="text-base font-bold text-slate-700 dark:text-slate-200">
+                  មិនទាន់មានទិន្នន័យសិស្ស
                 </div>
-                {isKnowledgeSubject ? (
-                  <button
-                    type="button"
-                    onClick={() => onToggleAllKnowledge(!allKnowledgeEnabled)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors shrink-0 cursor-pointer ${
-                      allKnowledgeEnabled
-                        ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-                        : 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
-                    }`}
-                  >
-                    {allKnowledgeEnabled ? 'លុប 80% ទាំងអស់' : 'ដាក់ 80% ទាំងអស់'}
-                  </button>
-                ) : isRubricSubject ? (
-                  <span className="text-[11px] font-medium text-blue-700 dark:text-blue-400 shrink-0">
-                    ចុចលើជួរឈ្មោះសិស្សដើម្បីបំពេញសូចនករ
-                  </span>
-                ) : (
-                  <span className="font-mono-num text-slate-500 dark:text-slate-400 shrink-0">
-                    ពិន្ទុ 0 - {settings.maxScore}
-                  </span>
-                )}
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                  សូមចូលទៅផ្ទាំង «ព័ត៌មានសិស្ស» ដើម្បីបន្ថែមឈ្មោះសិស្ស។
+                </p>
               </div>
-              {filteredStudents.map((stu) => {
-                const idx = students.findIndex((s) => s.id === stu.id);
-                const val = monthlyScores[stu.id]?.[selectedSubject.key];
-                const rubricType: CompetencyType = isSkillsSubject ? 'skills' : 'attitude';
-                const statusUi = isRubricSubject
-                  ? getCompetencyStatusUi(stu.id, rubricType)
-                  : null;
-                const is80Set = val === 80;
-
-                return (
-                  <div
-                    key={stu.id}
-                    onClick={
-                      isRubricSubject
-                        ? () => openCompetencyRubric(stu, rubricType)
-                        : undefined
-                    }
-                    className={`px-3.5 sm:px-4 py-3 flex items-center justify-between gap-3 ${
-                      isRubricSubject
-                        ? 'cursor-pointer hover:bg-blue-50/40 dark:hover:bg-blue-950/30 transition-colors'
-                        : ''
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                      <span className="hidden sm:flex w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold font-mono-num items-center justify-center shrink-0">
-                        {idx + 1}
-                      </span>
-                      <StudentAvatar
-                        name={stu.name}
-                        gender={stu.gender}
-                        photoUrl={studentPhotos[stu.id]}
-                        size="list"
-                      />
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                          {stu.name}
-                        </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
-                          {stu.gender}
-                        </div>
-                      </div>
-                    </div>
-
-                    {isKnowledgeSubject ? (
+            ) : (
+              <div className="surface-card rounded-2xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
+                <div className="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 flex-wrap">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="truncate">
+                      {selectedGroup.subjects.length > 1 ||
+                      (!selectedGroup.standalone && !selectedGroup.isCompetencyGroup)
+                        ? `ខែ${monthLabel} · ${selectedGroup.label} - ${selectedSubject.label}`
+                        : `ខែ${monthLabel} · ${selectedGroup.label}`}
+                    </span>
+                    {selectedGroup.subjects.length > 1 && !selectedGroup.isCompetencyGroup && (
                       <button
                         type="button"
-                        onClick={() =>
-                          onChangeScore(
-                            stu.id,
-                            'comp_knowledge',
-                            is80Set ? undefined : 80
-                          )
-                        }
-                        aria-pressed={is80Set}
-                        aria-label={`វិជ្ជាសម្បទា សម្រាប់ ${stu.name}`}
-                        className={`min-w-[96px] min-h-[46px] px-3 rounded-xl border text-center text-sm sm:text-base font-bold font-mono-num transition-all active:scale-95 shrink-0 ${
-                          is80Set
-                            ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                            : 'bg-slate-50 dark:bg-slate-800/90 text-slate-400 dark:text-slate-500 border-slate-300 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500'
-                        }`}
+                        onClick={() => openEditLabelsModal(selectedGroup.key)}
+                        title="កែចំណងជើងមុខវិជ្ជារង"
+                        aria-label="កែចំណងជើងមុខវិជ្ជារង"
+                        className="w-6 h-6 rounded-md flex items-center justify-center text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 transition-colors shrink-0 cursor-pointer"
                       >
-                        {is80Set ? '80%' : '—'}
+                        <Pencil className="w-3.5 h-3.5" />
                       </button>
-                    ) : isRubricSubject && statusUi ? (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openCompetencyRubric(stu, rubricType);
-                        }}
-                        aria-label={`${selectedSubject.label} សម្រាប់ ${stu.name}: ${statusUi.label}`}
-                        className={`min-w-[132px] min-h-[46px] px-3 py-1.5 rounded-xl border text-center transition-all active:scale-95 shrink-0 flex flex-col items-center justify-center ${statusUi.badgeClass}`}
-                      >
-                        <span className="text-xs font-bold leading-tight">
-                          {statusUi.label}
-                        </span>
-                        {statusUi.status !== 'not_started' && (
-                          <span className="text-[10px] font-mono-num font-semibold opacity-90 mt-0.5">
-                            {statusUi.filledCount > 0
-                              ? `${statusUi.filledCount}/${statusUi.totalCount} · ${(statusUi.score10 ?? 0).toFixed(2)}`
-                              : `${(statusUi.score10 ?? 0).toFixed(2)}`}
-                          </span>
-                        )}
-                      </button>
-                    ) : (
-                      <ScoreBadgeInput
-                        value={val}
-                        maxScore={settings.maxScore}
-                        onChange={(nextVal) =>
-                          onChangeScore(stu.id, selectedSubject.key, nextVal)
-                        }
-                        ariaLabel={`ពិន្ទុ ${selectedSubject.label} សម្រាប់ ${stu.name}`}
-                      />
                     )}
                   </div>
-                );
-              })}
-            </div>
-          )}
+                  {isKnowledgeSubject ? (
+                    <button
+                      type="button"
+                      onClick={() => onToggleAllKnowledge(!allKnowledgeEnabled)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors shrink-0 cursor-pointer ${
+                        allKnowledgeEnabled
+                          ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                          : 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                      }`}
+                    >
+                      {allKnowledgeEnabled ? 'លុប 80% ទាំងអស់' : 'ដាក់ 80% ទាំងអស់'}
+                    </button>
+                  ) : isRubricSubject ? (
+                    <span className="text-[11px] font-medium text-blue-700 dark:text-blue-400 shrink-0">
+                      ចុចលើជួរឈ្មោះសិស្សដើម្បីបំពេញសូចនករ
+                    </span>
+                  ) : (
+                    <span className="font-mono-num text-slate-500 dark:text-slate-400 shrink-0">
+                      ពិន្ទុ 0 - {settings.maxScore}
+                    </span>
+                  )}
+                </div>
+                {filteredStudents.map((stu) => {
+                  const idx = students.findIndex((s) => s.id === stu.id);
+                  const val = monthlyScores[stu.id]?.[selectedSubject.key];
+                  const rubricType: CompetencyType = isSkillsSubject ? 'skills' : 'attitude';
+                  const statusUi = isRubricSubject
+                    ? getCompetencyStatusUi(stu.id, rubricType)
+                    : null;
+                  const is80Set = val === 80;
+
+                  return (
+                    <div
+                      key={stu.id}
+                      onClick={
+                        isRubricSubject
+                          ? () => openCompetencyRubric(stu, rubricType)
+                          : undefined
+                      }
+                      className={`px-3.5 sm:px-4 py-3 flex items-center justify-between gap-3 ${
+                        isRubricSubject
+                          ? 'cursor-pointer hover:bg-blue-50/40 dark:hover:bg-blue-950/30 transition-colors'
+                          : ''
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                        <span className="hidden sm:flex w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold font-mono-num items-center justify-center shrink-0">
+                          {idx + 1}
+                        </span>
+                        <StudentAvatar
+                          name={stu.name}
+                          gender={stu.gender}
+                          photoUrl={studentPhotos[stu.id]}
+                          size="list"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                            {stu.name}
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">
+                            {stu.gender}
+                          </div>
+                        </div>
+                      </div>
+
+                      {isKnowledgeSubject ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onChangeScore(
+                              stu.id,
+                              'comp_knowledge',
+                              is80Set ? undefined : 80
+                            )
+                          }
+                          aria-pressed={is80Set}
+                          aria-label={`វិជ្ជាសម្បទា សម្រាប់ ${stu.name}`}
+                          className={`min-w-[96px] min-h-[46px] px-3 rounded-xl border text-center text-sm sm:text-base font-bold font-mono-num transition-all active:scale-95 shrink-0 ${
+                            is80Set
+                              ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                              : 'bg-slate-50 dark:bg-slate-800/90 text-slate-400 dark:text-slate-500 border-slate-300 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500'
+                          }`}
+                        >
+                          {is80Set ? '80%' : '—'}
+                        </button>
+                      ) : isRubricSubject && statusUi ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openCompetencyRubric(stu, rubricType);
+                          }}
+                          aria-label={`${selectedSubject.label} សម្រាប់ ${stu.name}: ${statusUi.label}`}
+                          className={`min-w-[132px] min-h-[46px] px-3 py-1.5 rounded-xl border text-center transition-all active:scale-95 shrink-0 flex flex-col items-center justify-center ${statusUi.badgeClass}`}
+                        >
+                          <span className="text-xs font-bold leading-tight">
+                            {statusUi.label}
+                          </span>
+                          {statusUi.status !== 'not_started' && (
+                            <span className="text-[10px] font-mono-num font-semibold opacity-90 mt-0.5">
+                              {statusUi.filledCount > 0
+                                ? `${statusUi.filledCount}/${statusUi.totalCount} · ${(statusUi.score10 ?? 0).toFixed(2)}`
+                                : `${(statusUi.score10 ?? 0).toFixed(2)}`}
+                            </span>
+                          )}
+                        </button>
+                      ) : (
+                        <ScoreBadgeInput
+                          value={val}
+                          maxScore={settings.maxScore}
+                          onChange={(nextVal) =>
+                            onChangeScore(stu.id, selectedSubject.key, nextVal)
+                          }
+                          ariaLabel={`ពិន្ទុ ${selectedSubject.label} សម្រាប់ ${stu.name}`}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Desktop Score Table Card (lg+) matching desktop screenshot */}
+          <div className="hidden lg:block">
+            {students.length === 0 ? (
+              <div className="surface-card rounded-2xl p-10 text-center space-y-1.5">
+                <div className="text-base font-bold text-slate-700 dark:text-slate-200">
+                  មិនទាន់មានទិន្នន័យសិស្ស
+                </div>
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                  សូមចូលទៅផ្ទាំង «ព័ត៌មានសិស្ស» ដើម្បីបន្ថែមឈ្មោះសិស្ស។
+                </p>
+              </div>
+            ) : (
+              <div className="surface-card rounded-2xl overflow-hidden">
+                {/* Card Top Toolbar */}
+                <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+                  <div className="relative w-64 xl:w-80">
+                    <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="ស្វែងរកឈ្មោះសិស្ស..."
+                      className="w-full h-9 pl-9 pr-3 rounded-xl border border-transparent focus:border-blue-300 dark:focus:border-blue-700 bg-transparent hover:bg-slate-50/80 focus:bg-white dark:hover:bg-slate-800/50 dark:focus:bg-slate-900 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-colors"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-3 shrink-0">
+                    {selectedGroup.subjects.length > 1 && !selectedGroup.isCompetencyGroup && (
+                      <button
+                        type="button"
+                        onClick={() => openEditLabelsModal(selectedGroup.key)}
+                        title="កែចំណងជើងមុខវិជ្ជារង"
+                        className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-blue-300 text-slate-600 dark:text-slate-300 hover:text-blue-600 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>កែចំណងជើង</span>
+                      </button>
+                    )}
+
+                    {isKnowledgeSubject && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleAllKnowledge(!allKnowledgeEnabled)}
+                        className={`h-8 px-3 rounded-lg text-[11px] font-bold border transition-colors shrink-0 cursor-pointer ${
+                          allKnowledgeEnabled
+                            ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                            : 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                        }`}
+                      >
+                        {allKnowledgeEnabled ? 'លុប 80% ទាំងអស់' : 'ដាក់ 80% ទាំងអស់'}
+                      </button>
+                    )}
+
+                    <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                      {autoSaveState === 'saving' ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 text-blue-600 animate-spin" />
+                          <span className="text-blue-600 dark:text-blue-400">
+                            កំពុងរក្សាទុក...
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Cloud className="w-3.5 h-3.5 shrink-0" />
+                          <span>បានរក្សាទុកស្វ័យប្រវត្តិ</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Desktop Table */}
+                <div className="w-full overflow-x-auto">
+                  <table className="w-full border-collapse text-left">
+                    <thead>
+                      <tr className="bg-slate-50/90 dark:bg-slate-800/70 border-b border-slate-200/80 dark:border-slate-700/80 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                        <th className="py-2.5 pl-5 pr-2 w-12">#</th>
+                        <th className="py-2.5 px-2">សិស្ស</th>
+                        <th className="py-2.5 px-3 w-24">ភេទ</th>
+                        <th className="py-2.5 px-3 w-40 text-center">
+                          {isKnowledgeSubject
+                            ? 'វិជ្ជាសម្បទា (80%)'
+                            : isRubricSubject
+                            ? 'សូចនករ'
+                            : `ពិន្ទុ (0-${settings.maxScore})`}
+                        </th>
+                        <th className="py-2.5 pl-3 pr-5 w-40">ស្ថានភាព</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {filteredStudents.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={5}
+                            className="py-10 px-4 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400"
+                          >
+                            រកមិនឃើញឈ្មោះសិស្សដែលត្រូវនឹងការស្វែងរកទេ។
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredStudents.map((stu, visibleIdx) => {
+                          const idx = students.findIndex((s) => s.id === stu.id);
+                          const val = monthlyScores[stu.id]?.[selectedSubject.key];
+                          const rubricType: CompetencyType = isSkillsSubject
+                            ? 'skills'
+                            : 'attitude';
+                          const statusUi = isRubricSubject
+                            ? getCompetencyStatusUi(stu.id, rubricType)
+                            : null;
+                          const is80Set = val === 80;
+                          const isEntered = isKnowledgeSubject
+                            ? is80Set
+                            : isRubricSubject && statusUi
+                            ? statusUi.status !== 'not_started'
+                            : typeof val === 'number' && !Number.isNaN(val);
+
+                          const handleRowKeyDown = (
+                            e: React.KeyboardEvent<HTMLInputElement>
+                          ) => {
+                            if (
+                              e.key !== 'ArrowDown' &&
+                              e.key !== 'ArrowUp' &&
+                              e.key !== 'Enter'
+                            ) {
+                              return;
+                            }
+                            e.preventDefault();
+                            const delta = e.key === 'ArrowUp' ? -1 : 1;
+                            const targetStu = filteredStudents[visibleIdx + delta];
+                            if (targetStu) {
+                              const nextInput =
+                                desktopScoreInputsRef.current[targetStu.id];
+                              nextInput?.focus();
+                              nextInput?.select();
+                            }
+                          };
+
+                          return (
+                            <tr
+                              key={stu.id}
+                              onClick={
+                                isRubricSubject
+                                  ? () => openCompetencyRubric(stu, rubricType)
+                                  : undefined
+                              }
+                              className={`transition-colors ${
+                                isRubricSubject
+                                  ? 'cursor-pointer hover:bg-blue-50/40 dark:hover:bg-blue-950/30'
+                                  : 'hover:bg-slate-50/75 dark:hover:bg-slate-800/35'
+                              }`}
+                            >
+                              <td className="py-2.5 pl-5 pr-2 text-xs font-mono-num text-slate-400 dark:text-slate-500">
+                                {idx + 1}
+                              </td>
+
+                              <td className="py-2.5 px-2">
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <StudentAvatar
+                                    name={stu.name}
+                                    gender={stu.gender}
+                                    photoUrl={studentPhotos[stu.id]}
+                                    size="list"
+                                  />
+                                  <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                                    {stu.name}
+                                  </span>
+                                </div>
+                              </td>
+
+                              <td className="py-2.5 px-3 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                {stu.gender}
+                              </td>
+
+                              <td className="py-2.5 px-3 text-center">
+                                <div className="flex justify-center">
+                                  {isKnowledgeSubject ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        onChangeScore(
+                                          stu.id,
+                                          'comp_knowledge',
+                                          is80Set ? undefined : 80
+                                        )
+                                      }
+                                      aria-pressed={is80Set}
+                                      aria-label={`វិជ្ជាសម្បទា សម្រាប់ ${stu.name}`}
+                                      className={`w-[96px] h-[38px] px-3 rounded-xl border text-center text-sm font-bold font-mono-num transition-all active:scale-95 cursor-pointer ${
+                                        is80Set
+                                          ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                                          : 'bg-white dark:bg-slate-900 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500'
+                                      }`}
+                                    >
+                                      {is80Set ? '80%' : '—'}
+                                    </button>
+                                  ) : isRubricSubject && statusUi ? (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        openCompetencyRubric(stu, rubricType);
+                                      }}
+                                      aria-label={`${selectedSubject.label} សម្រាប់ ${stu.name}: ${statusUi.label}`}
+                                      className={`min-w-[124px] h-[38px] px-3 rounded-xl border text-center transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer ${statusUi.badgeClass}`}
+                                    >
+                                      <span className="text-xs font-bold leading-tight">
+                                        {statusUi.label}
+                                      </span>
+                                      {statusUi.status !== 'not_started' && (
+                                        <span className="text-[11px] font-mono-num font-semibold opacity-90">
+                                          · {(statusUi.score10 ?? 0).toFixed(2)}
+                                        </span>
+                                      )}
+                                    </button>
+                                  ) : (
+                                    <ScoreBadgeInput
+                                      variant="desktopFlat"
+                                      inputRef={(el) => {
+                                        desktopScoreInputsRef.current[stu.id] = el;
+                                      }}
+                                      value={val}
+                                      maxScore={settings.maxScore}
+                                      onChange={(nextVal) =>
+                                        onChangeScore(stu.id, selectedSubject.key, nextVal)
+                                      }
+                                      onKeyDown={handleRowKeyDown}
+                                      ariaLabel={`ពិន្ទុ ${selectedSubject.label} សម្រាប់ ${stu.name}`}
+                                    />
+                                  )}
+                                </div>
+                              </td>
+
+                              <td className="py-2.5 pl-3 pr-5 whitespace-nowrap">
+                                {isEntered ? (
+                                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                                    <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                                    <span>បានបញ្ចូល</span>
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 dark:text-slate-500">
+                                    <span className="w-2 h-2 rounded-full border border-slate-300 dark:border-slate-600 shrink-0" />
+                                    <span>មិនទាន់បញ្ចូល</span>
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
         </>
       )}
 

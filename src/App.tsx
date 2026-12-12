@@ -3752,7 +3752,7 @@ export default function App() {
                 {settings.academicYear}
               </button>
 
-              {activeTab === 'scores' && (
+              {activeTab === 'scores' && scoresViewMode !== 'detail' && (
                 <button
                   type="button"
                   onClick={() => void handleShareTelegram(scoreScope)}
@@ -4256,6 +4256,7 @@ export default function App() {
             annualCompetencyRubrics={competencyRubricsByTerm['annual'] || {}}
             annualDomainGrades={domainGradesByTerm['annual'] || {}}
             remarks={remarks}
+            autoSaveState={autoSaveState}
             onDownloadReport={() => void handleShareTelegram(scoreScope)}
             onChangeMonthlyScore={handleChangeMonthlyScore}
             onToggleAllMonthlyKnowledge={handleToggleAllKnowledge}

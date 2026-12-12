@@ -67,6 +67,7 @@ import {
   evaluateCompetencyRubric,
 } from '../constants/competencyRubrics';
 import {
+  computeLetterGrade,
   getCalendarYearForAcademicMonth,
   parseAcademicYear,
 } from '../utils/calculations';
@@ -110,6 +111,7 @@ interface ScoresTabProps {
   annualDomainGrades: DomainGradeMap;
   remarks: RemarksMap;
   onDownloadReport?: () => void;
+  autoSaveState?: 'idle' | 'saving' | 'saved_local' | 'saved_cloud' | 'synced_sheet';
   // Monthly handlers
   onChangeMonthlyScore: (studentId: string, subjectKey: string, value: number | undefined) => void;
   onToggleAllMonthlyKnowledge: (enable: boolean) => void;
@@ -256,6 +258,7 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
   annualDomainGrades,
   remarks,
   onDownloadReport,
+  autoSaveState = 'saved_cloud',
   onChangeMonthlyScore,
   onToggleAllMonthlyKnowledge,
   onSaveMonthlyCompetencyRubric,
@@ -645,6 +648,106 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
     semesterCompetencyRubrics,
     isAnnualCompSelected,
     students,
+  ]);
+
+  const gradeDistribution = useMemo(() => {
+    const activeKey =
+      scopeMode === 'monthly' ? activeMonthlySubject.key : normalizedSemesterSubKey;
+    const scoreMap =
+      scopeMode === 'monthly'
+        ? monthlyScores
+        : isAnnualCompSelected
+        ? annualScores
+        : semesterScores;
+    const rubricMap =
+      scopeMode === 'monthly'
+        ? competencyRubrics
+        : isAnnualCompSelected
+        ? annualCompetencyRubrics
+        : semesterCompetencyRubrics;
+
+    const isKnowledge = activeKey === 'comp_knowledge';
+    const isSkills = activeKey === 'comp_skills';
+    const isAttitude = activeKey === 'comp_attitude';
+    const isRubric = isSkills || isAttitude;
+
+    const counts: Record<string, number> = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 };
+
+    for (const stu of students) {
+      const rawVal = scoreMap[stu.id]?.[activeKey];
+      if (isKnowledge) {
+        if (rawVal === 80) counts.B++;
+      } else if (isRubric) {
+        const rubricType: CompetencyType = isSkills ? 'skills' : 'attitude';
+        const evalRes = evaluateCompetencyRubric(
+          rubricType,
+          rubricMap[stu.id]?.[rubricType],
+          rawVal
+        );
+        if (evalRes.status !== 'not_started' && typeof evalRes.score10 === 'number') {
+          const g = computeLetterGrade(evalRes.score10, 10);
+          counts[g] = (counts[g] || 0) + 1;
+        }
+      } else if (typeof rawVal === 'number' && !Number.isNaN(rawVal)) {
+        const g = computeLetterGrade(rawVal, settings.maxScore);
+        counts[g] = (counts[g] || 0) + 1;
+      }
+    }
+
+    const meta = [
+      {
+        grade: 'A',
+        badgeCls: 'bg-emerald-600 text-white',
+        barCls: 'bg-emerald-600 dark:bg-emerald-500',
+      },
+      {
+        grade: 'B',
+        badgeCls: 'bg-blue-600 text-white',
+        barCls: 'bg-blue-600 dark:bg-blue-500',
+      },
+      {
+        grade: 'C',
+        badgeCls: 'bg-amber-700 text-white',
+        barCls: 'bg-amber-700 dark:bg-amber-600',
+      },
+      {
+        grade: 'D',
+        badgeCls: 'bg-orange-500 text-white',
+        barCls: 'bg-orange-500',
+      },
+      {
+        grade: 'E',
+        badgeCls: 'bg-rose-500 text-white',
+        barCls: 'bg-rose-500',
+      },
+      {
+        grade: 'F',
+        badgeCls: 'bg-red-600 text-white',
+        barCls: 'bg-red-600',
+      },
+    ];
+
+    return meta.map((item) => ({
+      ...item,
+      count: counts[item.grade] || 0,
+      pct:
+        students.length > 0
+          ? Math.min(100, Math.round(((counts[item.grade] || 0) / students.length) * 100))
+          : 0,
+    }));
+  }, [
+    scopeMode,
+    activeMonthlySubject.key,
+    normalizedSemesterSubKey,
+    monthlyScores,
+    annualScores,
+    semesterScores,
+    competencyRubrics,
+    annualCompetencyRubrics,
+    semesterCompetencyRubrics,
+    isAnnualCompSelected,
+    students,
+    settings.maxScore,
   ]);
 
   // Overview card subject-completion counts (how many subjects have at least 1 score entered)
@@ -1195,6 +1298,7 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
         onChangeCustomSubjectLabels={onChangeCustomSubjectLabels}
         onChangeHiddenMonthlySubjects={onChangeHiddenMonthlySubjects}
         onClearMonthlySubjectColumn={onClearMonthlySubjectColumn}
+        autoSaveState={autoSaveState}
       />
     ) : (
       <SemesterResultsTab
@@ -1232,6 +1336,7 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
         onClearSemesterSubjectColumn={onClearSemesterSubjectColumn}
         onChangeHiddenAnnualCompetencies={onChangeHiddenAnnualCompetencies}
         onClearAnnualSubjectColumn={onClearAnnualSubjectColumn}
+        autoSaveState={autoSaveState}
       />
     );
 
@@ -1538,7 +1643,7 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
         </div>
       ) : (
         <div className="space-y-4">
-          {/* Detail Sub-Header with Back Button & Mobile Download Action */}
+          {/* Detail Sub-Header with Back Button & Download Action */}
           <div className="flex items-center justify-between gap-3 px-0.5">
             <div className="flex items-center gap-3 min-w-0">
               <button
@@ -1560,35 +1665,290 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
             </div>
 
             {onDownloadReport && (
-              <button
-                type="button"
-                onClick={onDownloadReport}
-                aria-label="ទាញយក ឬផ្ញើទៅ Telegram"
-                title="ទាញយក"
-                className="lg:hidden w-10 h-10 rounded-xl bg-[#0c2352] hover:bg-[#133273] text-white shadow-sm flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-              >
-                <Download className="w-4.5 h-4.5" />
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={onDownloadReport}
+                  aria-label="ទាញយក ឬផ្ញើទៅ Telegram"
+                  title="ទាញយក"
+                  className="lg:hidden w-10 h-10 rounded-xl bg-[#0c2352] hover:bg-[#133273] text-white shadow-sm flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                >
+                  <Download className="w-4.5 h-4.5" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onDownloadReport}
+                  aria-label="ទាញយក ឬផ្ញើទៅ Telegram"
+                  title="ទាញយក"
+                  className="hidden lg:inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-blue-700 dark:text-blue-300 text-xs font-bold shadow-xs transition-colors shrink-0 cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>ទាញយក</span>
+                </button>
+              </>
             )}
           </div>
 
-          {entryMode === 'sheet' ? (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto] gap-3 items-center">
-                {controlCardJsx}
-                <div className="lg:w-[340px]">{entryModeBarJsx}</div>
+          {/* Mobile Controls (< lg): Preserved exact mobile flow */}
+          <div className="lg:hidden space-y-3.5">
+            {controlCardJsx}
+            {entryModeBarJsx}
+          </div>
+
+          {/* Desktop Top Control Bar (lg+): Horizontal pickers + segmented mode tabs */}
+          <div className="hidden lg:flex items-end justify-between gap-4 surface-card rounded-2xl px-4 py-3.5">
+            <div className="flex items-end gap-3 min-w-0 flex-1">
+              {/* Month Picker */}
+              <div className="min-w-[220px] max-w-[310px]">
+                <div className="text-[11px] font-medium text-slate-400 dark:text-slate-500 mb-1">
+                  {scopeMode === 'monthly'
+                    ? 'ជ្រើសរើសខែ'
+                    : `ខែគិតមធ្យមសម្រាប់${semesterShortLabel}`}
+                </div>
+
+                {scopeMode === 'monthly' ? (
+                  <button
+                    type="button"
+                    onClick={openMonthPickerModal}
+                    aria-label="ជ្រើសរើសខែបញ្ចូលពិន្ទុ"
+                    className="w-full h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/90 hover:border-blue-300 dark:hover:border-blue-600 transition-colors flex items-center justify-between gap-2.5 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Calendar className="w-4 h-4 text-rose-500 shrink-0" />
+                      <span className="text-xs xl:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                        ប្រឡងខែ{monthlyMonthLabel}{' '}
+                        <span className="font-semibold text-slate-400 dark:text-slate-500">
+                          ({toKhmerDigits(activeMonthlyYear)})
+                        </span>
+                      </span>
+                    </span>
+                    <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={openMonthPickerModal}
+                    aria-label={`ជ្រើសរើសខែដែលត្រូវគិតមធ្យមសម្រាប់${semesterShortLabel}`}
+                    className="w-full h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/90 hover:border-blue-300 dark:hover:border-blue-600 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 min-w-0 flex-1 text-left">
+                      <Calendar className="w-4 h-4 text-rose-500 shrink-0" />
+                      <span className="text-xs truncate">
+                        {selectedSemesterMonths.length > 0 ? (
+                          selectedSemesterMonths.map((m, i) => {
+                            const lbl = KHMER_MONTHS.find((km) => km.value === m)?.label;
+                            if (!lbl) return null;
+                            const calYear = getCalendarYearForAcademicMonth(
+                              settings.academicYear,
+                              m,
+                              settings.year
+                            );
+                            return (
+                              <React.Fragment key={m}>
+                                {i > 0 && (
+                                  <span className="mx-1 text-slate-400 dark:text-slate-500">·</span>
+                                )}
+                                <span className="font-bold text-slate-900 dark:text-slate-100">
+                                  {lbl}
+                                </span>{' '}
+                                <span className="font-mono-num text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                  {calYear}
+                                </span>
+                              </React.Fragment>
+                            );
+                          })
+                        ) : (
+                          <span className="text-amber-600 dark:text-amber-400 font-semibold">
+                            សូមជ្រើសរើសយ៉ាងតិច ១ ខែ
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                  </button>
+                )}
               </div>
-              {embeddedContentJsx}
+
+              {/* Subject Picker (shown in bySubject mode) */}
+              {entryMode === 'bySubject' && (
+                <div className="min-w-[260px] max-w-[380px] flex-1">
+                  <div className="text-[11px] font-medium text-slate-400 dark:text-slate-500 mb-1">
+                    ជ្រើសរើសមុខវិជ្ជា
+                  </div>
+                  <button
+                    type="button"
+                    onClick={openSubjectPickerModal}
+                    aria-label="ជ្រើសរើសមុខវិជ្ជា"
+                    className="w-full h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/90 hover:border-blue-300 dark:hover:border-blue-600 transition-colors flex items-center justify-between gap-2.5 text-left cursor-pointer"
+                  >
+                    {(() => {
+                      const activeIconKey =
+                        scopeMode === 'monthly'
+                          ? activeMonthlySubject.key
+                          : isAnnualCompSelected || isSemesterCompGroupSelected
+                          ? activeSemesterCompSubject.key
+                          : activeSemesterExamSubject.key;
+                      const { Icon: ActiveSubjectIcon, colorClass } =
+                        getSubjectIconMeta(activeIconKey);
+                      const desktopSubjectLabel =
+                        scopeMode === 'monthly'
+                          ? activeMonthlyGroup.subjects.length > 1 ||
+                            (!activeMonthlyGroup.standalone &&
+                              !activeMonthlyGroup.isCompetencyGroup)
+                            ? `${activeMonthlyGroup.label} › ${activeMonthlySubject.label}`
+                            : activeMonthlyGroup.label
+                          : isAnnualCompSelected || isSemesterCompGroupSelected
+                          ? `${isAnnualCompSelected ? 'ប្រចាំឆ្នាំ' : 'សម្បទាទាំង៣'} › ${activeSemesterCompSubject.label}`
+                          : activeSemesterExamSubject.label;
+
+                      return (
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <ActiveSubjectIcon
+                            className={`w-4 h-4 shrink-0 ${colorClass}`}
+                          />
+                          <span className="text-xs xl:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                            {desktopSubjectLabel}
+                          </span>
+                        </span>
+                      );
+                    })()}
+                    <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                  </button>
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-[370px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)] gap-4 lg:gap-5 items-start">
-              <div className="space-y-3.5 lg:sticky lg:top-20">
-                {controlCardJsx}
-                {entryModeBarJsx}
-              </div>
-              <div className="min-w-0">{embeddedContentJsx}</div>
+
+            {/* Segmented Mode Tabs */}
+            <div
+              role="group"
+              aria-label="របៀបបញ្ចូលពិន្ទុ"
+              className="bg-slate-100/90 dark:bg-slate-800/80 p-1 rounded-xl inline-flex items-center gap-1 shrink-0"
+            >
+              {(
+                [
+                  { key: 'bySubject', label: 'តាមមុខវិជ្ជា' },
+                  { key: 'byStudent', label: 'តាមសិស្ស' },
+                  { key: 'sheet', label: 'តារាង Sheet' },
+                ] as const
+              ).map(({ key, label }) => {
+                const active = entryMode === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setEntryMode(key)}
+                    className={`h-9 px-3.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                      active
+                        ? 'bg-[#0c2352] dark:bg-[#163b82] text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
-          )}
+          </div>
+
+          {/* Detail Workspace Grid (single mount of embeddedContentJsx + desktop right summary rail) */}
+          <div
+            className={
+              entryMode === 'bySubject'
+                ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_270px] xl:grid-cols-[minmax(0,1fr)_300px] gap-4 lg:gap-5 items-start'
+                : 'w-full min-w-0'
+            }
+          >
+            <div className="min-w-0">{embeddedContentJsx}</div>
+
+            {entryMode === 'bySubject' && (
+              <aside className="hidden lg:flex flex-col gap-4 lg:sticky lg:top-20">
+                {/* Summary Card ("សង្ខេបពិន្ទុ") */}
+                <div className="surface-card rounded-2xl p-4 space-y-3.5">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    សង្ខេបពិន្ទុ
+                  </h3>
+
+                  {progressStats.isKnowledge ? (
+                    <div className="rounded-xl bg-blue-50/90 dark:bg-blue-950/45 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-blue-700 dark:text-blue-300">
+                        បានដាក់ 80%
+                      </span>
+                      <span className="text-base font-bold font-mono-num tabular-nums text-blue-800 dark:text-blue-200">
+                        {progressStats.enteredCount} នាក់
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="rounded-xl bg-slate-100/90 dark:bg-slate-800/80 px-3 py-2.5">
+                        <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          ទាបបំផុត
+                        </div>
+                        <div className="text-lg font-bold font-mono-num tabular-nums text-slate-900 dark:text-slate-100 mt-0.5">
+                          {progressStats.minDisplay}
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-emerald-50/90 dark:bg-emerald-950/45 px-3 py-2.5">
+                        <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                          ខ្ពស់បំផុត
+                        </div>
+                        <div className="text-lg font-bold font-mono-num tabular-nums text-emerald-700 dark:text-emerald-300 mt-0.5">
+                          {progressStats.maxDisplay}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5 pt-0.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-slate-500 dark:text-slate-400">
+                        បានបញ្ចូល
+                      </span>
+                      <span className="font-bold font-mono-num tabular-nums text-slate-900 dark:text-slate-100">
+                        {progressStats.enteredCount} / {students.length}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-emerald-600 dark:bg-emerald-500 transition-all duration-300"
+                        style={{
+                          width: `${Math.min(100, Math.max(0, progressStats.pct))}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Grade Distribution Card ("ការបែងចែកកម្រិត") */}
+                <div className="surface-card rounded-2xl p-4 space-y-3">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    ការបែងចែកកម្រិត
+                  </h3>
+
+                  <div className="space-y-2.5">
+                    {gradeDistribution.map((item) => (
+                      <div key={item.grade} className="flex items-center gap-3">
+                        <span
+                          className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${item.badgeCls}`}
+                        >
+                          {item.grade}
+                        </span>
+                        <div className="flex-1 h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${item.barCls}`}
+                            style={{ width: `${item.pct}%` }}
+                          />
+                        </div>
+                        <span className="min-w-[18px] text-right text-xs font-bold font-mono-num tabular-nums text-slate-800 dark:text-slate-200">
+                          {item.count}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </aside>
+            )}
+          </div>
         </div>
       )}
 

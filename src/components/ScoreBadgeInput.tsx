@@ -6,6 +6,9 @@ interface ScoreBadgeInputProps {
   maxScore: 10 | 100;
   onChange: (value: number | undefined) => void;
   ariaLabel: string;
+  variant?: 'badge' | 'desktopFlat';
+  onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+  inputRef?: React.Ref<HTMLInputElement>;
 }
 
 const GRADE_BOX_STYLES: Record<
@@ -52,6 +55,9 @@ export const ScoreBadgeInput: React.FC<ScoreBadgeInputProps> = ({
   maxScore,
   onChange,
   ariaLabel,
+  variant = 'badge',
+  onKeyDown,
+  inputRef,
 }) => {
   const hasValue = typeof value === 'number' && !Number.isNaN(value);
   const grade = hasValue ? computeLetterGrade(value, maxScore) : null;
@@ -64,9 +70,10 @@ export const ScoreBadgeInput: React.FC<ScoreBadgeInputProps> = ({
     return Math.max(0, Math.min(maxScore, num));
   };
 
-  return (
-    <div className="relative shrink-0">
+  if (variant === 'desktopFlat') {
+    return (
       <input
+        ref={inputRef}
         type="number"
         inputMode="decimal"
         step="0.25"
@@ -74,6 +81,30 @@ export const ScoreBadgeInput: React.FC<ScoreBadgeInputProps> = ({
         max={maxScore}
         value={hasValue ? value : ''}
         onChange={(e) => onChange(parseScoreInput(e.target.value))}
+        onKeyDown={onKeyDown}
+        placeholder="—"
+        aria-label={ariaLabel}
+        className={`w-[96px] h-[38px] px-2.5 rounded-xl border text-center text-sm font-bold font-mono-num tabular-nums transition-all focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
+          hasValue
+            ? 'border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-[0_1px_2px_rgba(15,23,42,0.03)]'
+            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/80 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500'
+        }`}
+      />
+    );
+  }
+
+  return (
+    <div className="relative shrink-0">
+      <input
+        ref={inputRef}
+        type="number"
+        inputMode="decimal"
+        step="0.25"
+        min={0}
+        max={maxScore}
+        value={hasValue ? value : ''}
+        onChange={(e) => onChange(parseScoreInput(e.target.value))}
+        onKeyDown={onKeyDown}
         placeholder="—"
         aria-label={ariaLabel}
         className={`w-[86px] min-h-[44px] px-2.5 rounded-xl text-center text-base font-bold font-mono-num tabular-nums focus:outline-none focus:ring-2 transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
