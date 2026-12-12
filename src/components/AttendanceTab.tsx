@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
-  BarChart3,
   Calendar,
   Check,
   CheckCheck,
   ChevronLeft,
   ChevronRight,
-  Clock3,
+  Clock,
   Cloud,
   Download,
   FileText,
@@ -16,9 +15,6 @@ import {
   Search,
   Smartphone,
   Table2,
-  UserCheck,
-  UserX,
-  Users,
   X,
 } from 'lucide-react';
 import { AnnualHolidaysModal } from './AnnualHolidaysModal';
@@ -1459,76 +1455,204 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
             </button>
           </div>
 
-          {/* Card 2: Attendance Summary Title + 4 Soft Cards */}
-          {viewMode === 'mobile' && (
-            <div className="w-full min-w-0 surface-card rounded-2xl p-3.5 sm:p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800/70 text-[#0c2352] dark:text-blue-300 flex items-center justify-center shrink-0">
-                    <BarChart3 className="w-4 h-4" />
+          {/* Card 2: Unified Mobile Attendance Summary (Donut + 2x2 Metrics) */}
+          {viewMode === 'mobile' && (() => {
+            const totalStudents = students.length;
+            const presentCount = isDayOff ? 0 : dailySummary.present;
+            const lateCount = isDayOff ? 0 : dailySummary.late;
+            const excusedCount = dailySummary.excused;
+            const unexcusedCount = dailySummary.unexcused;
+            const toPct = (count: number) =>
+              totalStudents > 0 ? Math.round((count / totalStudents) * 100) : 0;
+
+            const presentPct = toPct(presentCount);
+            const latePct = toPct(lateCount);
+            const excusedPct = toPct(excusedCount);
+            const unexcusedPct = toPct(unexcusedCount);
+
+            const donutPresentOnly = Math.max(0, presentCount - lateCount);
+            const donutRadius = 40;
+            const donutCircumference = 2 * Math.PI * donutRadius;
+            let donutOffset = 0;
+            const donutSegments =
+              totalStudents > 0
+                ? [
+                    { key: 'present', count: donutPresentOnly, color: '#10b981' },
+                    { key: 'late', count: lateCount, color: '#d97706' },
+                    { key: 'excused', count: excusedCount, color: '#9333ea' },
+                    { key: 'unexcused', count: unexcusedCount, color: '#e11d48' },
+                  ].map((item) => {
+                    const len = (item.count / totalStudents) * donutCircumference;
+                    const seg = {
+                      ...item,
+                      dashArray: `${len} ${donutCircumference - len}`,
+                      dashOffset: -donutOffset,
+                    };
+                    donutOffset += len;
+                    return seg;
+                  })
+                : [];
+
+            return (
+              <div className="w-full min-w-0 surface-card rounded-2xl p-4 space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="w-[18px] h-[18px] text-[#1b4b8a] dark:text-blue-400 shrink-0"
+                      aria-hidden="true"
+                    >
+                      <path
+                        fill="currentColor"
+                        d="M11 2.05A10 10 0 1 0 21.95 13H11V2.05Z"
+                      />
+                      <path
+                        fill="currentColor"
+                        d="M13 2.05V11h8.95A10.02 10.02 0 0 0 13 2.05Z"
+                      />
+                    </svg>
+                    <h2 className="text-[15px] sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+                      សង្ខេបវត្តមាន
+                    </h2>
+                  </div>
+
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/55 border border-emerald-100/80 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold whitespace-nowrap shrink-0">
+                    មករៀន {presentPct}%
                   </span>
-                  <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
-                    សង្ខេបវត្តមាន
-                  </h2>
                 </div>
-                {!isDayOff && dailySummary.late > 0 && (
-                  <span className="text-[11px] sm:text-xs font-semibold text-sky-700 dark:text-sky-300 font-mono-num">
-                    យឺត (យ)៖ {dailySummary.late}
-                  </span>
-                )}
+
+                <div className="flex items-center gap-4 sm:gap-6">
+                  <div className="relative w-[96px] h-[96px] sm:w-[104px] sm:h-[104px] shrink-0 flex items-center justify-center">
+                    <svg
+                      viewBox="0 0 100 100"
+                      className="w-full h-full -rotate-90"
+                      role="img"
+                      aria-label={`សង្ខេបវត្តមាន មករៀន ${presentPct}%`}
+                    >
+                      <circle
+                        cx="50"
+                        cy="50"
+                        r={donutRadius}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="11"
+                        className="text-slate-100 dark:text-slate-800"
+                      />
+                      {donutSegments.map((seg) =>
+                        seg.count > 0 ? (
+                          <circle
+                            key={seg.key}
+                            cx="50"
+                            cy="50"
+                            r={donutRadius}
+                            fill="none"
+                            stroke={seg.color}
+                            strokeWidth="11"
+                            strokeDasharray={seg.dashArray}
+                            strokeDashoffset={seg.dashOffset}
+                            strokeLinecap="butt"
+                            className="transition-all duration-300"
+                          />
+                        ) : null
+                      )}
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                      <span className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-none">
+                        {toKhmerDigits(totalStudents)}
+                      </span>
+                      <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 mt-1 leading-none">
+                        នាក់
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 min-w-0 grid grid-cols-2 gap-x-3 gap-y-3 sm:gap-x-5 sm:gap-y-3.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-full bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center shrink-0">
+                        <span className="w-[18px] h-[18px] rounded-full bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center">
+                          <Check className="w-3 h-3 stroke-[3]" />
+                        </span>
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 leading-tight truncate">
+                          មករៀន
+                        </div>
+                        <div className="flex items-baseline gap-1.5 mt-0.5">
+                          <span className="text-[15px] sm:text-base font-extrabold font-mono-num text-emerald-700 dark:text-emerald-400 leading-none">
+                            {presentCount}
+                          </span>
+                          <span className="text-[11px] font-medium font-mono-num text-slate-400 dark:text-slate-500 leading-none">
+                            {presentPct}%
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-full bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center shrink-0">
+                        <span className="w-[18px] h-[18px] rounded-full bg-amber-600 dark:bg-amber-500 text-white flex items-center justify-center">
+                          <Clock className="w-3 h-3 stroke-[2.5]" />
+                        </span>
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 leading-tight truncate">
+                          យឺត
+                        </div>
+                        <div className="flex items-baseline gap-1.5 mt-0.5">
+                          <span className="text-[15px] sm:text-base font-extrabold font-mono-num text-amber-700 dark:text-amber-400 leading-none">
+                            {lateCount}
+                          </span>
+                          <span className="text-[11px] font-medium font-mono-num text-slate-400 dark:text-slate-500 leading-none">
+                            {latePct}%
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-full bg-purple-50 dark:bg-purple-950/50 flex items-center justify-center shrink-0">
+                        <FileText className="w-4 h-4 text-purple-700 dark:text-purple-400" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 leading-tight truncate">
+                          ច្បាប់
+                        </div>
+                        <div className="flex items-baseline gap-1.5 mt-0.5">
+                          <span className="text-[15px] sm:text-base font-extrabold font-mono-num text-purple-700 dark:text-purple-400 leading-none">
+                            {excusedCount}
+                          </span>
+                          <span className="text-[11px] font-medium font-mono-num text-slate-400 dark:text-slate-500 leading-none">
+                            {excusedPct}%
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-full bg-rose-50 dark:bg-rose-950/50 flex items-center justify-center shrink-0">
+                        <span className="w-[18px] h-[18px] rounded-full bg-rose-700 dark:bg-rose-500 text-white flex items-center justify-center">
+                          <X className="w-3 h-3 stroke-[3]" />
+                        </span>
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 leading-tight truncate">
+                          អវត្តមាន
+                        </div>
+                        <div className="flex items-baseline gap-1.5 mt-0.5">
+                          <span className="text-[15px] sm:text-base font-extrabold font-mono-num text-rose-700 dark:text-rose-400 leading-none">
+                            {unexcusedCount}
+                          </span>
+                          <span className="text-[11px] font-medium font-mono-num text-slate-400 dark:text-slate-500 leading-none">
+                            {unexcusedPct}%
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
-
-              <div className="grid grid-cols-4 gap-2 sm:gap-3">
-                <div className="rounded-2xl border border-blue-200/80 dark:border-blue-800/60 bg-blue-50/85 dark:bg-blue-950/35 px-1.5 py-2.5 sm:px-3 sm:py-3 flex flex-col items-center justify-center text-center shadow-xs min-w-0">
-                  <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-blue-100/90 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-1 shrink-0">
-                    <Users className="w-4 h-4" />
-                  </span>
-                  <span className="text-[11px] sm:text-xs font-semibold text-blue-900/85 dark:text-blue-200 leading-tight truncate max-w-full">
-                    សិស្សសរុប
-                  </span>
-                  <span className="text-base sm:text-xl font-bold font-mono-num text-blue-700 dark:text-blue-300 leading-tight mt-0.5">
-                    {students.length}
-                  </span>
-                </div>
-
-                <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/85 dark:bg-emerald-950/35 px-1.5 py-2.5 sm:px-3 sm:py-3 flex flex-col items-center justify-center text-center shadow-xs min-w-0">
-                  <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-100/90 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-1 shrink-0">
-                    <UserCheck className="w-4 h-4" />
-                  </span>
-                  <span className="text-[11px] sm:text-xs font-semibold text-emerald-800 dark:text-emerald-200 leading-tight truncate max-w-full">
-                    មករៀន
-                  </span>
-                  <span className="text-base sm:text-xl font-bold font-mono-num text-emerald-700 dark:text-emerald-300 leading-tight mt-0.5">
-                    {isDayOff ? 0 : dailySummary.present}
-                  </span>
-                </div>
-
-                <div className="rounded-2xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/85 dark:bg-amber-950/35 px-1.5 py-2.5 sm:px-3 sm:py-3 flex flex-col items-center justify-center text-center shadow-xs min-w-0">
-                  <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-100/90 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-1 shrink-0">
-                    <Clock3 className="w-4 h-4" />
-                  </span>
-                  <span className="text-[11px] sm:text-xs font-semibold text-amber-800 dark:text-amber-200 leading-tight truncate max-w-full">
-                    សុំច្បាប់
-                  </span>
-                  <span className="text-base sm:text-xl font-bold font-mono-num text-amber-700 dark:text-amber-300 leading-tight mt-0.5">
-                    {dailySummary.excused}
-                  </span>
-                </div>
-
-                <div className="rounded-2xl border border-rose-200/80 dark:border-rose-800/60 bg-rose-50/85 dark:bg-rose-950/35 px-1.5 py-2.5 sm:px-3 sm:py-3 flex flex-col items-center justify-center text-center shadow-xs min-w-0">
-                  <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-rose-100/90 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-1 shrink-0">
-                    <UserX className="w-4 h-4" />
-                  </span>
-                  <span className="text-[11px] sm:text-xs font-semibold text-rose-800 dark:text-rose-200 leading-tight truncate max-w-full">
-                    អត់ច្បាប់
-                  </span>
-                  <span className="text-base sm:text-xl font-bold font-mono-num text-rose-700 dark:text-rose-300 leading-tight mt-0.5">
-                    {dailySummary.unexcused}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
+            );
+          })()}
 
           {viewMode === 'mobile' && (
             <>
