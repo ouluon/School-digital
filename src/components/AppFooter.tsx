@@ -110,54 +110,56 @@ export const AppFooter: React.FC = () => {
     <>
       <footer className="mt-auto w-full">
         {/* Desktop Footer: Full-width bottom strip with top divider */}
-        <div className="hidden lg:flex w-full bg-white/95 dark:bg-slate-900/95 border-t border-slate-200/80 dark:border-slate-800 px-6 xl:px-8 py-3.5 items-center justify-between gap-4">
-          <div className="flex items-center flex-wrap gap-3 text-xs sm:text-[13px] text-slate-600 dark:text-slate-400">
-            <span className="font-mono-num">© 2026</span>
-            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
-              |
-            </span>
-            <span>OU Luon</span>
-            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
-              |
-            </span>
-            <span>School Digital</span>
-            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
-              |
-            </span>
-            <span className="font-mono-num">Version 1.0</span>
-          </div>
-
-          <div className="flex items-center gap-6 shrink-0">
-            <div className="flex items-center gap-5 text-xs sm:text-[13px] font-semibold text-blue-600 dark:text-blue-400">
-              <button
-                type="button"
-                onClick={() => setActiveTopic('help')}
-                className="hover:text-blue-700 dark:hover:text-blue-300 hover:underline transition-colors cursor-pointer"
-              >
-                ជំនួយ
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTopic('privacy')}
-                className="hover:text-blue-700 dark:hover:text-blue-300 hover:underline transition-colors cursor-pointer"
-              >
-                ឯកជនភាព
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTopic('contact')}
-                className="hover:text-blue-700 dark:hover:text-blue-300 hover:underline transition-colors cursor-pointer"
-              >
-                ទាក់ទងយើង
-              </button>
+        <div className="hidden lg:block w-full bg-white/95 dark:bg-slate-900/95 border-t border-slate-200/80 dark:border-slate-800">
+          <div className="w-full max-w-[1400px] mx-auto px-8 xl:px-12 py-3.5 flex items-center justify-between gap-4">
+            <div className="flex items-center flex-wrap gap-3 text-xs sm:text-[13px] text-slate-600 dark:text-slate-400">
+              <span className="font-mono-num">© 2026</span>
+              <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                |
+              </span>
+              <span>OU Luon</span>
+              <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                |
+              </span>
+              <span>School Digital</span>
+              <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                |
+              </span>
+              <span className="font-mono-num">Version 1.0</span>
             </div>
 
-            <SocialIconsBar />
+            <div className="flex items-center gap-6 shrink-0">
+              <div className="flex items-center gap-5 text-xs sm:text-[13px] font-semibold text-blue-600 dark:text-blue-400">
+                <button
+                  type="button"
+                  onClick={() => setActiveTopic('help')}
+                  className="hover:text-blue-700 dark:hover:text-blue-300 hover:underline transition-colors cursor-pointer"
+                >
+                  ជំនួយ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTopic('privacy')}
+                  className="hover:text-blue-700 dark:hover:text-blue-300 hover:underline transition-colors cursor-pointer"
+                >
+                  ឯកជនភាព
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTopic('contact')}
+                  className="hover:text-blue-700 dark:hover:text-blue-300 hover:underline transition-colors cursor-pointer"
+                >
+                  ទាក់ទងយើង
+                </button>
+              </div>
+
+              <SocialIconsBar />
+            </div>
           </div>
         </div>
 
-        {/* Mobile Footer: Flat layout (no card) matching mobile design */}
-        <div className="lg:hidden w-full px-4 sm:px-6 pt-5 pb-2">
+        {/* Mobile Footer: Flat layout (no card) with inward horizontal inset */}
+        <div className="lg:hidden w-full max-w-xl mx-auto px-7 sm:px-10 pt-5 pb-2">
           <div className="flex items-center justify-between gap-3 pb-3.5">
             <div className="min-w-0">
               <div className="text-[15px] sm:text-base font-bold text-slate-900 dark:text-slate-100 leading-snug truncate">
