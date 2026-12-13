@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Home,
   LayoutDashboard,
+  LayoutGrid,
   Loader2,
   LogOut,
   Mail,
@@ -126,6 +127,7 @@ import {
   ScoreViewMode,
 } from './components/ScoresTab';
 import { RosterAndSheetTab } from './components/RosterAndSheetTab';
+import { MoreTab, MoreViewMode } from './components/MoreTab';
 import { AuthPortalView } from './components/AuthPortalView';
 import { AdminDashboard } from './components/AdminDashboard';
 import { PrincipalDashboard } from './components/PrincipalDashboard';
@@ -174,7 +176,7 @@ import {
   saveThemeMode,
 } from './utils/theme';
 
-type TabKey = 'dashboard' | 'attendance' | 'scores' | 'roster';
+type TabKey = 'dashboard' | 'attendance' | 'scores' | 'roster' | 'more';
 
 const DRAFT_STORAGE_KEY_V2 = 'khmer_classbook_draft_v2';
 const DRAFT_STORAGE_KEY_V1 = 'khmer_classbook_draft_v1';
@@ -567,9 +569,13 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
   const [scoreScope, setScoreScope] = useState<ScoreScopeMode>('monthly');
   const [scoresViewMode, setScoresViewMode] = useState<ScoreViewMode>('overview');
+  const [moreViewMode, setMoreViewMode] = useState<MoreViewMode>('overview');
   useEffect(() => {
     if (activeTab !== 'scores') {
       setScoresViewMode('overview');
+    }
+    if (activeTab !== 'more') {
+      setMoreViewMode('overview');
     }
   }, [activeTab]);
   const [scoresPrefs, setScoresPrefs] = useState<ScoresSelectionPrefs>(() =>
@@ -3239,6 +3245,13 @@ export default function App() {
           iconClass:
             'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-800/60',
         };
+      case 'more':
+        return {
+          title: 'ផ្សេងៗ',
+          Icon: LayoutGrid,
+          iconClass:
+            'bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 border-purple-200/80 dark:border-purple-800/60',
+        };
       case 'roster':
       default:
         return {
@@ -3935,6 +3948,31 @@ export default function App() {
                 </span>
                 <span className="truncate">ព័ត៌មានសិស្ស</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreViewMode('overview');
+                  setActiveTab('more');
+                }}
+                aria-current={activeTab === 'more' ? 'page' : undefined}
+                className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-3 text-sm transition-all duration-150 whitespace-nowrap cursor-pointer text-left ${
+                  activeTab === 'more'
+                    ? 'bg-purple-50/95 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 font-semibold shadow-[inset_0_0_0_1px_rgba(147,51,234,0.22)] dark:shadow-[inset_0_0_0_1px_rgba(192,132,252,0.32)]'
+                    : 'text-slate-600 dark:text-slate-300 font-medium hover:bg-slate-100/80 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                <span
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                    activeTab === 'more'
+                      ? 'bg-purple-100/90 dark:bg-purple-900/70 text-purple-600 dark:text-purple-300'
+                      : 'bg-slate-100 dark:bg-slate-800 text-purple-500 dark:text-purple-400'
+                  }`}
+                >
+                  <LayoutGrid className="w-4.5 h-4.5" />
+                </span>
+                <span className="truncate">ផ្សេងៗ</span>
+              </button>
             </nav>
           </div>
 
@@ -3960,8 +3998,8 @@ export default function App() {
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Main Content Container */}
           <main className="w-full min-w-0 max-w-[1400px] mx-auto px-3.5 sm:px-6 lg:px-6 pt-4 lg:pt-5 pb-4 lg:pb-8 space-y-4">
-        {/* Dynamic Page Heading (Mobile & Tablet only — Desktop shows title in Top Bar; ScoresTab owns its own mobile header) */}
-        {activeTab !== 'scores' && (
+        {/* Dynamic Page Heading (Mobile & Tablet only — Desktop shows title in Top Bar; ScoresTab & MoreTab own their mobile headers) */}
+        {activeTab !== 'scores' && activeTab !== 'more' && (
           <div className="lg:hidden flex items-center justify-between gap-2.5 sm:gap-3 px-1 min-w-0">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <div
@@ -4407,6 +4445,22 @@ export default function App() {
             onNotify={(type, text) => setBannerMsg({ type, text })}
           />
         )}
+        {activeTab === 'more' && (
+          <MoreTab
+            key={user?.uid || 'guest'}
+            viewMode={moreViewMode}
+            onChangeViewMode={setMoreViewMode}
+            settings={settings}
+            students={students}
+            studentPhotos={studentPhotos}
+            monthlyScoresByMonth={monthlyScoresByMonth}
+            semester1Scores={semesterScoresByTerm['1'] || {}}
+            semester2Scores={semesterScoresByTerm['2'] || {}}
+            annualScores={semesterScoresByTerm['annual'] || {}}
+            remarks={remarks}
+            teacherDisplayName={userProfile?.displayName || settings.teacherName}
+          />
+        )}
           </main>
 
           <AppFooter />
@@ -4416,12 +4470,12 @@ export default function App() {
       {/* Mobile & Portrait Bottom Navigation Bar (64px height, Thumb Zone) */}
       <nav
         aria-label="ម៉ឺនុយចម្បង"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_-4px_20px_-6px_rgba(0,0,0,0.45)] grid grid-cols-4 items-center px-1"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_-4px_20px_-6px_rgba(0,0,0,0.45)] grid grid-cols-5 items-center px-1"
       >
         <button
           type="button"
           onClick={() => setActiveTab('dashboard')}
-          className={`h-12 mx-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
+          className={`h-12 mx-0.5 px-0.5 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 min-w-0 ${
             activeTab === 'dashboard'
               ? 'text-indigo-700 dark:text-indigo-300 bg-indigo-50/90 dark:bg-indigo-950/60 shadow-[inset_0_0_0_1px_rgba(99,102,241,0.2)] dark:shadow-[inset_0_0_0_1px_rgba(129,140,248,0.3)]'
               : 'text-slate-600 dark:text-slate-400'
@@ -4434,7 +4488,7 @@ export default function App() {
                 : 'text-indigo-500 dark:text-indigo-400'
             }`}
           />
-          <span className="text-[10px] min-[400px]:text-[11px] font-semibold leading-none whitespace-nowrap">
+          <span className="text-[9.5px] min-[400px]:text-[11px] font-semibold leading-none whitespace-nowrap truncate max-w-full">
             ផ្ទាំងគ្រប់គ្រង
           </span>
         </button>
@@ -4442,7 +4496,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => setActiveTab('attendance')}
-          className={`h-12 mx-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
+          className={`h-12 mx-0.5 px-0.5 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 min-w-0 ${
             activeTab === 'attendance'
               ? 'text-blue-700 dark:text-blue-300 bg-blue-50/90 dark:bg-blue-950/60 shadow-[inset_0_0_0_1px_rgba(59,130,246,0.18)] dark:shadow-[inset_0_0_0_1px_rgba(96,165,250,0.3)]'
               : 'text-slate-600 dark:text-slate-400'
@@ -4455,7 +4509,7 @@ export default function App() {
                 : 'text-blue-500 dark:text-blue-400'
             }`}
           />
-          <span className="text-[10px] min-[400px]:text-[11px] font-semibold leading-none whitespace-nowrap">
+          <span className="text-[9.5px] min-[400px]:text-[11px] font-semibold leading-none whitespace-nowrap truncate max-w-full">
             វត្តមាន
           </span>
         </button>
@@ -4466,7 +4520,7 @@ export default function App() {
             setScoresViewMode('overview');
             setActiveTab('scores');
           }}
-          className={`h-12 mx-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
+          className={`h-12 mx-0.5 px-0.5 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 min-w-0 ${
             activeTab === 'scores'
               ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/60 shadow-[inset_0_0_0_1px_rgba(16,185,129,0.2)] dark:shadow-[inset_0_0_0_1px_rgba(52,211,153,0.3)]'
               : 'text-slate-600 dark:text-slate-400'
@@ -4479,7 +4533,7 @@ export default function App() {
                 : 'text-emerald-500 dark:text-emerald-400'
             }`}
           />
-          <span className="text-[10px] min-[400px]:text-[11px] font-semibold leading-none whitespace-nowrap">
+          <span className="text-[9.5px] min-[400px]:text-[11px] font-semibold leading-none whitespace-nowrap truncate max-w-full">
             ស្រង់ពិន្ទុ
           </span>
         </button>
@@ -4487,7 +4541,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => setActiveTab('roster')}
-          className={`h-12 mx-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
+          className={`h-12 mx-0.5 px-0.5 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 min-w-0 ${
             activeTab === 'roster'
               ? 'text-violet-700 dark:text-violet-300 bg-violet-50/90 dark:bg-violet-950/60 shadow-[inset_0_0_0_1px_rgba(139,92,246,0.2)] dark:shadow-[inset_0_0_0_1px_rgba(167,139,250,0.3)]'
               : 'text-slate-600 dark:text-slate-400'
@@ -4500,8 +4554,32 @@ export default function App() {
                 : 'text-violet-500 dark:text-violet-400'
             }`}
           />
-          <span className="text-[10px] min-[400px]:text-[11px] font-semibold leading-none whitespace-nowrap">
+          <span className="text-[9.5px] min-[400px]:text-[11px] font-semibold leading-none whitespace-nowrap truncate max-w-full">
             ព័ត៌មានសិស្ស
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setMoreViewMode('overview');
+            setActiveTab('more');
+          }}
+          className={`h-12 mx-0.5 px-0.5 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 min-w-0 ${
+            activeTab === 'more'
+              ? 'text-purple-700 dark:text-purple-300 bg-purple-50/90 dark:bg-purple-950/60 shadow-[inset_0_0_0_1px_rgba(147,51,234,0.2)] dark:shadow-[inset_0_0_0_1px_rgba(192,132,252,0.3)]'
+              : 'text-slate-600 dark:text-slate-400'
+          }`}
+        >
+          <LayoutGrid
+            className={`w-5 h-5 ${
+              activeTab === 'more'
+                ? 'text-purple-600 dark:text-purple-300'
+                : 'text-purple-500 dark:text-purple-400'
+            }`}
+          />
+          <span className="text-[9.5px] min-[400px]:text-[11px] font-semibold leading-none whitespace-nowrap truncate max-w-full">
+            ផ្សេងៗ
           </span>
         </button>
       </nav>

@@ -1,0 +1,1416 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Award,
+  BarChart3,
+  Calendar,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  FileImage,
+  FileText,
+  LayoutGrid,
+  ListOrdered,
+  Loader2,
+  MoreHorizontal,
+  Trophy,
+} from 'lucide-react';
+import {
+  ClassSettings,
+  KHMER_MONTHS,
+  MonthlyScoresByMonth,
+  RemarksMap,
+  ScoreMap,
+  Student,
+  getMonthlyScoresMonthYear,
+} from '../types/gradebook';
+import { StudentPhotosMap } from '../services/studentPhotos';
+import {
+  computeAnnualResults,
+  computeCombinedMonthlyResults,
+  computeMonthlyResults,
+  computeSemesterResults,
+  getCalendarYearForAcademicMonth,
+} from '../utils/calculations';
+import { formatKhmerOfficialDate, toKhmerDigits } from '../utils/khmerCalendar';
+import { exportCustomHtmlPdf, exportCustomHtmlPng } from '../services/pdfExport';
+
+export type MoreViewMode = 'overview' | 'reports-menu' | 'ranking' | 'honor';
+export type ReportPeriodType = 'monthly' | 'semester1' | 'semester2' | 'annual';
+
+interface MoreTabProps {
+  viewMode: MoreViewMode;
+  onChangeViewMode: (mode: MoreViewMode) => void;
+  settings: ClassSettings;
+  students: Student[];
+  studentPhotos?: StudentPhotosMap;
+  monthlyScoresByMonth: MonthlyScoresByMonth;
+  semester1Scores: ScoreMap;
+  semester2Scores: ScoreMap;
+  annualScores: ScoreMap;
+  remarks: RemarksMap;
+  teacherDisplayName?: string;
+}
+
+interface RankedStudentRow {
+  index: number;
+  student: Student;
+  average: number;
+  rank: number;
+  grade: string;
+  passed: boolean;
+  remark: string;
+}
+
+const ACADEMIC_MONTH_ORDER = [11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function pad2(n: number): string {
+  return String(Math.max(0, Math.floor(n))).padStart(2, '0');
+}
+
+function getGradeBadgeHex(grade: string): string {
+  switch (grade) {
+    case 'A':
+      return '#15803d';
+    case 'B':
+      return '#1d4ed8';
+    case 'C':
+      return '#b45309';
+    case 'D':
+      return '#ea580c';
+    case 'E':
+      return '#e11d48';
+    case 'F':
+    default:
+      return '#dc2626';
+  }
+}
+
+function buildGoldSealPath(
+  cx: number,
+  cy: number,
+  outerR: number,
+  innerR: number,
+  points: number
+): string {
+  const coords: string[] = [];
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const angle = (Math.PI * i) / points - Math.PI / 2;
+    const x = cx + r * Math.cos(angle);
+    const y = cy + r * Math.sin(angle);
+    coords.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(2)} ${y.toFixed(2)}`);
+  }
+  return `${coords.join(' ')} Z`;
+}
+
+const GOLD_SEAL_PATH = buildGoldSealPath(28, 26, 23, 19.8, 22);
+
+const HonorRosetteSvg: React.FC<{ rankText: string; className?: string }> = ({
+  rankText,
+  className = 'w-12 h-14',
+}) => (
+  <svg viewBox="0 0 56 66" className={className} aria-hidden="true">
+    {/* Red ribbon tails */}
+    <path d="M19 37 L13 62 L21 56 L26 62 L28 40 Z" fill="#dc2626" />
+    <path d="M37 37 L43 62 L35 56 L30 62 L28 40 Z" fill="#b91c1c" />
+    {/* Serrated gold rosette */}
+    <path d={GOLD_SEAL_PATH} fill="#facc15" stroke="#ca8a04" strokeWidth="1.2" />
+    <circle cx="28" cy="26" r="16.5" fill="#fde047" stroke="#eab308" strokeWidth="1.2" />
+    <circle cx="28" cy="26" r="13.5" fill="none" stroke="#ca8a04" strokeWidth="0.9" opacity="0.7" />
+    <text
+      x="28"
+      y="32"
+      textAnchor="middle"
+      fill="#1e3a8a"
+      fontSize="16"
+      fontWeight="800"
+      fontFamily="'Hanuman', 'Teachers', serif"
+    >
+      {rankText}
+    </text>
+  </svg>
+);
+
+function buildHonorRosetteSvgString(rankText: string): string {
+  return `<svg viewBox="0 0 56 66" width="46" height="54" style="display:block;flex-shrink:0;">
+    <path d="M19 37 L13 62 L21 56 L26 62 L28 40 Z" fill="#dc2626" />
+    <path d="M37 37 L43 62 L35 56 L30 62 L28 40 Z" fill="#b91c1c" />
+    <path d="${GOLD_SEAL_PATH}" fill="#facc15" stroke="#ca8a04" stroke-width="1.2" />
+    <circle cx="28" cy="26" r="16.5" fill="#fde047" stroke="#eab308" stroke-width="1.2" />
+    <circle cx="28" cy="26" r="13.5" fill="none" stroke="#ca8a04" stroke-width="0.9" opacity="0.7" />
+    <text x="28" y="32" text-anchor="middle" fill="#1e3a8a" font-size="16" font-weight="800" font-family="'Hanuman','Teachers',serif">${escapeHtml(
+      rankText
+    )}</text>
+  </svg>`;
+}
+
+export const MoreTab: React.FC<MoreTabProps> = ({
+  viewMode,
+  onChangeViewMode,
+  settings,
+  students,
+  studentPhotos = {},
+  monthlyScoresByMonth,
+  semester1Scores,
+  semester2Scores,
+  annualScores,
+  remarks,
+  teacherDisplayName,
+}) => {
+  const defaultMonthlyPeriod = getMonthlyScoresMonthYear(settings);
+  const [periodType, setPeriodType] = useState<ReportPeriodType>('monthly');
+  const [selectedMonth, setSelectedMonth] = useState<number>(defaultMonthlyPeriod.month);
+  const [rankSortMode, setRankSortMode] = useState<'byRank' | 'byRoster'>('byRank');
+  const [exportingType, setExportingType] = useState<'pdf' | 'png' | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelectedMonth(defaultMonthlyPeriod.month);
+  }, [defaultMonthlyPeriod.month]);
+
+  useEffect(() => {
+    setExportError(null);
+  }, [viewMode, periodType, selectedMonth]);
+
+  const rawClassName = settings.className?.trim() || '';
+  const classDisplayLabel = rawClassName
+    ? rawClassName.startsWith('ថ្នាក់')
+      ? toKhmerDigits(rawClassName)
+      : `ថ្នាក់ទី ${toKhmerDigits(rawClassName)}`
+    : 'ថ្នាក់ទី ........';
+
+  const clusterOrDistrictLine =
+    settings.schoolCluster?.trim() ||
+    settings.districtAdmin?.trim() ||
+    'កម្រងសាលា ........................';
+  const schoolLine =
+    settings.schoolName?.trim() || 'សាលាបឋមសិក្សា ........................';
+  const resolvedTeacherName =
+    teacherDisplayName?.trim() || settings.teacherName?.trim() || '';
+
+  const khmerOfficialDate = useMemo(() => formatKhmerOfficialDate(new Date()), []);
+  const locationSolarLine = settings.schoolName?.trim()
+    ? `${settings.schoolName.trim()} ,${khmerOfficialDate.solarLine}`
+    : khmerOfficialDate.solarLine;
+
+  const selectedMonthLabel =
+    KHMER_MONTHS.find((m) => m.value === selectedMonth)?.label || `${selectedMonth}`;
+
+  const periodSubtitleLabel = useMemo(() => {
+    if (periodType === 'monthly') return `ប្រចាំខែ ${selectedMonthLabel}`;
+    if (periodType === 'semester1') return 'ប្រចាំឆមាសទី ១';
+    if (periodType === 'semester2') return 'ប្រចាំឆមាសទី ២';
+    return 'ប្រចាំឆ្នាំ';
+  }, [periodType, selectedMonthLabel]);
+
+  const academicYearKhmer = toKhmerDigits(settings.academicYear);
+
+  // Month options sorted in Cambodian academic order with indicator for months that have scores
+  const monthOptions = useMemo(() => {
+    return ACADEMIC_MONTH_ORDER.map((m) => {
+      const label = KHMER_MONTHS.find((km) => km.value === m)?.label || `${m}`;
+      const calYear = getCalendarYearForAcademicMonth(
+        settings.academicYear,
+        m,
+        settings.year
+      );
+      const scoreMap = monthlyScoresByMonth[`${calYear}-${m}`];
+      const hasScores = Boolean(
+        scoreMap &&
+          Object.values(scoreMap).some((stuScores) =>
+            Object.values(stuScores).some((v) => typeof v === 'number' && !Number.isNaN(v))
+          )
+      );
+      return { month: m, year: calYear, label, hasScores };
+    });
+  }, [settings.academicYear, settings.year, monthlyScoresByMonth]);
+
+  // Compute student rows for the active period
+  const computedRows = useMemo<RankedStudentRow[]>(() => {
+    const passThreshold = settings.maxScore === 100 ? 50 : 5;
+
+    if (periodType === 'monthly') {
+      const targetYear = getCalendarYearForAcademicMonth(
+        settings.academicYear,
+        selectedMonth,
+        settings.year
+      );
+      const scoreMap = monthlyScoresByMonth[`${targetYear}-${selectedMonth}`] || {};
+      const resMap = computeMonthlyResults(students, scoreMap, settings.maxScore);
+      return students.map((stu, idx) => {
+        const res = resMap[stu.id];
+        const avg = res?.average ?? 0;
+        return {
+          index: idx,
+          student: stu,
+          average: avg,
+          rank: res?.rank ?? 1,
+          grade: res?.grade ?? 'F',
+          passed: avg >= passThreshold,
+          remark: remarks[stu.id] || '',
+        };
+      });
+    }
+
+    const sem1Monthly = computeCombinedMonthlyResults(
+      students,
+      monthlyScoresByMonth,
+      settings.academicYear,
+      settings.year,
+      settings.semester1Months,
+      settings.maxScore
+    );
+    const sem1Res = computeSemesterResults(
+      students,
+      semester1Scores,
+      sem1Monthly.results,
+      settings.maxScore
+    );
+
+    if (periodType === 'semester1') {
+      return students.map((stu, idx) => {
+        const res = sem1Res[stu.id];
+        const avg = res?.semesterAverage ?? 0;
+        return {
+          index: idx,
+          student: stu,
+          average: avg,
+          rank: res?.rank ?? 1,
+          grade: res?.grade ?? 'F',
+          passed: avg >= passThreshold,
+          remark: remarks[stu.id] || '',
+        };
+      });
+    }
+
+    const sem2Monthly = computeCombinedMonthlyResults(
+      students,
+      monthlyScoresByMonth,
+      settings.academicYear,
+      settings.year,
+      settings.semester2Months,
+      settings.maxScore
+    );
+    const sem2Res = computeSemesterResults(
+      students,
+      semester2Scores,
+      sem2Monthly.results,
+      settings.maxScore
+    );
+
+    if (periodType === 'semester2') {
+      return students.map((stu, idx) => {
+        const res = sem2Res[stu.id];
+        const avg = res?.semesterAverage ?? 0;
+        return {
+          index: idx,
+          student: stu,
+          average: avg,
+          rank: res?.rank ?? 1,
+          grade: res?.grade ?? 'F',
+          passed: avg >= passThreshold,
+          remark: remarks[stu.id] || '',
+        };
+      });
+    }
+
+    const annRes = computeAnnualResults(
+      students,
+      sem1Res,
+      sem2Res,
+      annualScores,
+      settings.maxScore
+    );
+    return students.map((stu, idx) => {
+      const res = annRes[stu.id];
+      const avg = res?.annualAverage ?? 0;
+      return {
+        index: idx,
+        student: stu,
+        average: avg,
+        rank: res?.rank ?? 1,
+        grade: res?.grade ?? 'F',
+        passed: avg >= passThreshold,
+        remark: remarks[stu.id] || '',
+      };
+    });
+  }, [
+    periodType,
+    selectedMonth,
+    settings.academicYear,
+    settings.year,
+    settings.maxScore,
+    settings.semester1Months,
+    settings.semester2Months,
+    monthlyScoresByMonth,
+    semester1Scores,
+    semester2Scores,
+    annualScores,
+    students,
+    remarks,
+  ]);
+
+  const rankingRows = useMemo(() => {
+    if (rankSortMode === 'byRoster') return computedRows;
+    return [...computedRows].sort((a, b) => {
+      if (a.rank !== b.rank) return a.rank - b.rank;
+      if (Math.abs(b.average - a.average) > 1e-9) return b.average - a.average;
+      return a.index - b.index;
+    });
+  }, [computedRows, rankSortMode]);
+
+  const topFiveHonorRows = useMemo(() => {
+    return [...computedRows]
+      .sort((a, b) => {
+        if (a.rank !== b.rank) return a.rank - b.rank;
+        if (Math.abs(b.average - a.average) > 1e-9) return b.average - a.average;
+        return a.index - b.index;
+      })
+      .slice(0, 5);
+  }, [computedRows]);
+
+  const rankingSummary = useMemo(() => {
+    const total = computedRows.length;
+    const femaleTotal = computedRows.filter((r) => r.student.gender === 'ស្រី').length;
+    const passedRows = computedRows.filter((r) => r.passed);
+    const failedRows = computedRows.filter((r) => !r.passed);
+    return {
+      total,
+      femaleTotal,
+      passTotal: passedRows.length,
+      passFemale: passedRows.filter((r) => r.student.gender === 'ស្រី').length,
+      failTotal: failedRows.length,
+      failFemale: failedRows.filter((r) => r.student.gender === 'ស្រី').length,
+    };
+  }, [computedRows]);
+
+  const splitIndex = Math.ceil(rankingRows.length / 2);
+  const leftRankingRows = rankingRows.slice(0, splitIndex);
+  const rightRankingRows = rankingRows.slice(splitIndex);
+
+  const buildRankingExportHtml = (): string => {
+    const titleText = `ចំណាត់ថ្នាក់${periodSubtitleLabel}`;
+    const bodyRowsHtml = leftRankingRows
+      .map((leftRow, i) => {
+        const rightRow = rightRankingRows[i];
+        const leftOrder = i + 1;
+        const rightOrder = splitIndex + i + 1;
+
+        const renderCells = (row: RankedStudentRow | undefined, orderNum: number) => {
+          if (!row) {
+            return `
+              <td style="border:1px solid #334155;padding:6px 4px;text-align:center;"></td>
+              <td style="border:1px solid #334155;padding:6px 8px;"></td>
+              <td style="border:1px solid #334155;padding:6px 4px;"></td>
+              <td style="border:1px solid #334155;padding:6px 6px;"></td>
+              <td style="border:1px solid #334155;padding:6px 4px;"></td>
+              <td style="border:1px solid #334155;padding:6px 4px;"></td>
+              <td style="border:1px solid #334155;padding:6px 6px;"></td>
+            `;
+          }
+          const avgColor = row.passed ? '#0f172a' : '#dc2626';
+          const gradeColor = row.grade === 'F' ? '#dc2626' : '#0f172a';
+          return `
+            <td style="border:1px solid #334155;padding:6px 4px;text-align:center;font-size:12px;">${orderNum}</td>
+            <td style="border:1px solid #334155;padding:6px 8px;text-align:left;font-size:12px;white-space:nowrap;">${escapeHtml(
+              row.student.name
+            )}</td>
+            <td style="border:1px solid #334155;padding:6px 4px;text-align:center;font-size:12px;white-space:nowrap;">${escapeHtml(
+              row.student.gender
+            )}</td>
+            <td style="border:1px solid #334155;padding:6px 6px;text-align:center;font-size:12px;color:${avgColor};">${row.average.toFixed(
+              2
+            )}</td>
+            <td style="border:1px solid #334155;padding:6px 4px;text-align:center;font-size:12px;font-weight:700;color:#dc2626;">${row.rank}</td>
+            <td style="border:1px solid #334155;padding:6px 4px;text-align:center;font-size:12px;font-weight:700;color:${gradeColor};">${escapeHtml(
+              row.grade
+            )}</td>
+            <td style="border:1px solid #334155;padding:6px 6px;text-align:left;font-size:11px;">${escapeHtml(
+              row.remark
+            )}</td>
+          `;
+        };
+
+        return `<tr>${renderCells(leftRow, leftOrder)}${renderCells(
+          rightRow,
+          rightOrder
+        )}</tr>`;
+      })
+      .join('');
+
+    const headerCols = `
+      <th style="border:1px solid #334155;padding:6px 4px;text-align:center;font-size:12px;font-weight:700;width:36px;">ល.រ</th>
+      <th style="border:1px solid #334155;padding:6px 8px;text-align:center;font-size:12px;font-weight:700;min-width:135px;">គោត្តនាម និងនាម</th>
+      <th style="border:1px solid #334155;padding:6px 4px;text-align:center;font-size:12px;font-weight:700;width:44px;">ភេទ</th>
+      <th style="border:1px solid #334155;padding:6px 6px;text-align:center;font-size:12px;font-weight:700;width:54px;">ម.ភាគ</th>
+      <th style="border:1px solid #334155;padding:6px 4px;text-align:center;font-size:12px;font-weight:700;width:54px;">ចំ.ថ្នាក់</th>
+      <th style="border:1px solid #334155;padding:6px 4px;text-align:center;font-size:12px;font-weight:700;width:48px;">និទ្ទេស</th>
+      <th style="border:1px solid #334155;padding:6px 6px;text-align:center;font-size:12px;font-weight:700;width:54px;">ផ្សេងៗ</th>
+    `;
+
+    return `
+      <div style="background:#ffffff;color:#0f172a;padding:22px 26px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
+        <div style="text-align:center;margin-bottom:6px;">
+          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:15px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+          <div style="font-size:11px;color:#334155;letter-spacing:1px;margin-top:2px;">────────── ❖ ──────────</div>
+        </div>
+
+        <div style="text-align:left;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11.5px;line-height:1.85;margin-bottom:8px;">
+          <div>${escapeHtml(clusterOrDistrictLine)}</div>
+          <div>${escapeHtml(schoolLine)}</div>
+          <div>${escapeHtml(classDisplayLabel)}</div>
+        </div>
+
+        <div style="text-align:center;margin:6px 0 14px 0;">
+          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:20px;line-height:1.5;">${escapeHtml(
+            titleText
+          )}</div>
+          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13px;margin-top:4px;">ឆ្នាំសិក្សា ${escapeHtml(
+            academicYearKhmer
+          )}</div>
+        </div>
+
+        <table style="width:100%;border-collapse:collapse;">
+          <thead>
+            <tr style="background:#f8fafc;">
+              ${headerCols}
+              ${headerCols}
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              bodyRowsHtml ||
+              `<tr><td colspan="14" style="border:1px solid #334155;padding:18px;text-align:center;font-size:12px;color:#64748b;">មិនទាន់មានទិន្នន័យសិស្សទេ</td></tr>`
+            }
+          </tbody>
+        </table>
+
+        <div style="margin-top:12px;font-size:12.5px;line-height:1.85;padding-left:6px;">
+          <div style="display:flex;gap:120px;">
+            <span style="min-width:210px;">- សិស្សសរុប &nbsp;&nbsp; ${pad2(
+              rankingSummary.total
+            )} &nbsp; នាក់</span>
+            <span>ស្រី &nbsp;&nbsp; ${pad2(rankingSummary.femaleTotal)} &nbsp; នាក់</span>
+          </div>
+          <div style="display:flex;gap:120px;">
+            <span style="min-width:210px;">- សិស្សជាប់មធ្យមភាគសរុប &nbsp; ${pad2(
+              rankingSummary.passTotal
+            )} &nbsp; នាក់</span>
+            <span>ស្រី &nbsp;&nbsp; ${pad2(rankingSummary.passFemale)} &nbsp; នាក់</span>
+          </div>
+          <div style="display:flex;gap:120px;">
+            <span style="min-width:210px;">- សិស្សធ្លាក់មធ្យមភាគសរុប &nbsp; ${pad2(
+              rankingSummary.failTotal
+            )} &nbsp; នាក់</span>
+            <span>ស្រី &nbsp;&nbsp; ${pad2(rankingSummary.failFemale)} &nbsp; នាក់</span>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:14px;padding:0 48px;">
+          <div style="text-align:center;min-width:220px;padding-top:30px;">
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:12px;">បានឃើញ និងឯកភាព</div>
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:12px;margin-top:4px;">នាយកសាលា</div>
+          </div>
+          <div style="text-align:center;min-width:280px;">
+            <div style="font-size:12px;">${escapeHtml(khmerOfficialDate.lunarLine)}</div>
+            <div style="font-size:12px;margin-top:3px;">${escapeHtml(
+              locationSolarLine
+            )}</div>
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:12px;margin-top:4px;">គ្រូបន្ទុកថ្នាក់</div>
+            ${
+              resolvedTeacherName
+                ? `<div style="font-weight:700;font-size:13px;margin-top:42px;">${escapeHtml(
+                    resolvedTeacherName
+                  )}</div>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  const buildHonorExportHtml = (): string => {
+    const titleText = `តារាងកិត្តិយស${periodSubtitleLabel}`;
+
+    const renderHonorSlotHtml = (
+      row: RankedStudentRow | undefined,
+      orientation: 'center' | 'left' | 'right'
+    ) => {
+      if (!row) {
+        return `<div style="width:280px;height:170px;"></div>`;
+      }
+      const photoUrl = studentPhotos[row.student.id];
+      const rankKh = toKhmerDigits(row.rank);
+      const medalSvg = buildHonorRosetteSvgString(rankKh);
+      const gradeHex = getGradeBadgeHex(row.grade);
+      const gradePill = `<div style="width:34px;height:34px;border-radius:8px;background:${gradeHex};color:#ffffff;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(
+        row.grade
+      )}</div>`;
+      const namePill = `<div style="flex:1;min-width:130px;padding:4px 12px;text-align:center;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13.5px;color:#173673;white-space:nowrap;">${escapeHtml(
+        row.student.name
+      )}</div>`;
+
+      const photoBox = `<div style="width:104px;height:130px;border-radius:10px;border:2px solid #1e3a8a;background:#ffffff;overflow:hidden;display:flex;align-items:center;justify-content:center;margin:0 auto;">
+        ${
+          photoUrl
+            ? `<img src="${escapeHtml(
+                photoUrl
+              )}" alt="${escapeHtml(
+                row.student.name
+              )}" style="width:100%;height:100%;object-fit:cover;" />`
+            : ''
+        }
+      </div>`;
+
+      const bannerInner =
+        orientation === 'left'
+          ? `${gradePill}${namePill}${medalSvg}`
+          : `${medalSvg}${namePill}${gradePill}`;
+
+      return `
+        <div style="display:flex;flex-direction:column;align-items:center;width:295px;">
+          ${photoBox}
+          <div style="margin-top:-4px;width:100%;height:38px;border-radius:10px;border:2px solid #dc2626;background:#ffffff;display:flex;align-items:center;justify-content:space-between;padding:0 2px;box-shadow:0 2px 6px rgba(15,23,42,0.08);position:relative;">
+            ${bannerInner}
+          </div>
+        </div>
+      `;
+    };
+
+    const slot1 = topFiveHonorRows[0];
+    const slot2 = topFiveHonorRows[1];
+    const slot3 = topFiveHonorRows[2];
+    const slot4 = topFiveHonorRows[3];
+    const slot5 = topFiveHonorRows[4];
+
+    return `
+      <div style="background:#ffffff;color:#0f172a;padding:24px 28px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
+        <div style="text-align:center;margin-bottom:6px;">
+          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:15px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+          <div style="font-size:11px;color:#334155;letter-spacing:1px;margin-top:2px;">────────── ❖ ──────────</div>
+        </div>
+
+        <div style="text-align:left;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11.5px;line-height:1.85;margin-bottom:8px;">
+          <div>${escapeHtml(clusterOrDistrictLine)}</div>
+          <div>${escapeHtml(schoolLine)}</div>
+          <div>${escapeHtml(classDisplayLabel)}</div>
+        </div>
+
+        <div style="text-align:center;margin:6px 0 18px 0;">
+          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:21px;color:#173673;line-height:1.5;">${escapeHtml(
+            titleText
+          )}</div>
+          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13px;color:#173673;margin-top:4px;">ឆ្នាំសិក្សា ${escapeHtml(
+            academicYearKhmer
+          )}</div>
+        </div>
+
+        ${
+          topFiveHonorRows.length === 0
+            ? `<div style="padding:48px 16px;text-align:center;font-size:13px;color:#64748b;">មិនទាន់មានទិន្នន័យសិស្សសម្រាប់បង្ហាញតារាងកិត្តិយសទេ</div>`
+            : `<div style="display:flex;flex-direction:column;align-items:center;gap:22px;">
+                <div style="display:flex;justify-content:center;width:100%;">
+                  ${renderHonorSlotHtml(slot1, 'center')}
+                </div>
+                ${
+                  slot2 || slot3
+                    ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;width:100%;padding:0 16px;gap:28px;">
+                        ${renderHonorSlotHtml(slot2, 'left')}
+                        ${renderHonorSlotHtml(slot3, 'right')}
+                      </div>`
+                    : ''
+                }
+                ${
+                  slot4 || slot5
+                    ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;width:100%;padding:0 16px;gap:28px;">
+                        ${renderHonorSlotHtml(slot4, 'left')}
+                        ${renderHonorSlotHtml(slot5, 'right')}
+                      </div>`
+                    : ''
+                }
+              </div>`
+        }
+
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:34px;padding:0 36px;">
+          <div style="text-align:center;min-width:210px;padding-top:30px;">
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:12px;">បានឃើញ និងឯកភាព</div>
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:12px;margin-top:4px;">នាយកសាលា</div>
+          </div>
+          <div style="text-align:center;min-width:270px;">
+            <div style="font-size:12px;">${escapeHtml(khmerOfficialDate.lunarLine)}</div>
+            <div style="font-size:12px;margin-top:3px;">${escapeHtml(
+              locationSolarLine
+            )}</div>
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:12px;margin-top:4px;">គ្រូបន្ទុកថ្នាក់</div>
+            ${
+              resolvedTeacherName
+                ? `<div style="font-weight:700;font-size:13px;margin-top:42px;">${escapeHtml(
+                    resolvedTeacherName
+                  )}</div>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  const handleExport = async (kind: 'pdf' | 'png') => {
+    if (exportingType) return;
+    setExportingType(kind);
+    setExportError(null);
+    try {
+      const isHonor = viewMode === 'honor';
+      const html = isHonor ? buildHonorExportHtml() : buildRankingExportHtml();
+      const widthPx = isHonor ? 780 : 1020;
+      const periodSlug =
+        periodType === 'monthly'
+          ? `month-${selectedMonth}`
+          : periodType === 'semester1'
+          ? 'semester-1'
+          : periodType === 'semester2'
+          ? 'semester-2'
+          : 'annual';
+      const baseName = isHonor
+        ? `honor-roll-${periodSlug}`
+        : `ranking-table-${periodSlug}`;
+
+      if (kind === 'pdf') {
+        await exportCustomHtmlPdf({
+          html,
+          widthPx,
+          orientation: isHonor ? 'portrait' : 'landscape',
+          filename: `${baseName}.pdf`,
+        });
+      } else {
+        await exportCustomHtmlPng({
+          html,
+          widthPx,
+          filename: `${baseName}.png`,
+        });
+      }
+    } catch (err) {
+      setExportError(
+        err instanceof Error
+          ? err.message
+          : 'មានបញ្ហាក្នុងការទាញយកឯកសារ។ សូមព្យាយាមម្តងទៀត។'
+      );
+    } finally {
+      setExportingType(null);
+    }
+  };
+
+  const renderHonorSlot = (
+    row: RankedStudentRow | undefined,
+    orientation: 'center' | 'left' | 'right'
+  ) => {
+    if (!row) {
+      return <div className="hidden sm:block w-full max-w-[270px]" aria-hidden="true" />;
+    }
+    const photoUrl = studentPhotos[row.student.id];
+    const rankKh = toKhmerDigits(row.rank);
+    const gradeHex = getGradeBadgeHex(row.grade);
+
+    const gradeEl = (
+      <span
+        style={{ backgroundColor: gradeHex }}
+        className="w-8 h-8 rounded-md text-white font-extrabold text-sm flex items-center justify-center shrink-0 shadow-xs"
+      >
+        {row.grade}
+      </span>
+    );
+
+    const medalEl = (
+      <div className="shrink-0 -my-2">
+        <HonorRosetteSvg rankText={rankKh} className="w-11 h-[54px]" />
+      </div>
+    );
+
+    const nameEl = (
+      <span className="flex-1 min-w-0 px-2 text-center font-['Moul','Hanuman',serif] font-normal text-xs sm:text-[13px] text-[#173673] truncate">
+        {row.student.name}
+      </span>
+    );
+
+    return (
+      <div className="flex flex-col items-center w-full max-w-[270px] mx-auto">
+        <div className="w-[96px] h-[120px] sm:w-[106px] sm:h-[132px] rounded-xl border-2 border-[#1e3a8a] bg-white overflow-hidden flex items-center justify-center shadow-xs">
+          {photoUrl ? (
+            <img
+              src={photoUrl}
+              alt={row.student.name}
+              className="w-full h-full object-cover"
+            />
+          ) : null}
+        </div>
+        <div className="-mt-1 relative z-10 w-full h-9 rounded-lg border-2 border-red-600 bg-white flex items-center justify-between px-0.5 shadow-sm">
+          {orientation === 'left' ? (
+            <>
+              {gradeEl}
+              {nameEl}
+              {medalEl}
+            </>
+          ) : (
+            <>
+              {medalEl}
+              {nameEl}
+              {gradeEl}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  // ==================== VIEW 1: MORE TAB OVERVIEW ("ផ្សេងៗ") ====================
+  if (viewMode === 'overview') {
+    return (
+      <div className="w-full min-w-0 space-y-5">
+        {/* Mobile & Tablet Heading */}
+        <div className="lg:hidden px-0.5 space-y-1">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-xl border bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 border-purple-200/80 dark:border-purple-800/60 flex items-center justify-center shrink-0">
+              <LayoutGrid className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-tight">
+                ផ្សេងៗ
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                របាយការណ៍ និងឧបករណ៍បន្ថែម · {classDisplayLabel}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Desktop Subtitle */}
+        <div className="hidden lg:block px-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            របាយការណ៍ និងឧបករណ៍បន្ថែម · {classDisplayLabel}
+          </p>
+        </div>
+
+        {/* Featured Gradient Card: របាយការណ៍ពិន្ទុសិស្ស */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <button
+            type="button"
+            onClick={() => onChangeViewMode('reports-menu')}
+            className="group relative w-full overflow-hidden rounded-2xl bg-gradient-to-br from-[#6d28d9] via-[#7c3aed] to-[#a855f7] p-5 sm:p-6 text-left text-white shadow-lg shadow-purple-700/20 dark:shadow-purple-950/50 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl active:scale-[0.99] cursor-pointer"
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-10 -top-10 w-40 h-40 rounded-full bg-white/10"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute right-14 -bottom-14 w-32 h-32 rounded-full bg-white/10"
+            />
+
+            <div className="relative flex items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5 sm:gap-4 min-w-0 flex-1">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/20 border border-white/25 backdrop-blur-xs flex items-center justify-center shrink-0">
+                  <BarChart3 className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-2.5">
+                  <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-white leading-snug">
+                    របាយការណ៍ពិន្ទុសិស្ស
+                  </h2>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/20 border border-white/25 text-[11px] sm:text-xs font-semibold text-white whitespace-nowrap">
+                      តារាងចំណាត់ថ្នាក់
+                    </span>
+                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/20 border border-white/25 text-[11px] sm:text-xs font-semibold text-white whitespace-nowrap">
+                      តារាងកិត្តិយស
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <span className="w-10 h-10 rounded-full bg-white text-[#6d28d9] flex items-center justify-center shrink-0 shadow-sm transition-transform duration-200 group-hover:translate-x-0.5">
+                <ChevronRight className="w-5 h-5" />
+              </span>
+            </div>
+          </button>
+
+          {/* Coming Soon Placeholder Card */}
+          <div className="rounded-2xl border-2 border-dashed border-slate-300/85 dark:border-slate-700/80 bg-white/45 dark:bg-slate-900/35 px-5 py-8 flex items-center justify-center gap-2.5 text-xs sm:text-sm font-medium text-slate-400 dark:text-slate-500">
+            <MoreHorizontal className="w-4 h-4 shrink-0" />
+            <span>មុខងារបន្ថែមនឹងមកដល់ឆាប់ៗ</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ==================== VIEW 2: REPORTS MENU ("របាយការណ៍ពិន្ទុសិស្ស") ====================
+  if (viewMode === 'reports-menu') {
+    return (
+      <div className="w-full min-w-0 space-y-5">
+        {/* Sub-Header with Back Button */}
+        <div className="flex items-center gap-3 px-0.5">
+          <button
+            type="button"
+            onClick={() => onChangeViewMode('overview')}
+            aria-label="ត្រឡប់ទៅផ្សេងៗ"
+            className="w-10 h-10 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-xs flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">
+              របាយការណ៍ពិន្ទុសិស្ស
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+              {classDisplayLabel} · {settings.academicYear}
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <div className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 px-0.5">
+            ជ្រើសរើសប្រភេទតារាង
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Button 1: តារាងចំណាត់ថ្នាក់ */}
+            <button
+              type="button"
+              onClick={() => onChangeViewMode('ranking')}
+              className="group w-full rounded-2xl border-2 border-sky-400/90 dark:border-sky-500/75 bg-white dark:bg-slate-900 hover:bg-sky-50/40 dark:hover:bg-sky-950/25 p-4 sm:p-5 text-left shadow-sm transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-12 h-12 rounded-2xl bg-sky-100/90 dark:bg-sky-950/70 border border-sky-200/80 dark:border-sky-800/70 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                  <ListOrdered className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug truncate">
+                    តារាងចំណាត់ថ្នាក់
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                    ប្រចាំខែ ប្រចាំឆមាស និងប្រចាំឆ្នាំ
+                  </div>
+                </div>
+              </div>
+
+              <span className="w-9 h-9 rounded-full border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5">
+                <ChevronRight className="w-4 h-4" />
+              </span>
+            </button>
+
+            {/* Button 2: តារាងកិត្តិយស */}
+            <button
+              type="button"
+              onClick={() => onChangeViewMode('honor')}
+              className="group w-full rounded-2xl border-2 border-amber-400/90 dark:border-amber-500/75 bg-white dark:bg-slate-900 hover:bg-amber-50/40 dark:hover:bg-amber-950/25 p-4 sm:p-5 text-left shadow-sm transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-12 h-12 rounded-2xl bg-amber-100/90 dark:bg-amber-950/70 border border-amber-200/80 dark:border-amber-800/70 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <Trophy className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug truncate">
+                    តារាងកិត្តិយស
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                    ប្រចាំខែ ប្រចាំឆមាស និងប្រចាំឆ្នាំ
+                  </div>
+                </div>
+              </div>
+
+              <span className="w-9 h-9 rounded-full border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5">
+                <ChevronRight className="w-4 h-4" />
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Auto-calc Info Banner */}
+        <div className="rounded-2xl bg-blue-50/90 dark:bg-blue-950/35 border border-blue-200/75 dark:border-blue-800/60 px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm text-blue-800 dark:text-blue-200">
+          <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+          <span>ទិន្នន័យគណនាដោយស្វ័យប្រវត្តិពីពិន្ទុដែលបានស្រង់រួច</span>
+        </div>
+      </div>
+    );
+  }
+
+  // ==================== VIEW 3 & 4: RANKING TABLE / HONOR ROLL REPORT ====================
+  const isHonorView = viewMode === 'honor';
+
+  return (
+    <div className="w-full min-w-0 space-y-4">
+      {/* Top Sub-Header with Back + Export Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-0.5">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => onChangeViewMode('reports-menu')}
+            aria-label="ត្រឡប់ទៅរបាយការណ៍ពិន្ទុសិស្ស"
+            className="w-10 h-10 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-xs flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">
+              {isHonorView ? 'តារាងកិត្តិយស' : 'តារាងចំណាត់ថ្នាក់'}
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+              {periodSubtitleLabel} · {classDisplayLabel}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => void handleExport('png')}
+            disabled={Boolean(exportingType)}
+            className="h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
+          >
+            {exportingType === 'png' ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <FileImage className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+            )}
+            <span>រូបភាព PNG</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleExport('pdf')}
+            disabled={Boolean(exportingType)}
+            className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl bg-[#0c2352] hover:bg-[#133273] dark:bg-[#163b82] dark:hover:bg-[#1d4ed8] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
+          >
+            {exportingType === 'pdf' ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Download className="w-4 h-4" />
+            )}
+            <span>ទាញយក PDF</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Period & Options Toolbar */}
+      <div className="surface-card rounded-2xl p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        {/* Period Type Tabs */}
+        <div
+          role="group"
+          aria-label="ជ្រើសរើសរយៈពេលរបាយការណ៍"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-100/90 dark:bg-slate-800/80 p-1 rounded-xl"
+        >
+          {(
+            [
+              { key: 'monthly', label: 'ប្រចាំខែ' },
+              { key: 'semester1', label: 'ឆមាសទី ១' },
+              { key: 'semester2', label: 'ឆមាសទី ២' },
+              { key: 'annual', label: 'ប្រចាំឆ្នាំ' },
+            ] as const
+          ).map(({ key, label }) => {
+            const active = periodType === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setPeriodType(key)}
+                className={`min-h-[38px] px-3 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                  active
+                    ? 'bg-[#0c2352] dark:bg-[#163b82] text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Month Dropdown when Monthly */}
+          {periodType === 'monthly' && (
+            <div className="relative flex-1 sm:flex-none min-w-[180px]">
+              <Calendar className="w-4 h-4 text-rose-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <select
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(Number(e.target.value))}
+                aria-label="ជ្រើសរើសខែ"
+                className="w-full h-10 pl-9 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 appearance-none focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
+              >
+                {monthOptions.map((opt) => (
+                  <option key={opt.month} value={opt.month}>
+                    ខែ{opt.label} ({toKhmerDigits(opt.year)}){opt.hasScores ? ' ✓' : ''}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+          )}
+
+          {/* Sort Mode Toggle for Ranking Table */}
+          {!isHonorView && (
+            <div
+              role="group"
+              aria-label="លំដាប់តម្រៀប"
+              className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-slate-800/80"
+            >
+              <button
+                type="button"
+                onClick={() => setRankSortMode('byRank')}
+                className={`h-8 px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                  rankSortMode === 'byRank'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                }`}
+              >
+                តាមចំណាត់ថ្នាក់
+              </button>
+              <button
+                type="button"
+                onClick={() => setRankSortMode('byRoster')}
+                className={`h-8 px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                  rankSortMode === 'byRoster'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                }`}
+              >
+                តាមលំដាប់បញ្ជី
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {exportError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/60 px-4 py-2.5 text-xs font-medium text-rose-900 dark:text-rose-200"
+        >
+          {exportError}
+        </div>
+      )}
+
+      {/* ==================== OFFICIAL SHEET PREVIEW ==================== */}
+      {!isHonorView ? (
+        <div className="bg-white text-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto p-4 sm:p-8">
+            <div className="min-w-[780px] max-w-[1040px] mx-auto font-['Hanuman','Khmer_OS_Siemreap',sans-serif]">
+              {/* Top Motto */}
+              <div className="text-center mb-2">
+                <div className="font-['Moul','Hanuman',serif] font-normal text-[14px] sm:text-[15px] leading-relaxed">
+                  ព្រះរាជាណាចក្រកម្ពុជា
+                </div>
+                <div className="font-['Moul','Hanuman',serif] font-normal text-[13px] sm:text-[14px] leading-relaxed">
+                  ជាតិ សាសនា ព្រះមហាក្សត្រ
+                </div>
+                <div className="text-[11px] text-slate-600 tracking-widest mt-0.5">
+                  ────────── ❖ ──────────
+                </div>
+              </div>
+
+              {/* Left Admin Header */}
+              <div className="text-left font-['Moul','Hanuman',serif] font-normal text-[11px] sm:text-[12px] leading-[1.9] mb-2">
+                <div>{clusterOrDistrictLine}</div>
+                <div>{schoolLine}</div>
+                <div>{classDisplayLabel}</div>
+              </div>
+
+              {/* Main Title */}
+              <div className="text-center my-2 sm:my-3">
+                <h3 className="font-['Moul','Hanuman',serif] font-normal text-lg sm:text-[21px] text-slate-900 leading-snug">
+                  ចំណាត់ថ្នាក់{periodSubtitleLabel}
+                </h3>
+                <div className="font-['Moul','Hanuman',serif] font-normal text-xs sm:text-[13px] text-slate-800 mt-1">
+                  ឆ្នាំសិក្សា {academicYearKhmer}
+                </div>
+              </div>
+
+              {/* 2-Column Side-by-Side Ranking Table */}
+              <table className="w-full border-collapse text-slate-900 mt-3">
+                <thead>
+                  <tr className="bg-slate-50">
+                    <th className="border border-slate-700 px-1.5 py-1.5 text-center text-xs font-bold w-9">
+                      ល.រ
+                    </th>
+                    <th className="border border-slate-700 px-2 py-1.5 text-center text-xs font-bold min-w-[130px]">
+                      គោត្តនាម និងនាម
+                    </th>
+                    <th className="border border-slate-700 px-1.5 py-1.5 text-center text-xs font-bold w-11">
+                      ភេទ
+                    </th>
+                    <th className="border border-slate-700 px-1.5 py-1.5 text-center text-xs font-bold w-14">
+                      ម.ភាគ
+                    </th>
+                    <th className="border border-slate-700 px-1.5 py-1.5 text-center text-xs font-bold w-14">
+                      ចំ.ថ្នាក់
+                    </th>
+                    <th className="border border-slate-700 px-1.5 py-1.5 text-center text-xs font-bold w-12">
+                      និទ្ទេស
+                    </th>
+                    <th className="border border-slate-700 px-1.5 py-1.5 text-center text-xs font-bold w-14">
+                      ផ្សេងៗ
+                    </th>
+
+                    <th className="border border-slate-700 px-1.5 py-1.5 text-center text-xs font-bold w-9">
+                      ល.រ
+                    </th>
+                    <th className="border border-slate-700 px-2 py-1.5 text-center text-xs font-bold min-w-[130px]">
+                      គោត្តនាម និងនាម
+                    </th>
+                    <th className="border border-slate-700 px-1.5 py-1.5 text-center text-xs font-bold w-11">
+                      ភេទ
+                    </th>
+                    <th className="border border-slate-700 px-1.5 py-1.5 text-center text-xs font-bold w-14">
+                      ម.ភាគ
+                    </th>
+                    <th className="border border-slate-700 px-1.5 py-1.5 text-center text-xs font-bold w-14">
+                      ចំ.ថ្នាក់
+                    </th>
+                    <th className="border border-slate-700 px-1.5 py-1.5 text-center text-xs font-bold w-12">
+                      និទ្ទេស
+                    </th>
+                    <th className="border border-slate-700 px-1.5 py-1.5 text-center text-xs font-bold w-14">
+                      ផ្សេងៗ
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {leftRankingRows.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={14}
+                        className="border border-slate-700 px-4 py-8 text-center text-xs text-slate-500"
+                      >
+                        មិនទាន់មានទិន្នន័យសិស្សទេ
+                      </td>
+                    </tr>
+                  ) : (
+                    leftRankingRows.map((leftRow, idx) => {
+                      const rightRow = rightRankingRows[idx];
+                      const leftOrder = idx + 1;
+                      const rightOrder = splitIndex + idx + 1;
+
+                      const renderSideCells = (
+                        row: RankedStudentRow | undefined,
+                        orderNum: number
+                      ) => {
+                        if (!row) {
+                          return (
+                            <>
+                              <td className="border border-slate-700 px-1.5 py-1.5" />
+                              <td className="border border-slate-700 px-2 py-1.5" />
+                              <td className="border border-slate-700 px-1.5 py-1.5" />
+                              <td className="border border-slate-700 px-1.5 py-1.5" />
+                              <td className="border border-slate-700 px-1.5 py-1.5" />
+                              <td className="border border-slate-700 px-1.5 py-1.5" />
+                              <td className="border border-slate-700 px-1.5 py-1.5" />
+                            </>
+                          );
+                        }
+                        return (
+                          <>
+                            <td className="border border-slate-700 px-1.5 py-1.5 text-center text-xs font-mono-num tabular-nums">
+                              {orderNum}
+                            </td>
+                            <td className="border border-slate-700 px-2 py-1.5 text-left text-xs whitespace-nowrap">
+                              {row.student.name}
+                            </td>
+                            <td className="border border-slate-700 px-1.5 py-1.5 text-center text-xs whitespace-nowrap">
+                              {row.student.gender}
+                            </td>
+                            <td
+                              className={`border border-slate-700 px-1.5 py-1.5 text-center text-xs font-mono-num tabular-nums ${
+                                row.passed ? 'text-slate-900' : 'text-red-600'
+                              }`}
+                            >
+                              {row.average.toFixed(2)}
+                            </td>
+                            <td className="border border-slate-700 px-1.5 py-1.5 text-center text-xs font-bold font-mono-num tabular-nums text-red-600">
+                              {row.rank}
+                            </td>
+                            <td
+                              className={`border border-slate-700 px-1.5 py-1.5 text-center text-xs font-bold ${
+                                row.grade === 'F' ? 'text-red-600' : 'text-slate-900'
+                              }`}
+                            >
+                              {row.grade}
+                            </td>
+                            <td className="border border-slate-700 px-1.5 py-1.5 text-left text-[11px]">
+                              {row.remark}
+                            </td>
+                          </>
+                        );
+                      };
+
+                      return (
+                        <tr key={`rank-pair-${leftRow.student.id}`}>
+                          {renderSideCells(leftRow, leftOrder)}
+                          {renderSideCells(rightRow, rightOrder)}
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+
+              {/* Summary Footer */}
+              <div className="mt-3.5 text-xs sm:text-[13px] leading-relaxed space-y-0.5 pl-1">
+                <div className="flex items-center gap-24">
+                  <span className="min-w-[210px] font-mono-num tabular-nums">
+                    - សិស្សសរុប &nbsp;&nbsp; {pad2(rankingSummary.total)} &nbsp; នាក់
+                  </span>
+                  <span className="font-mono-num tabular-nums">
+                    ស្រី &nbsp;&nbsp; {pad2(rankingSummary.femaleTotal)} &nbsp; នាក់
+                  </span>
+                </div>
+                <div className="flex items-center gap-24">
+                  <span className="min-w-[210px] font-mono-num tabular-nums">
+                    - សិស្សជាប់មធ្យមភាគសរុប &nbsp; {pad2(rankingSummary.passTotal)} &nbsp; នាក់
+                  </span>
+                  <span className="font-mono-num tabular-nums">
+                    ស្រី &nbsp;&nbsp; {pad2(rankingSummary.passFemale)} &nbsp; នាក់
+                  </span>
+                </div>
+                <div className="flex items-center gap-24">
+                  <span className="min-w-[210px] font-mono-num tabular-nums">
+                    - សិស្សធ្លាក់មធ្យមភាគសរុប &nbsp; {pad2(rankingSummary.failTotal)} &nbsp; នាក់
+                  </span>
+                  <span className="font-mono-num tabular-nums">
+                    ស្រី &nbsp;&nbsp; {pad2(rankingSummary.failFemale)} &nbsp; នាក់
+                  </span>
+                </div>
+              </div>
+
+              {/* Signatures */}
+              <div className="flex justify-between items-start mt-4 px-8 sm:px-14">
+                <div className="text-center min-w-[200px] pt-7">
+                  <div className="font-['Moul','Hanuman',serif] font-normal text-xs">
+                    បានឃើញ និងឯកភាព
+                  </div>
+                  <div className="font-['Moul','Hanuman',serif] font-normal text-xs mt-1">
+                    នាយកសាលា
+                  </div>
+                </div>
+                <div className="text-center min-w-[250px]">
+                  <div className="text-xs">{khmerOfficialDate.lunarLine}</div>
+                  <div className="text-xs mt-0.5">{locationSolarLine}</div>
+                  <div className="font-['Moul','Hanuman',serif] font-normal text-xs mt-1">
+                    គ្រូបន្ទុកថ្នាក់
+                  </div>
+                  {resolvedTeacherName && (
+                    <div className="font-bold text-[13px] mt-10">
+                      {resolvedTeacherName}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* ==================== HONOR ROLL SHEET PREVIEW ==================== */
+        <div className="bg-white text-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-sm overflow-hidden">
+          <div className="p-4 sm:p-8 max-w-[780px] mx-auto font-['Hanuman','Khmer_OS_Siemreap',sans-serif]">
+            {/* Top Motto */}
+            <div className="text-center mb-2">
+              <div className="font-['Moul','Hanuman',serif] font-normal text-[14px] sm:text-[15px] leading-relaxed">
+                ព្រះរាជាណាចក្រកម្ពុជា
+              </div>
+              <div className="font-['Moul','Hanuman',serif] font-normal text-[13px] sm:text-[14px] leading-relaxed">
+                ជាតិ សាសនា ព្រះមហាក្សត្រ
+              </div>
+              <div className="text-[11px] text-slate-600 tracking-widest mt-0.5">
+                ────────── ❖ ──────────
+              </div>
+            </div>
+
+            {/* Left Admin Header */}
+            <div className="text-left font-['Moul','Hanuman',serif] font-normal text-[11px] sm:text-[12px] leading-[1.9] mb-2">
+              <div>{clusterOrDistrictLine}</div>
+              <div>{schoolLine}</div>
+              <div>{classDisplayLabel}</div>
+            </div>
+
+            {/* Main Title */}
+            <div className="text-center my-3 sm:my-4">
+              <h3 className="font-['Moul','Hanuman',serif] font-normal text-lg sm:text-[22px] text-[#173673] leading-snug">
+                តារាងកិត្តិយស{periodSubtitleLabel}
+              </h3>
+              <div className="font-['Moul','Hanuman',serif] font-normal text-xs sm:text-[13px] text-[#173673] mt-1">
+                ឆ្នាំសិក្សា {academicYearKhmer}
+              </div>
+            </div>
+
+            {/* Pyramid Top 5 Students */}
+            {topFiveHonorRows.length === 0 ? (
+              <div className="py-12 text-center text-sm text-slate-500 flex flex-col items-center gap-2">
+                <Award className="w-8 h-8 text-amber-500/70" />
+                <span>មិនទាន់មានទិន្នន័យសិស្សសម្រាប់បង្ហាញតារាងកិត្តិយសទេ</span>
+              </div>
+            ) : (
+              <div className="space-y-6 mt-5">
+                {/* Row 1: Rank 1 Centered */}
+                <div className="flex justify-center">
+                  {renderHonorSlot(topFiveHonorRows[0], 'center')}
+                </div>
+
+                {/* Row 2: Rank 2 & Rank 3 */}
+                {(topFiveHonorRows[1] || topFiveHonorRows[2]) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8 items-start">
+                    {renderHonorSlot(topFiveHonorRows[1], 'left')}
+                    {renderHonorSlot(topFiveHonorRows[2], 'right')}
+                  </div>
+                )}
+
+                {/* Row 3: Rank 4 & Rank 5 */}
+                {(topFiveHonorRows[3] || topFiveHonorRows[4]) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8 items-start">
+                    {renderHonorSlot(topFiveHonorRows[3], 'left')}
+                    {renderHonorSlot(topFiveHonorRows[4], 'right')}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Bottom Signatures */}
+            <div className="flex flex-col sm:flex-row justify-between items-center sm:items-start gap-6 mt-9 px-4 sm:px-8">
+              <div className="text-center min-w-[180px] sm:pt-7 order-2 sm:order-1">
+                <div className="font-['Moul','Hanuman',serif] font-normal text-xs">
+                  បានឃើញ និងឯកភាព
+                </div>
+                <div className="font-['Moul','Hanuman',serif] font-normal text-xs mt-1">
+                  នាយកសាលា
+                </div>
+              </div>
+              <div className="text-center min-w-[230px] order-1 sm:order-2">
+                <div className="text-xs">{khmerOfficialDate.lunarLine}</div>
+                <div className="text-xs mt-0.5">{locationSolarLine}</div>
+                <div className="font-['Moul','Hanuman',serif] font-normal text-xs mt-1">
+                  គ្រូបន្ទុកថ្នាក់
+                </div>
+                {resolvedTeacherName && (
+                  <div className="font-bold text-[13px] mt-10">
+                    {resolvedTeacherName}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

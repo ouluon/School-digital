@@ -925,7 +925,11 @@ function computePageBreakOffsetsPx(
   return offsets;
 }
 
-async function renderHtmlToPdfBlob(html: string, widthPx: number): Promise<Blob> {
+async function renderHtmlToPdfBlob(
+  html: string,
+  widthPx: number,
+  orientation: 'portrait' | 'landscape' = 'landscape'
+): Promise<Blob> {
   const iframe = document.createElement('iframe');
   iframe.setAttribute('sandbox', 'allow-same-origin');
   iframe.style.position = 'fixed';
@@ -992,7 +996,7 @@ async function renderHtmlToPdfBlob(html: string, widthPx: number): Promise<Blob>
     iframe.style.height = `${renderedHeight}px`;
 
     const pdf = new jsPDF({
-      orientation: 'landscape',
+      orientation,
       unit: 'mm',
       format: 'a4',
       compress: true,
@@ -1052,7 +1056,7 @@ async function renderHtmlToPdfBlob(html: string, widthPx: number): Promise<Blob>
       );
 
       if (i > 0) {
-        pdf.addPage('a4', 'landscape');
+        pdf.addPage('a4', orientation);
       }
 
       const imgWidthMm = printableWidthMm;
@@ -1166,4 +1170,112 @@ export async function generateAndDownloadPdf(
   const pdfFilename = excelName.replace(/\.xlsx$/i, '.pdf');
   triggerExcelDownload(pdfBlob, pdfFilename);
   return pdfFilename;
+}
+
+export async function exportCustomHtmlPdf(params: {
+  html: string;
+  widthPx: number;
+  orientation?: 'portrait' | 'landscape';
+  filename: string;
+}): Promise<void> {
+  const blob = await renderHtmlToPdfBlob(
+    params.html,
+    params.widthPx,
+    params.orientation ?? 'portrait'
+  );
+  triggerExcelDownload(blob, params.filename);
+}
+
+export async function exportCustomHtmlPng(params: {
+  html: string;
+  widthPx: number;
+  filename: string;
+}): Promise<void> {
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('sandbox', 'allow-same-origin');
+  iframe.style.position = 'fixed';
+  iframe.style.left = '-99999px';
+  iframe.style.top = '0';
+  iframe.style.width = `${params.widthPx}px`;
+  iframe.style.height = '2400px';
+  iframe.style.border = '0';
+  iframe.style.opacity = '0';
+  iframe.style.pointerEvents = 'none';
+
+  document.body.appendChild(iframe);
+
+  try {
+    const iframeDoc = iframe.contentDocument;
+    if (!iframeDoc) {
+      throw new Error('មិនអាចរៀបចំរូបភាពបានទេ។');
+    }
+
+    iframeDoc.open();
+    iframeDoc.write(`<!doctype html>
+<html lang="km">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Hanuman:wght@400;700&family=Moul&display=swap" rel="stylesheet" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        background: #ffffff;
+        color: #0f172a;
+        -webkit-font-smoothing: antialiased;
+      }
+      table { border-collapse: collapse; }
+      th, td {
+        vertical-align: middle !important;
+        line-height: 1.35;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="png-root" style="width:${params.widthPx}px;background:#ffffff;color:#0f172a;">${params.html}</div>
+  </body>
+</html>`);
+    iframeDoc.close();
+
+    await Promise.race([
+      (iframeDoc as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready ??
+        Promise.resolve(),
+      new Promise((resolve) => setTimeout(resolve, 1600)),
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    const rootEl = iframeDoc.getElementById('png-root');
+    if (!rootEl) {
+      throw new Error('រកមិនឃើញខ្លឹមសាររូបភាពទេ។');
+    }
+
+    const renderedHeight = Math.max(400, Math.ceil(rootEl.scrollHeight) + 16);
+    iframe.style.height = `${renderedHeight}px`;
+
+    const canvas = await html2canvas(rootEl, {
+      scale: 2,
+      backgroundColor: '#ffffff',
+      useCORS: true,
+      logging: false,
+      width: params.widthPx,
+      height: rootEl.scrollHeight,
+      windowWidth: params.widthPx,
+      windowHeight: renderedHeight,
+    });
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/png')
+    );
+    if (!blob) {
+      throw new Error('មិនអាចបង្កើតរូបភាព PNG បានទេ។');
+    }
+    triggerExcelDownload(blob, params.filename);
+  } finally {
+    if (iframe.parentNode) {
+      iframe.parentNode.removeChild(iframe);
+    }
+  }
 }
