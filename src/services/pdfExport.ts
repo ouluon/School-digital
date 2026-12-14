@@ -925,11 +925,11 @@ function computePageBreakOffsetsPx(
   return offsets;
 }
 
-async function renderHtmlToPdfBlob(
+async function renderHtmlToPdfWithPages(
   html: string,
   widthPx: number,
   orientation: 'portrait' | 'landscape' = 'landscape'
-): Promise<Blob> {
+): Promise<{ blob: Blob; pageDataUrls: string[] }> {
   const iframe = document.createElement('iframe');
   iframe.setAttribute('sandbox', 'allow-same-origin');
   iframe.style.position = 'fixed';
@@ -1023,6 +1023,8 @@ async function renderHtmlToPdfBlob(
       windowHeight: renderedHeight,
     });
 
+    const pageDataUrls: string[] = [];
+
     for (let i = 0; i < pageBreaks.length - 1; i++) {
       const startCssY = pageBreaks[i];
       const endCssY = pageBreaks[i + 1];
@@ -1068,8 +1070,11 @@ async function renderHtmlToPdfBlob(
           : imgWidthMm;
       const xOffset = marginMm + (printableWidthMm - finalWidthMm) / 2;
 
+      const pageImgDataUrl = sliceCanvas.toDataURL('image/png');
+      pageDataUrls.push(pageImgDataUrl);
+
       pdf.addImage(
-        sliceCanvas.toDataURL('image/png'),
+        pageImgDataUrl,
         'PNG',
         xOffset,
         marginMm,
@@ -1080,12 +1085,24 @@ async function renderHtmlToPdfBlob(
       );
     }
 
-    return pdf.output('blob');
+    return {
+      blob: pdf.output('blob'),
+      pageDataUrls,
+    };
   } finally {
     if (iframe.parentNode) {
       iframe.parentNode.removeChild(iframe);
     }
   }
+}
+
+async function renderHtmlToPdfBlob(
+  html: string,
+  widthPx: number,
+  orientation: 'portrait' | 'landscape' = 'landscape'
+): Promise<Blob> {
+  const result = await renderHtmlToPdfWithPages(html, widthPx, orientation);
+  return result.blob;
 }
 
 export async function generatePdfBlob(params: GeneratePdfParams): Promise<Blob> {
@@ -1184,6 +1201,18 @@ export async function exportCustomHtmlPdf(params: {
     params.orientation ?? 'portrait'
   );
   triggerExcelDownload(blob, params.filename);
+}
+
+export async function renderCustomHtmlPdfPreview(params: {
+  html: string;
+  widthPx: number;
+  orientation?: 'portrait' | 'landscape';
+}): Promise<{ blob: Blob; pageDataUrls: string[] }> {
+  return renderHtmlToPdfWithPages(
+    params.html,
+    params.widthPx,
+    params.orientation ?? 'portrait'
+  );
 }
 
 export async function exportCustomHtmlPng(params: {

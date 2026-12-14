@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Award,
   BarChart3,
   Calendar,
+  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -13,7 +15,9 @@ import {
   ListOrdered,
   Loader2,
   MoreHorizontal,
+  Printer,
   Trophy,
+  X,
 } from 'lucide-react';
 import {
   ClassSettings,
@@ -33,7 +37,12 @@ import {
   getCalendarYearForAcademicMonth,
 } from '../utils/calculations';
 import { formatKhmerOfficialDate, toKhmerDigits } from '../utils/khmerCalendar';
-import { exportCustomHtmlPdf, exportCustomHtmlPng } from '../services/pdfExport';
+import {
+  exportCustomHtmlPdf,
+  exportCustomHtmlPng,
+  renderCustomHtmlPdfPreview,
+} from '../services/pdfExport';
+import { triggerExcelDownload } from '../services/excelExport';
 
 export type MoreViewMode = 'overview' | 'reports-menu' | 'ranking' | 'honor';
 export type ReportPeriodType = 'monthly' | 'semester1' | 'semester2' | 'annual';
@@ -172,6 +181,25 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   const [selectedMonth, setSelectedMonth] = useState<number>(defaultMonthlyPeriod.month);
   const [exportingType, setExportingType] = useState<'pdf' | 'png' | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [pdfPreviewModal, setPdfPreviewModal] = useState<{
+    open: boolean;
+    loading: boolean;
+    title: string;
+    filename: string;
+    blob: Blob | null;
+    pageDataUrls: string[];
+    downloaded: boolean;
+    error: string | null;
+  }>({
+    open: false,
+    loading: false,
+    title: '',
+    filename: '',
+    blob: null,
+    pageDataUrls: [],
+    downloaded: false,
+    error: null,
+  });
 
   useEffect(() => {
     setSelectedMonth(defaultMonthlyPeriod.month);
@@ -179,7 +207,19 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
   useEffect(() => {
     setExportError(null);
+    setPdfPreviewModal((prev) => (prev.open ? { ...prev, open: false } : prev));
   }, [viewMode, periodType, selectedMonth]);
+
+  useEffect(() => {
+    if (!pdfPreviewModal.open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPdfPreviewModal((prev) => ({ ...prev, open: false }));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pdfPreviewModal.open]);
 
   const rawClassName = settings.className?.trim() || '';
   const classDisplayLabel = rawClassName
@@ -398,66 +438,91 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
   const buildRankingExportHtml = (): string => {
     const titleText = `ចំណាត់ថ្នាក់${periodSubtitleLabel}`;
-    const bodyRowsHtml = leftRankingRows
-      .map((leftRow, i) => {
-        const rightRow = rightRankingRows[i];
-        const leftOrder = i + 1;
-        const rightOrder = splitIndex + i + 1;
-
-        const renderCells = (row: RankedStudentRow | undefined, orderNum: number) => {
-          if (!row) {
-            return `
-              <td style="border:1px solid #334155;padding:5px 2px;text-align:center;"></td>
-              <td style="border:1px solid #334155;padding:5px 5px;"></td>
-              <td style="border:1px solid #334155;padding:5px 2px;"></td>
-              <td style="border:1px solid #334155;padding:5px 3px;"></td>
-              <td style="border:1px solid #334155;padding:5px 2px;"></td>
-              <td style="border:1px solid #334155;padding:5px 2px;"></td>
-              <td style="border:1px solid #334155;padding:5px 4px;"></td>
-            `;
-          }
-          const avgColor = row.passed ? '#0f172a' : '#dc2626';
-          const gradeColor = row.grade === 'F' ? '#dc2626' : '#0f172a';
-          return `
-            <td style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:11px;">${orderNum}</td>
-            <td style="border:1px solid #334155;padding:5px 5px;text-align:left;font-size:11px;white-space:nowrap;">${escapeHtml(
-              row.student.name
-            )}</td>
-            <td style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:11px;white-space:nowrap;">${escapeHtml(
-              row.student.gender
-            )}</td>
-            <td style="border:1px solid #334155;padding:5px 3px;text-align:center;font-size:11px;color:${avgColor};">${row.average.toFixed(
-              2
-            )}</td>
-            <td style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:11px;font-weight:700;color:#dc2626;">${row.rank}</td>
-            <td style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:11px;font-weight:700;color:${gradeColor};">${escapeHtml(
-              row.grade
-            )}</td>
-            <td style="border:1px solid #334155;padding:5px 4px;text-align:left;font-size:10px;">${escapeHtml(
-              row.remark
-            )}</td>
-          `;
-        };
-
-        return `<tr>${renderCells(leftRow, leftOrder)}${renderCells(
-          rightRow,
-          rightOrder
-        )}</tr>`;
-      })
-      .join('');
 
     const headerCols = `
-      <th style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:10.5px;font-weight:700;width:26px;white-space:nowrap;">ល.រ</th>
-      <th style="border:1px solid #334155;padding:5px 5px;text-align:center;font-size:10.5px;font-weight:700;min-width:108px;white-space:nowrap;">គោត្តនាម និងនាម</th>
-      <th style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:10.5px;font-weight:700;width:34px;white-space:nowrap;">ភេទ</th>
-      <th style="border:1px solid #334155;padding:5px 3px;text-align:center;font-size:10.5px;font-weight:700;width:46px;white-space:nowrap;">ម.ភាគ</th>
-      <th style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:10.5px;font-weight:700;width:48px;white-space:nowrap;">ចំ.ថ្នាក់</th>
-      <th style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:10.5px;font-weight:700;width:44px;white-space:nowrap;">និទ្ទេស</th>
-      <th style="border:1px solid #334155;padding:5px 4px;text-align:center;font-size:10.5px;font-weight:700;width:46px;white-space:nowrap;">ផ្សេងៗ</th>
+      <th style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:10px;font-weight:700;width:25px;white-space:nowrap;">ល.រ</th>
+      <th style="border:1px solid #334155;padding:5px 4px;text-align:center;font-size:10px;font-weight:700;min-width:102px;white-space:nowrap;">គោត្តនាម និងនាម</th>
+      <th style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:10px;font-weight:700;width:33px;white-space:nowrap;">ភេទ</th>
+      <th style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:10px;font-weight:700;width:44px;white-space:nowrap;">ម.ភាគ</th>
+      <th style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:10px;font-weight:700;width:46px;white-space:nowrap;">ចំ.ថ្នាក់</th>
+      <th style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:10px;font-weight:700;width:42px;white-space:nowrap;">និទ្ទេស</th>
+      <th style="border:1px solid #334155;padding:5px 3px;text-align:center;font-size:10px;font-weight:700;width:44px;white-space:nowrap;">ផ្សេងៗ</th>
     `;
 
+    const buildHalfTable = (
+      rows: RankedStudentRow[],
+      startOrder: number,
+      rowCount: number
+    ): string => {
+      const rowsHtml = Array.from({ length: rowCount }, (_, i) => {
+        const row = rows[i];
+        const orderNum = startOrder + i;
+        if (!row) {
+          return `<tr>
+            <td style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:11px;">&nbsp;</td>
+            <td style="border:1px solid #334155;padding:5px 4px;font-size:11px;"></td>
+            <td style="border:1px solid #334155;padding:5px 2px;font-size:11px;"></td>
+            <td style="border:1px solid #334155;padding:5px 2px;font-size:11px;"></td>
+            <td style="border:1px solid #334155;padding:5px 2px;font-size:11px;"></td>
+            <td style="border:1px solid #334155;padding:5px 2px;font-size:11px;"></td>
+            <td style="border:1px solid #334155;padding:5px 3px;font-size:10px;"></td>
+          </tr>`;
+        }
+        const avgColor = row.passed ? '#0f172a' : '#dc2626';
+        const gradeColor = row.grade === 'F' ? '#dc2626' : '#0f172a';
+        return `<tr>
+          <td style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:11px;">${orderNum}</td>
+          <td style="border:1px solid #334155;padding:5px 4px;text-align:left;font-size:11px;white-space:nowrap;">${escapeHtml(
+            row.student.name
+          )}</td>
+          <td style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:11px;white-space:nowrap;">${escapeHtml(
+            row.student.gender
+          )}</td>
+          <td style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:11px;color:${avgColor};">${row.average.toFixed(
+            2
+          )}</td>
+          <td style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:11px;font-weight:700;color:#dc2626;">${row.rank}</td>
+          <td style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:11px;font-weight:700;color:${gradeColor};">${escapeHtml(
+            row.grade
+          )}</td>
+          <td style="border:1px solid #334155;padding:5px 3px;text-align:left;font-size:10px;">${escapeHtml(
+            row.remark
+          )}</td>
+        </tr>`;
+      }).join('');
+
+      return `
+        <table style="width:100%;border-collapse:collapse;">
+          <thead>
+            <tr style="background:#f8fafc;">
+              ${headerCols}
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+      `;
+    };
+
+    const tablesSectionHtml =
+      rankingRows.length === 0
+        ? `<div style="border:1px solid #334155;padding:18px;text-align:center;font-size:12px;color:#64748b;">មិនទាន់មានទិន្នន័យសិស្សទេ</div>`
+        : `<div style="display:flex;align-items:flex-start;gap:12px;width:100%;">
+            <div style="flex:1;min-width:0;">${buildHalfTable(
+              leftRankingRows,
+              1,
+              leftRankingRows.length
+            )}</div>
+            <div style="flex:1;min-width:0;">${buildHalfTable(
+              rightRankingRows,
+              splitIndex + 1,
+              leftRankingRows.length
+            )}</div>
+          </div>`;
+
     return `
-      <div style="background:#ffffff;color:#0f172a;padding:24px 22px;min-height:1040px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
+      <div style="background:#ffffff;color:#0f172a;padding:24px 20px;min-height:1040px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
         <div style="text-align:center;margin-bottom:6px;">
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14.5px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13.5px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
@@ -479,20 +544,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           )}</div>
         </div>
 
-        <table style="width:100%;border-collapse:collapse;">
-          <thead>
-            <tr style="background:#f8fafc;">
-              ${headerCols}
-              ${headerCols}
-            </tr>
-          </thead>
-          <tbody>
-            ${
-              bodyRowsHtml ||
-              `<tr><td colspan="14" style="border:1px solid #334155;padding:18px;text-align:center;font-size:12px;color:#64748b;">មិនទាន់មានទិន្នន័យសិស្សទេ</td></tr>`
-            }
-          </tbody>
-        </table>
+        ${tablesSectionHtml}
 
         <div style="margin-top:14px;font-size:12px;line-height:1.85;padding-left:4px;">
           <div style="display:flex;gap:56px;">
@@ -666,6 +718,120 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     `;
   };
 
+  const getPeriodSlug = () =>
+    periodType === 'monthly'
+      ? `month-${selectedMonth}`
+      : periodType === 'semester1'
+      ? 'semester-1'
+      : periodType === 'semester2'
+      ? 'semester-2'
+      : 'annual';
+
+  const handleOpenRankingPdfPreview = async () => {
+    if (pdfPreviewModal.loading || exportingType) return;
+    const filename = `ranking-table-${getPeriodSlug()}.pdf`;
+    const title = `ចំណាត់ថ្នាក់${periodSubtitleLabel}`;
+    setExportError(null);
+    setPdfPreviewModal({
+      open: true,
+      loading: true,
+      title,
+      filename,
+      blob: null,
+      pageDataUrls: [],
+      downloaded: false,
+      error: null,
+    });
+    try {
+      const result = await renderCustomHtmlPdfPreview({
+        html: buildRankingExportHtml(),
+        widthPx: 780,
+        orientation: 'portrait',
+      });
+      setPdfPreviewModal((prev) => ({
+        ...prev,
+        loading: false,
+        blob: result.blob,
+        pageDataUrls: result.pageDataUrls,
+      }));
+    } catch (err) {
+      setPdfPreviewModal((prev) => ({
+        ...prev,
+        loading: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : 'មានបញ្ហាក្នុងការបង្កើតឯកសារ PDF។ សូមព្យាយាមម្តងទៀត។',
+      }));
+    }
+  };
+
+  const handlePrintRankingPdf = () => {
+    if (pdfPreviewModal.pageDataUrls.length === 0 || typeof document === 'undefined') {
+      return;
+    }
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const cleanup = () => {
+      setTimeout(() => {
+        if (iframe.parentNode) {
+          iframe.parentNode.removeChild(iframe);
+        }
+      }, 1000);
+    };
+
+    const doc = iframe.contentDocument;
+    const win = iframe.contentWindow;
+    if (!doc || !win) {
+      cleanup();
+      return;
+    }
+
+    const pagesHtml = pdfPreviewModal.pageDataUrls
+      .map(
+        (src, i) =>
+          `<div class="print-page${
+            i < pdfPreviewModal.pageDataUrls.length - 1 ? ' page-break' : ''
+          }"><img src="${src}" alt="Page ${i + 1}" /></div>`
+      )
+      .join('');
+
+    doc.open();
+    doc.write(`<!doctype html>
+<html lang="km">
+  <head>
+    <meta charset="UTF-8" />
+    <title>${escapeHtml(pdfPreviewModal.title)}</title>
+    <style>
+      @page { size: A4 portrait; margin: 7mm; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; background: #ffffff; }
+      .print-page { width: 100%; display: flex; justify-content: center; }
+      .print-page img { width: 100%; height: auto; display: block; }
+      .page-break { page-break-after: always; break-after: page; }
+    </style>
+  </head>
+  <body>${pagesHtml}</body>
+</html>`);
+    doc.close();
+
+    setTimeout(() => {
+      try {
+        win.focus();
+        win.print();
+      } finally {
+        cleanup();
+      }
+    }, 180);
+  };
+
   const handleExport = async (kind: 'pdf' | 'png') => {
     if (exportingType) return;
     setExportingType(kind);
@@ -674,14 +840,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       const isHonor = viewMode === 'honor';
       const html = isHonor ? buildHonorExportHtml() : buildRankingExportHtml();
       const widthPx = 780;
-      const periodSlug =
-        periodType === 'monthly'
-          ? `month-${selectedMonth}`
-          : periodType === 'semester1'
-          ? 'semester-1'
-          : periodType === 'semester2'
-          ? 'semester-2'
-          : 'annual';
+      const periodSlug = getPeriodSlug();
       const baseName = isHonor
         ? `honor-roll-${periodSlug}`
         : `ranking-table-${periodSlug}`;
@@ -973,33 +1132,51 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => void handleExport('png')}
-            disabled={Boolean(exportingType)}
-            className="h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
-          >
-            {exportingType === 'png' ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <FileImage className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-            )}
-            <span>រូបភាព PNG</span>
-          </button>
+          {isHonorView ? (
+            <>
+              <button
+                type="button"
+                onClick={() => void handleExport('png')}
+                disabled={Boolean(exportingType)}
+                className="h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                {exportingType === 'png' ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <FileImage className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                )}
+                <span>រូបភាព PNG</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => void handleExport('pdf')}
-            disabled={Boolean(exportingType)}
-            className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl bg-[#0c2352] hover:bg-[#133273] dark:bg-[#163b82] dark:hover:bg-[#1d4ed8] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
-          >
-            {exportingType === 'pdf' ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Download className="w-4 h-4" />
-            )}
-            <span>ទាញយក PDF</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => void handleExport('pdf')}
+                disabled={Boolean(exportingType)}
+                className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl bg-[#0c2352] hover:bg-[#133273] dark:bg-[#163b82] dark:hover:bg-[#1d4ed8] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                {exportingType === 'pdf' ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Download className="w-4 h-4" />
+                )}
+                <span>ទាញយក PDF</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void handleOpenRankingPdfPreview()}
+              disabled={pdfPreviewModal.loading}
+              className="h-9 sm:h-10 px-4 rounded-full border-[1.5px] border-slate-800 dark:border-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-xs disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              {pdfPreviewModal.loading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <FileText className="w-4 h-4" />
+              )}
+              <span>មើល និងទាញយក PDF</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -1116,9 +1293,9 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
       {/* ==================== OFFICIAL SHEET PREVIEW ==================== */}
       {!isHonorView ? (
-        <div className="max-w-[780px] mx-auto bg-white text-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-sm overflow-hidden">
+        <div className="bg-white text-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-sm overflow-hidden">
           <div className="overflow-x-auto p-4 sm:p-6">
-            <div className="min-w-[700px] min-h-[1000px] mx-auto font-['Hanuman','Khmer_OS_Siemreap',sans-serif]">
+            <div className="min-w-[700px] max-w-[780px] min-h-[1000px] mx-auto font-['Hanuman','Khmer_OS_Siemreap',sans-serif]">
               {/* Top Motto */}
               <div className="text-center mb-2">
                 <div className="font-['Moul','Hanuman',serif] font-normal text-[14px] sm:text-[15px] leading-relaxed">
@@ -1149,133 +1326,101 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 </div>
               </div>
 
-              {/* 2-Column Side-by-Side Ranking Table (Portrait Fit) */}
-              <table className="w-full border-collapse text-slate-900 mt-3">
-                <thead>
-                  <tr className="bg-slate-50">
-                    <th className="border border-slate-700 px-0.5 py-1.5 text-center text-[10.5px] font-bold w-[26px] whitespace-nowrap">
-                      ល.រ
-                    </th>
-                    <th className="border border-slate-700 px-1.5 py-1.5 text-center text-[10.5px] font-bold min-w-[108px] whitespace-nowrap">
-                      គោត្តនាម និងនាម
-                    </th>
-                    <th className="border border-slate-700 px-0.5 py-1.5 text-center text-[10.5px] font-bold w-[34px] whitespace-nowrap">
-                      ភេទ
-                    </th>
-                    <th className="border border-slate-700 px-1 py-1.5 text-center text-[10.5px] font-bold w-[46px] whitespace-nowrap">
-                      ម.ភាគ
-                    </th>
-                    <th className="border border-slate-700 px-0.5 py-1.5 text-center text-[10.5px] font-bold w-[48px] whitespace-nowrap">
-                      ចំ.ថ្នាក់
-                    </th>
-                    <th className="border border-slate-700 px-0.5 py-1.5 text-center text-[10.5px] font-bold w-[44px] whitespace-nowrap">
-                      និទ្ទេស
-                    </th>
-                    <th className="border border-slate-700 px-1 py-1.5 text-center text-[10.5px] font-bold w-[46px] whitespace-nowrap">
-                      ផ្សេងៗ
-                    </th>
-
-                    <th className="border border-slate-700 px-0.5 py-1.5 text-center text-[10.5px] font-bold w-[26px] whitespace-nowrap">
-                      ល.រ
-                    </th>
-                    <th className="border border-slate-700 px-1.5 py-1.5 text-center text-[10.5px] font-bold min-w-[108px] whitespace-nowrap">
-                      គោត្តនាម និងនាម
-                    </th>
-                    <th className="border border-slate-700 px-0.5 py-1.5 text-center text-[10.5px] font-bold w-[34px] whitespace-nowrap">
-                      ភេទ
-                    </th>
-                    <th className="border border-slate-700 px-1 py-1.5 text-center text-[10.5px] font-bold w-[46px] whitespace-nowrap">
-                      ម.ភាគ
-                    </th>
-                    <th className="border border-slate-700 px-0.5 py-1.5 text-center text-[10.5px] font-bold w-[48px] whitespace-nowrap">
-                      ចំ.ថ្នាក់
-                    </th>
-                    <th className="border border-slate-700 px-0.5 py-1.5 text-center text-[10.5px] font-bold w-[44px] whitespace-nowrap">
-                      និទ្ទេស
-                    </th>
-                    <th className="border border-slate-700 px-1 py-1.5 text-center text-[10.5px] font-bold w-[46px] whitespace-nowrap">
-                      ផ្សេងៗ
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {leftRankingRows.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={14}
-                        className="border border-slate-700 px-4 py-8 text-center text-xs text-slate-500"
-                      >
-                        មិនទាន់មានទិន្នន័យសិស្សទេ
-                      </td>
-                    </tr>
-                  ) : (
-                    leftRankingRows.map((leftRow, idx) => {
-                      const rightRow = rightRankingRows[idx];
-                      const leftOrder = idx + 1;
-                      const rightOrder = splitIndex + idx + 1;
-
-                      const renderSideCells = (
-                        row: RankedStudentRow | undefined,
-                        orderNum: number
-                      ) => {
-                        if (!row) {
-                          return (
-                            <>
-                              <td className="border border-slate-700 px-0.5 py-1.5" />
-                              <td className="border border-slate-700 px-1.5 py-1.5" />
-                              <td className="border border-slate-700 px-0.5 py-1.5" />
-                              <td className="border border-slate-700 px-1 py-1.5" />
-                              <td className="border border-slate-700 px-0.5 py-1.5" />
-                              <td className="border border-slate-700 px-0.5 py-1.5" />
-                              <td className="border border-slate-700 px-1 py-1.5" />
-                            </>
-                          );
-                        }
-                        return (
-                          <>
-                            <td className="border border-slate-700 px-0.5 py-1.5 text-center text-[11px] font-mono-num tabular-nums">
-                              {orderNum}
-                            </td>
-                            <td className="border border-slate-700 px-1.5 py-1.5 text-left text-[11px] whitespace-nowrap">
-                              {row.student.name}
-                            </td>
-                            <td className="border border-slate-700 px-0.5 py-1.5 text-center text-[11px] whitespace-nowrap">
-                              {row.student.gender}
-                            </td>
-                            <td
-                              className={`border border-slate-700 px-1 py-1.5 text-center text-[11px] font-mono-num tabular-nums ${
-                                row.passed ? 'text-slate-900' : 'text-red-600'
-                              }`}
-                            >
-                              {row.average.toFixed(2)}
-                            </td>
-                            <td className="border border-slate-700 px-0.5 py-1.5 text-center text-[11px] font-bold font-mono-num tabular-nums text-red-600">
-                              {row.rank}
-                            </td>
-                            <td
-                              className={`border border-slate-700 px-0.5 py-1.5 text-center text-[11px] font-bold ${
-                                row.grade === 'F' ? 'text-red-600' : 'text-slate-900'
-                              }`}
-                            >
-                              {row.grade}
-                            </td>
-                            <td className="border border-slate-700 px-1 py-1.5 text-left text-[10px]">
-                              {row.remark}
-                            </td>
-                          </>
-                        );
-                      };
-
-                      return (
-                        <tr key={`rank-pair-${leftRow.student.id}`}>
-                          {renderSideCells(leftRow, leftOrder)}
-                          {renderSideCells(rightRow, rightOrder)}
+              {/* 2 Separate Side-by-Side Ranking Tables (Portrait Fit with Gap) */}
+              {rankingRows.length === 0 ? (
+                <div className="mt-3 border border-slate-700 px-4 py-8 text-center text-xs text-slate-500">
+                  មិនទាន់មានទិន្នន័យសិស្សទេ
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3 items-start mt-3">
+                  {[
+                    { rows: leftRankingRows, startOrder: 1, sideKey: 'left' },
+                    { rows: rightRankingRows, startOrder: splitIndex + 1, sideKey: 'right' },
+                  ].map(({ rows, startOrder, sideKey }) => (
+                    <table key={sideKey} className="w-full border-collapse text-slate-900">
+                      <thead>
+                        <tr className="bg-slate-50">
+                          <th className="border border-slate-700 px-0.5 py-1.5 text-center text-[10px] font-bold w-[25px] whitespace-nowrap">
+                            ល.រ
+                          </th>
+                          <th className="border border-slate-700 px-1 py-1.5 text-center text-[10px] font-bold min-w-[102px] whitespace-nowrap">
+                            គោត្តនាម និងនាម
+                          </th>
+                          <th className="border border-slate-700 px-0.5 py-1.5 text-center text-[10px] font-bold w-[33px] whitespace-nowrap">
+                            ភេទ
+                          </th>
+                          <th className="border border-slate-700 px-0.5 py-1.5 text-center text-[10px] font-bold w-[44px] whitespace-nowrap">
+                            ម.ភាគ
+                          </th>
+                          <th className="border border-slate-700 px-0.5 py-1.5 text-center text-[10px] font-bold w-[46px] whitespace-nowrap">
+                            ចំ.ថ្នាក់
+                          </th>
+                          <th className="border border-slate-700 px-0.5 py-1.5 text-center text-[10px] font-bold w-[42px] whitespace-nowrap">
+                            និទ្ទេស
+                          </th>
+                          <th className="border border-slate-700 px-1 py-1.5 text-center text-[10px] font-bold w-[44px] whitespace-nowrap">
+                            ផ្សេងៗ
+                          </th>
                         </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
+                      </thead>
+                      <tbody>
+                        {Array.from({ length: leftRankingRows.length }, (_, idx) => {
+                          const row = rows[idx];
+                          const orderNum = startOrder + idx;
+                          if (!row) {
+                            return (
+                              <tr key={`${sideKey}-empty-${idx}`}>
+                                <td className="border border-slate-700 px-0.5 py-1.5 text-center text-[11px]">
+                                  &nbsp;
+                                </td>
+                                <td className="border border-slate-700 px-1 py-1.5 text-[11px]" />
+                                <td className="border border-slate-700 px-0.5 py-1.5 text-[11px]" />
+                                <td className="border border-slate-700 px-0.5 py-1.5 text-[11px]" />
+                                <td className="border border-slate-700 px-0.5 py-1.5 text-[11px]" />
+                                <td className="border border-slate-700 px-0.5 py-1.5 text-[11px]" />
+                                <td className="border border-slate-700 px-1 py-1.5 text-[10px]" />
+                              </tr>
+                            );
+                          }
+                          return (
+                            <tr key={`${sideKey}-${row.student.id}`}>
+                              <td className="border border-slate-700 px-0.5 py-1.5 text-center text-[11px] font-mono-num tabular-nums">
+                                {orderNum}
+                              </td>
+                              <td className="border border-slate-700 px-1 py-1.5 text-left text-[11px] whitespace-nowrap">
+                                {row.student.name}
+                              </td>
+                              <td className="border border-slate-700 px-0.5 py-1.5 text-center text-[11px] whitespace-nowrap">
+                                {row.student.gender}
+                              </td>
+                              <td
+                                className={`border border-slate-700 px-0.5 py-1.5 text-center text-[11px] font-mono-num tabular-nums ${
+                                  row.passed ? 'text-slate-900' : 'text-red-600'
+                                }`}
+                              >
+                                {row.average.toFixed(2)}
+                              </td>
+                              <td className="border border-slate-700 px-0.5 py-1.5 text-center text-[11px] font-bold font-mono-num tabular-nums text-red-600">
+                                {row.rank}
+                              </td>
+                              <td
+                                className={`border border-slate-700 px-0.5 py-1.5 text-center text-[11px] font-bold ${
+                                  row.grade === 'F' ? 'text-red-600' : 'text-slate-900'
+                                }`}
+                              >
+                                {row.grade}
+                              </td>
+                              <td className="border border-slate-700 px-1 py-1.5 text-left text-[10px]">
+                                {row.remark}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  ))}
+                </div>
+              )}
 
               {/* Summary Footer */}
               <div className="mt-3.5 text-xs leading-relaxed space-y-0.5 pl-1">
@@ -1422,6 +1567,131 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           </div>
         </div>
       )}
+
+      {/* PDF Preview & Download Modal for Ranking Table */}
+      {pdfPreviewModal.open &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[60] flex flex-col bg-[#0f172a]/95 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ranking-pdf-preview-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setPdfPreviewModal((prev) => ({ ...prev, open: false }));
+              }
+            }}
+          >
+            {/* Top Modal Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 shrink-0">
+              <div className="min-w-0">
+                <h3
+                  id="ranking-pdf-preview-title"
+                  className="text-base sm:text-lg font-bold text-white truncate"
+                >
+                  {pdfPreviewModal.title}
+                </h3>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300 mt-0.5">
+                  <span>
+                    A4 បញ្ឈរ ·{' '}
+                    {pdfPreviewModal.pageDataUrls.length > 0
+                      ? `${toKhmerDigits(pdfPreviewModal.pageDataUrls.length)} ទំព័រ`
+                      : 'កំពុងរៀបចំ'}
+                  </span>
+                  {pdfPreviewModal.downloaded && (
+                    <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>បានទាញយករួចរាល់</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={
+                    pdfPreviewModal.loading || pdfPreviewModal.pageDataUrls.length === 0
+                  }
+                  onClick={handlePrintRankingPdf}
+                  className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-full border border-slate-500/80 bg-transparent hover:bg-white/10 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>បោះពុម្ព</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!pdfPreviewModal.blob || pdfPreviewModal.loading}
+                  onClick={() => {
+                    if (!pdfPreviewModal.blob) return;
+                    triggerExcelDownload(
+                      pdfPreviewModal.blob,
+                      pdfPreviewModal.filename
+                    );
+                    setPdfPreviewModal((prev) => ({ ...prev, downloaded: true }));
+                  }}
+                  className="h-9 sm:h-10 px-4 sm:px-5 rounded-full bg-white hover:bg-slate-100 text-slate-900 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>ទាញយក PDF</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPdfPreviewModal((prev) => ({ ...prev, open: false }))
+                  }
+                  aria-label="បិទផ្ទាំងមើល PDF"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-700/80 hover:bg-slate-600 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Center Scrollable Portrait A4 Paper View */}
+            <div
+              className="flex-1 overflow-y-auto px-3 sm:px-6 pb-8 pt-1 space-y-6"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) {
+                  setPdfPreviewModal((prev) => ({ ...prev, open: false }));
+                }
+              }}
+            >
+              {pdfPreviewModal.loading ? (
+                <div className="min-h-[420px] flex flex-col items-center justify-center gap-3 text-slate-200">
+                  <Loader2 className="w-9 h-9 animate-spin text-white" />
+                  <span className="text-xs sm:text-sm font-semibold">
+                    កំពុងរៀបចំទំព័រ PDF សន្លឹកបញ្ឈរ...
+                  </span>
+                </div>
+              ) : pdfPreviewModal.error ? (
+                <div className="max-w-lg mx-auto mt-12 rounded-xl border border-rose-500/50 bg-rose-950/80 p-4 text-xs sm:text-sm text-rose-200 text-center">
+                  {pdfPreviewModal.error}
+                </div>
+              ) : (
+                pdfPreviewModal.pageDataUrls.map((src, pageIdx) => (
+                  <div key={`pdf-page-${pageIdx}`} className="space-y-3">
+                    <div className="max-w-[740px] mx-auto bg-white rounded-xl shadow-2xl overflow-hidden">
+                      <img
+                        src={src}
+                        alt={`${pdfPreviewModal.title} - ទំព័រ ${pageIdx + 1}`}
+                        className="w-full h-auto block"
+                      />
+                    </div>
+                    <div className="text-center text-xs font-semibold text-slate-300">
+                      {toKhmerDigits(pageIdx + 1)} /{' '}
+                      {toKhmerDigits(pdfPreviewModal.pageDataUrls.length)}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };
