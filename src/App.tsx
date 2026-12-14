@@ -89,7 +89,7 @@ import {
   exportGoogleSheetAsExcelBlob,
   generateLocalShareBlobs,
 } from './services/excelExport';
-import { generateAndDownloadPdf } from './services/pdfExport';
+import { generatePdfFile } from './services/pdfExport';
 import {
   loadUserGradebookFromCloud,
   saveUserGradebookToCloud,
@@ -3203,7 +3203,7 @@ export default function App() {
   };
 
   const handleDownloadPdf = async (scope: ShareScope) => {
-    await generateAndDownloadPdf({
+    return generatePdfFile({
       scope,
       settings,
       students,

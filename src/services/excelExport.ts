@@ -1727,16 +1727,79 @@ export async function generateLocalExcelBlob(params: {
   return xlsxBlob;
 }
 
+export function isIosDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isAppleMobile = /iPad|iPhone|iPod/i.test(ua);
+  const isIpadOs =
+    navigator.platform === 'MacIntel' &&
+    typeof navigator.maxTouchPoints === 'number' &&
+    navigator.maxTouchPoints > 1;
+  return isAppleMobile || isIpadOs;
+}
+
+export function isIosThirdPartyBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return isIosDevice() && /CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+}
+
+export async function shareFileViaNativeSheet(
+  file: File,
+  title?: string
+): Promise<'shared' | 'cancelled' | 'unsupported'> {
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
+    return 'unsupported';
+  }
+
+  const payloads: ShareData[] = [];
+  const withTitle: ShareData = title ? { files: [file], title } : { files: [file] };
+  const fileOnly: ShareData = { files: [file] };
+
+  if (typeof navigator.canShare === 'function') {
+    try {
+      if (navigator.canShare(withTitle)) payloads.push(withTitle);
+    } catch {
+      // ignore canShare check errors
+    }
+    try {
+      if (navigator.canShare(fileOnly)) payloads.push(fileOnly);
+    } catch {
+      // ignore canShare check errors
+    }
+  } else {
+    payloads.push(withTitle, fileOnly);
+  }
+
+  for (const payload of payloads) {
+    try {
+      await navigator.share(payload);
+      return 'shared';
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        return 'cancelled';
+      }
+    }
+  }
+
+  return 'unsupported';
+}
+
 export function triggerExcelDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = filename;
-  anchor.rel = 'noopener';
+  anchor.rel = 'noopener noreferrer';
+  anchor.style.display = 'none';
   document.body.appendChild(anchor);
   anchor.click();
-  document.body.removeChild(anchor);
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  setTimeout(() => {
+    if (anchor.parentNode) {
+      anchor.parentNode.removeChild(anchor);
+    }
+  }, 1500);
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 export function getNativeFileSharePayloads(

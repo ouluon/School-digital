@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  ExternalLink,
   FileImage,
   FileText,
   LayoutGrid,
@@ -41,8 +42,14 @@ import {
   exportCustomHtmlPdf,
   exportCustomHtmlPng,
   renderCustomHtmlPdfPreview,
+  renderCustomHtmlPngBlob,
 } from '../services/pdfExport';
-import { triggerExcelDownload } from '../services/excelExport';
+import {
+  isIosDevice,
+  isIosThirdPartyBrowser,
+  shareFileViaNativeSheet,
+  triggerExcelDownload,
+} from '../services/excelExport';
 
 export type MoreViewMode = 'overview' | 'reports-menu' | 'ranking' | 'honor';
 export type ReportPeriodType = 'monthly' | 'semester1' | 'semester2' | 'annual';
@@ -187,8 +194,10 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     title: string;
     filename: string;
     blob: Blob | null;
+    blobUrl: string | null;
     pageDataUrls: string[];
     downloaded: boolean;
+    showDirectLinkNotice: boolean;
     error: string | null;
   }>({
     open: false,
@@ -196,10 +205,17 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     title: '',
     filename: '',
     blob: null,
+    blobUrl: null,
     pageDataUrls: [],
     downloaded: false,
+    showDirectLinkNotice: false,
     error: null,
   });
+  const [readyPng, setReadyPng] = useState<{
+    file: File;
+    url: string;
+    filename: string;
+  } | null>(null);
 
   useEffect(() => {
     setSelectedMonth(defaultMonthlyPeriod.month);
@@ -207,14 +223,41 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
   useEffect(() => {
     setExportError(null);
-    setPdfPreviewModal((prev) => (prev.open ? { ...prev, open: false } : prev));
+    setReadyPng((prev) => {
+      if (prev) URL.revokeObjectURL(prev.url);
+      return null;
+    });
+    setPdfPreviewModal((prev) => {
+      if (!prev.open) return prev;
+      if (prev.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+      return { ...prev, open: false, blobUrl: null };
+    });
   }, [viewMode, periodType, selectedMonth]);
+
+  useEffect(() => {
+    return () => {
+      if (pdfPreviewModal.blobUrl) {
+        URL.revokeObjectURL(pdfPreviewModal.blobUrl);
+      }
+    };
+  }, [pdfPreviewModal.blobUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (readyPng) {
+        URL.revokeObjectURL(readyPng.url);
+      }
+    };
+  }, [readyPng]);
 
   useEffect(() => {
     if (!pdfPreviewModal.open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setPdfPreviewModal((prev) => ({ ...prev, open: false }));
+        setPdfPreviewModal((prev) => {
+          if (prev.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+          return { ...prev, open: false, blobUrl: null };
+        });
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -736,33 +779,47 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       ? 'semester-2'
       : 'annual';
 
-  const handleOpenRankingPdfPreview = async () => {
+  const openCustomPdfPreview = async (opts: {
+    html: string;
+    title: string;
+    filename: string;
+    widthPx?: number;
+    orientation?: 'portrait' | 'landscape';
+  }) => {
     if (pdfPreviewModal.loading || exportingType) return;
-    const filename = `ranking-table-${getPeriodSlug()}.pdf`;
-    const title = `ចំណាត់ថ្នាក់${periodSubtitleLabel}`;
     setExportError(null);
-    setPdfPreviewModal({
-      open: true,
-      loading: true,
-      title,
-      filename,
-      blob: null,
-      pageDataUrls: [],
-      downloaded: false,
-      error: null,
+    setPdfPreviewModal((prev) => {
+      if (prev.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+      return {
+        open: true,
+        loading: true,
+        title: opts.title,
+        filename: opts.filename,
+        blob: null,
+        blobUrl: null,
+        pageDataUrls: [],
+        downloaded: false,
+        showDirectLinkNotice: false,
+        error: null,
+      };
     });
     try {
       const result = await renderCustomHtmlPdfPreview({
-        html: buildRankingExportHtml(),
-        widthPx: 780,
-        orientation: 'portrait',
+        html: opts.html,
+        widthPx: opts.widthPx ?? 780,
+        orientation: opts.orientation ?? 'portrait',
       });
-      setPdfPreviewModal((prev) => ({
-        ...prev,
-        loading: false,
-        blob: result.blob,
-        pageDataUrls: result.pageDataUrls,
-      }));
+      const blobUrl = URL.createObjectURL(result.blob);
+      setPdfPreviewModal((prev) => {
+        if (prev.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+        return {
+          ...prev,
+          loading: false,
+          blob: result.blob,
+          blobUrl,
+          pageDataUrls: result.pageDataUrls,
+        };
+      });
     } catch (err) {
       setPdfPreviewModal((prev) => ({
         ...prev,
@@ -775,25 +832,69 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     }
   };
 
+  const handleOpenRankingPdfPreview = async () => {
+    await openCustomPdfPreview({
+      html: buildRankingExportHtml(),
+      title: `ចំណាត់ថ្នាក់${periodSubtitleLabel}`,
+      filename: `ranking-table-${getPeriodSlug()}.pdf`,
+      widthPx: 780,
+      orientation: 'portrait',
+    });
+  };
+
+  const handleDownloadFromPreviewModal = async () => {
+    if (!pdfPreviewModal.blob || pdfPreviewModal.loading) return;
+    const { blob, filename, title } = pdfPreviewModal;
+
+    if (isIosDevice()) {
+      const pdfFile = new File([blob], filename, { type: 'application/pdf' });
+      const outcome = await shareFileViaNativeSheet(pdfFile, title || filename);
+      if (outcome === 'shared') {
+        setPdfPreviewModal((prev) => ({
+          ...prev,
+          downloaded: true,
+          showDirectLinkNotice: false,
+        }));
+        return;
+      }
+      if (outcome === 'cancelled') {
+        return;
+      }
+      setPdfPreviewModal((prev) => ({
+        ...prev,
+        showDirectLinkNotice: true,
+      }));
+      triggerExcelDownload(blob, filename);
+      return;
+    }
+
+    triggerExcelDownload(blob, filename);
+    setPdfPreviewModal((prev) => ({ ...prev, downloaded: true }));
+  };
+
   const handlePrintRankingPdf = () => {
     if (pdfPreviewModal.pageDataUrls.length === 0 || typeof document === 'undefined') {
       return;
     }
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
+    iframe.style.left = '0';
+    iframe.style.top = '0';
+    iframe.style.width = '100%';
+    iframe.style.height = '100%';
     iframe.style.border = '0';
+    iframe.style.opacity = '0.001';
+    iframe.style.pointerEvents = 'none';
+    iframe.style.zIndex = '-9999';
     document.body.appendChild(iframe);
 
+    let cleaned = false;
     const cleanup = () => {
-      setTimeout(() => {
-        if (iframe.parentNode) {
-          iframe.parentNode.removeChild(iframe);
-        }
-      }, 1000);
+      if (cleaned) return;
+      cleaned = true;
+      if (iframe.parentNode) {
+        iframe.parentNode.removeChild(iframe);
+      }
     };
 
     const doc = iframe.contentDocument;
@@ -831,29 +932,63 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 </html>`);
     doc.close();
 
-    setTimeout(() => {
+    const triggerPrint = async () => {
+      const imgs = Array.from(doc.querySelectorAll('img'));
+      await Promise.all(
+        imgs.map(
+          (img) =>
+            new Promise<void>((resolve) => {
+              if (img.complete) {
+                resolve();
+                return;
+              }
+              img.onload = () => resolve();
+              img.onerror = () => resolve();
+            })
+        )
+      );
       try {
+        win.addEventListener('afterprint', cleanup, { once: true });
         win.focus();
         win.print();
-      } finally {
+      } catch {
         cleanup();
+      } finally {
+        setTimeout(cleanup, 60000);
       }
-    }, 180);
+    };
+
+    setTimeout(() => {
+      void triggerPrint();
+    }, 150);
   };
 
   const handleExport = async (kind: 'pdf' | 'png') => {
     if (exportingType) return;
-    setExportingType(kind);
     setExportError(null);
-    try {
-      const isHonor = viewMode === 'honor';
-      const html = isHonor ? buildHonorExportHtml() : buildRankingExportHtml();
-      const widthPx = 780;
-      const periodSlug = getPeriodSlug();
-      const baseName = isHonor
-        ? `honor-roll-${periodSlug}`
-        : `ranking-table-${periodSlug}`;
+    const isHonor = viewMode === 'honor';
+    const html = isHonor ? buildHonorExportHtml() : buildRankingExportHtml();
+    const widthPx = 780;
+    const periodSlug = getPeriodSlug();
+    const baseName = isHonor
+      ? `honor-roll-${periodSlug}`
+      : `ranking-table-${periodSlug}`;
 
+    if (kind === 'pdf' && isIosDevice()) {
+      await openCustomPdfPreview({
+        html,
+        title: isHonor
+          ? `តារាងកិត្តិយស${periodSubtitleLabel}`
+          : `ចំណាត់ថ្នាក់${periodSubtitleLabel}`,
+        filename: `${baseName}.pdf`,
+        widthPx,
+        orientation: 'portrait',
+      });
+      return;
+    }
+
+    setExportingType(kind);
+    try {
       if (kind === 'pdf') {
         await exportCustomHtmlPdf({
           html,
@@ -861,6 +996,16 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           orientation: 'portrait',
           filename: `${baseName}.pdf`,
         });
+      } else if (isIosDevice()) {
+        const pngBlob = await renderCustomHtmlPngBlob({ html, widthPx });
+        const pngFilename = `${baseName}.png`;
+        const pngFile = new File([pngBlob], pngFilename, { type: 'image/png' });
+        const pngUrl = URL.createObjectURL(pngBlob);
+        setReadyPng((prev) => {
+          if (prev) URL.revokeObjectURL(prev.url);
+          return { file: pngFile, url: pngUrl, filename: pngFilename };
+        });
+        await shareFileViaNativeSheet(pngFile, pngFilename);
       } else {
         await exportCustomHtmlPng({
           html,
@@ -1300,6 +1445,34 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         </div>
       )}
 
+      {readyPng && isHonorView && (
+        <div className="rounded-xl border border-purple-200 dark:border-purple-800/70 bg-purple-50 dark:bg-purple-950/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs text-purple-950 dark:text-purple-100">
+          <span className="font-semibold">
+            រូបភាព PNG រួចរាល់! សម្រាប់ iPhone សូមចុចប៊ូតុងខាងស្ដាំដើម្បីរក្សាទុក៖
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void shareFileViaNativeSheet(readyPng.file, readyPng.filename)}
+              className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>រក្សាទុករូបភាព</span>
+            </button>
+            <a
+              href={readyPng.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              {...(!isIosThirdPartyBrowser() ? { download: readyPng.filename } : {})}
+              className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-200 font-semibold inline-flex items-center gap-1.5"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>បើកមើល</span>
+            </a>
+          </div>
+        </div>
+      )}
+
       {/* ==================== OFFICIAL SHEET PREVIEW ==================== */}
       {!isHonorView ? (
         <div className="bg-white text-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-sm overflow-hidden">
@@ -1577,7 +1750,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         </div>
       )}
 
-      {/* PDF Preview & Download Modal for Ranking Table */}
+      {/* PDF Preview & Download Modal */}
       {pdfPreviewModal.open &&
         typeof document !== 'undefined' &&
         createPortal(
@@ -1588,7 +1761,10 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             aria-labelledby="ranking-pdf-preview-title"
             onClick={(e) => {
               if (e.target === e.currentTarget) {
-                setPdfPreviewModal((prev) => ({ ...prev, open: false }));
+                setPdfPreviewModal((prev) => {
+                  if (prev.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+                  return { ...prev, open: false, blobUrl: null };
+                });
               }
             }}
           >
@@ -1611,13 +1787,13 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                   {pdfPreviewModal.downloaded && (
                     <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>បានទាញយករួចរាល់</span>
+                      <span>បានរក្សាទុករួចរាល់</span>
                     </span>
                   )}
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 shrink-0">
                 <button
                   type="button"
                   disabled={
@@ -1633,24 +1809,35 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 <button
                   type="button"
                   disabled={!pdfPreviewModal.blob || pdfPreviewModal.loading}
-                  onClick={() => {
-                    if (!pdfPreviewModal.blob) return;
-                    triggerExcelDownload(
-                      pdfPreviewModal.blob,
-                      pdfPreviewModal.filename
-                    );
-                    setPdfPreviewModal((prev) => ({ ...prev, downloaded: true }));
-                  }}
+                  onClick={() => void handleDownloadFromPreviewModal()}
                   className="h-9 sm:h-10 px-4 sm:px-5 rounded-full bg-white hover:bg-slate-100 text-slate-900 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
                   <span>ទាញយក PDF</span>
                 </button>
 
+                {isIosDevice() && pdfPreviewModal.blobUrl && !pdfPreviewModal.loading && (
+                  <a
+                    href={pdfPreviewModal.blobUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    {...(!isIosThirdPartyBrowser()
+                      ? { download: pdfPreviewModal.filename }
+                      : {})}
+                    className="h-9 sm:h-10 px-3.5 rounded-full border border-sky-400/70 bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    <span>បើកមើល</span>
+                  </a>
+                )}
+
                 <button
                   type="button"
                   onClick={() =>
-                    setPdfPreviewModal((prev) => ({ ...prev, open: false }))
+                    setPdfPreviewModal((prev) => {
+                      if (prev.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+                      return { ...prev, open: false, blobUrl: null };
+                    })
                   }
                   aria-label="បិទផ្ទាំងមើល PDF"
                   className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-700/80 hover:bg-slate-600 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
@@ -1660,12 +1847,32 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               </div>
             </div>
 
+            {pdfPreviewModal.showDirectLinkNotice && pdfPreviewModal.blobUrl && (
+              <div className="mx-4 sm:mx-6 mb-2 rounded-xl border border-sky-400/50 bg-sky-950/80 px-4 py-2.5 text-xs text-sky-100 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <span>
+                  បើកម្មវិធីរុករកលើ iPhone មិនទាញយកស្វ័យប្រវត្តិ សូមចុច «បើកមើល» ដើម្បីរក្សាទុក PDF ទៅក្នុង Files។
+                </span>
+                <a
+                  href={pdfPreviewModal.blobUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1 rounded-full bg-white text-slate-900 font-bold inline-flex items-center gap-1"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>បើកមើល PDF</span>
+                </a>
+              </div>
+            )}
+
             {/* Center Scrollable Portrait A4 Paper View */}
             <div
               className="flex-1 overflow-y-auto px-3 sm:px-6 pb-8 pt-1 space-y-6"
               onClick={(e) => {
                 if (e.target === e.currentTarget) {
-                  setPdfPreviewModal((prev) => ({ ...prev, open: false }));
+                  setPdfPreviewModal((prev) => {
+                    if (prev.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+                    return { ...prev, open: false, blobUrl: null };
+                  });
                 }
               }}
             >

@@ -43,6 +43,7 @@ import {
 import {
   ShareScope,
   buildShareFilename,
+  isIosDevice,
   triggerExcelDownload,
 } from './excelExport';
 
@@ -925,23 +926,43 @@ function computePageBreakOffsetsPx(
   return offsets;
 }
 
+function getSafeCaptureScale(
+  widthPx: number,
+  heightPx: number,
+  preferredScale: number
+): number {
+  const w = Math.max(1, widthPx);
+  const h = Math.max(1, heightPx);
+  const ios = isIosDevice();
+  const maxDim = ios ? 4096 : 8192;
+  const maxArea = ios ? 8_500_000 : 32_000_000;
+  const limited = Math.min(
+    preferredScale,
+    maxDim / w,
+    maxDim / h,
+    Math.sqrt(maxArea / (w * h))
+  );
+  return Math.max(0.75, limited);
+}
+
 async function renderHtmlToPdfWithPages(
   html: string,
   widthPx: number,
   orientation: 'portrait' | 'landscape' = 'landscape'
 ): Promise<{ blob: Blob; pageDataUrls: string[] }> {
   const iframe = document.createElement('iframe');
-  iframe.setAttribute('sandbox', 'allow-same-origin');
   iframe.style.position = 'fixed';
-  iframe.style.left = '-99999px';
+  iframe.style.left = '0';
   iframe.style.top = '0';
   iframe.style.width = `${widthPx}px`;
   iframe.style.height = '2400px';
   iframe.style.border = '0';
-  iframe.style.opacity = '0';
+  iframe.style.opacity = '0.001';
   iframe.style.pointerEvents = 'none';
+  iframe.style.zIndex = '-9999';
 
   document.body.appendChild(iframe);
+  let fullCanvas: HTMLCanvasElement | null = null;
 
   try {
     const iframeDoc = iframe.contentDocument;
@@ -992,7 +1013,8 @@ async function renderHtmlToPdfWithPages(
       throw new Error('រកមិនឃើញខ្លឹមសារ PDF ទេ។');
     }
 
-    const renderedHeight = Math.max(400, Math.ceil(rootEl.scrollHeight) + 20);
+    const contentHeight = Math.max(1, Math.ceil(rootEl.scrollHeight));
+    const renderedHeight = Math.max(400, contentHeight + 20);
     iframe.style.height = `${renderedHeight}px`;
 
     const pdf = new jsPDF({
@@ -1011,17 +1033,22 @@ async function renderHtmlToPdfWithPages(
     const maxPageHeightPx = widthPx * (printableHeightMm / printableWidthMm);
     const pageBreaks = computePageBreakOffsetsPx(rootEl, maxPageHeightPx);
 
-    const captureScale = widthPx > 1500 ? 1.6 : 2;
-    const fullCanvas = await html2canvas(rootEl, {
+    const preferredScale = widthPx > 1500 ? 1.6 : 2;
+    const captureScale = getSafeCaptureScale(widthPx, contentHeight, preferredScale);
+    fullCanvas = await html2canvas(rootEl, {
       scale: captureScale,
       backgroundColor: '#ffffff',
       useCORS: true,
       logging: false,
       width: widthPx,
-      height: rootEl.scrollHeight,
+      height: contentHeight,
       windowWidth: widthPx,
       windowHeight: renderedHeight,
     });
+
+    if (!fullCanvas || fullCanvas.width === 0 || fullCanvas.height === 0) {
+      throw new Error('មិនអាចបង្កើតទំព័រ PDF បានទេ។ សូមព្យាយាមម្តងទៀត។');
+    }
 
     const pageDataUrls: string[] = [];
 
@@ -1071,6 +1098,9 @@ async function renderHtmlToPdfWithPages(
       const xOffset = marginMm + (printableWidthMm - finalWidthMm) / 2;
 
       const pageImgDataUrl = sliceCanvas.toDataURL('image/png');
+      sliceCanvas.width = 0;
+      sliceCanvas.height = 0;
+
       pageDataUrls.push(pageImgDataUrl);
 
       pdf.addImage(
@@ -1090,6 +1120,10 @@ async function renderHtmlToPdfWithPages(
       pageDataUrls,
     };
   } finally {
+    if (fullCanvas) {
+      fullCanvas.width = 0;
+      fullCanvas.height = 0;
+    }
     if (iframe.parentNode) {
       iframe.parentNode.removeChild(iframe);
     }
@@ -1175,18 +1209,25 @@ export async function generatePdfBlob(params: GeneratePdfParams): Promise<Blob> 
   return renderHtmlToPdfBlob(rendered.html, rendered.widthPx);
 }
 
-export async function generateAndDownloadPdf(
+export async function generatePdfFile(
   params: GeneratePdfParams
-): Promise<string> {
-  const pdfBlob = await generatePdfBlob(params);
+): Promise<{ blob: Blob; filename: string }> {
+  const blob = await generatePdfBlob(params);
   const excelName = buildShareFilename(
     params.scope,
     params.settings,
     params.googleSheetTitle
   );
-  const pdfFilename = excelName.replace(/\.xlsx$/i, '.pdf');
-  triggerExcelDownload(pdfBlob, pdfFilename);
-  return pdfFilename;
+  const filename = excelName.replace(/\.xlsx$/i, '.pdf');
+  return { blob, filename };
+}
+
+export async function generateAndDownloadPdf(
+  params: GeneratePdfParams
+): Promise<string> {
+  const { blob, filename } = await generatePdfFile(params);
+  triggerExcelDownload(blob, filename);
+  return filename;
 }
 
 export async function exportCustomHtmlPdf(params: {
@@ -1215,23 +1256,23 @@ export async function renderCustomHtmlPdfPreview(params: {
   );
 }
 
-export async function exportCustomHtmlPng(params: {
+export async function renderCustomHtmlPngBlob(params: {
   html: string;
   widthPx: number;
-  filename: string;
-}): Promise<void> {
+}): Promise<Blob> {
   const iframe = document.createElement('iframe');
-  iframe.setAttribute('sandbox', 'allow-same-origin');
   iframe.style.position = 'fixed';
-  iframe.style.left = '-99999px';
+  iframe.style.left = '0';
   iframe.style.top = '0';
   iframe.style.width = `${params.widthPx}px`;
   iframe.style.height = '2400px';
   iframe.style.border = '0';
-  iframe.style.opacity = '0';
+  iframe.style.opacity = '0.001';
   iframe.style.pointerEvents = 'none';
+  iframe.style.zIndex = '-9999';
 
   document.body.appendChild(iframe);
+  let canvas: HTMLCanvasElement | null = null;
 
   try {
     const iframeDoc = iframe.contentDocument;
@@ -1281,30 +1322,52 @@ export async function exportCustomHtmlPng(params: {
       throw new Error('រកមិនឃើញខ្លឹមសាររូបភាពទេ។');
     }
 
-    const renderedHeight = Math.max(400, Math.ceil(rootEl.scrollHeight) + 16);
+    const contentHeight = Math.max(1, Math.ceil(rootEl.scrollHeight));
+    const renderedHeight = Math.max(400, contentHeight + 16);
     iframe.style.height = `${renderedHeight}px`;
 
-    const canvas = await html2canvas(rootEl, {
-      scale: 2,
+    const captureScale = getSafeCaptureScale(params.widthPx, contentHeight, 2);
+    canvas = await html2canvas(rootEl, {
+      scale: captureScale,
       backgroundColor: '#ffffff',
       useCORS: true,
       logging: false,
       width: params.widthPx,
-      height: rootEl.scrollHeight,
+      height: contentHeight,
       windowWidth: params.widthPx,
       windowHeight: renderedHeight,
     });
 
+    if (!canvas || canvas.width === 0 || canvas.height === 0) {
+      throw new Error('មិនអាចបង្កើតរូបភាព PNG បានទេ។');
+    }
+
     const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob((b) => resolve(b), 'image/png')
+      canvas?.toBlob((b) => resolve(b), 'image/png')
     );
     if (!blob) {
       throw new Error('មិនអាចបង្កើតរូបភាព PNG បានទេ។');
     }
-    triggerExcelDownload(blob, params.filename);
+    return blob;
   } finally {
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
     if (iframe.parentNode) {
       iframe.parentNode.removeChild(iframe);
     }
   }
+}
+
+export async function exportCustomHtmlPng(params: {
+  html: string;
+  widthPx: number;
+  filename: string;
+}): Promise<void> {
+  const blob = await renderCustomHtmlPngBlob({
+    html: params.html,
+    widthPx: params.widthPx,
+  });
+  triggerExcelDownload(blob, params.filename);
 }
