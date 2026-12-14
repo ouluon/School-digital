@@ -439,14 +439,19 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   const buildRankingExportHtml = (): string => {
     const titleText = `ចំណាត់ថ្នាក់${periodSubtitleLabel}`;
 
+    const wrapTh = (label: string) =>
+      `<div style="position:relative;top:-4.5px;line-height:1.35;">${label}</div>`;
+    const wrapTd = (content: string) =>
+      `<div style="position:relative;top:-5px;line-height:1.35;">${content}</div>`;
+
     const headerCols = `
-      <th style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:10px;font-weight:700;width:25px;white-space:nowrap;">ល.រ</th>
-      <th style="border:1px solid #334155;padding:5px 4px;text-align:center;font-size:10px;font-weight:700;min-width:102px;white-space:nowrap;">គោត្តនាម និងនាម</th>
-      <th style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:10px;font-weight:700;width:33px;white-space:nowrap;">ភេទ</th>
-      <th style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:10px;font-weight:700;width:44px;white-space:nowrap;">ម.ភាគ</th>
-      <th style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:10px;font-weight:700;width:46px;white-space:nowrap;">ចំ.ថ្នាក់</th>
-      <th style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:10px;font-weight:700;width:42px;white-space:nowrap;">និទ្ទេស</th>
-      <th style="border:1px solid #334155;padding:5px 3px;text-align:center;font-size:10px;font-weight:700;width:44px;white-space:nowrap;">ផ្សេងៗ</th>
+      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:10px;font-weight:700;width:25px;white-space:nowrap;">${wrapTh('ល.រ')}</th>
+      <th style="border:1px solid #334155;padding:5px 4px;vertical-align:middle;text-align:center;font-size:10px;font-weight:700;min-width:102px;white-space:nowrap;">${wrapTh('គោត្តនាម និងនាម')}</th>
+      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:10px;font-weight:700;width:33px;white-space:nowrap;">${wrapTh('ភេទ')}</th>
+      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:10px;font-weight:700;width:44px;white-space:nowrap;">${wrapTh('ម.ភាគ')}</th>
+      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:10px;font-weight:700;width:46px;white-space:nowrap;">${wrapTh('ចំ.ថ្នាក់')}</th>
+      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:10px;font-weight:700;width:42px;white-space:nowrap;">${wrapTh('និទ្ទេស')}</th>
+      <th style="border:1px solid #334155;padding:5px 3px;vertical-align:middle;text-align:center;font-size:10px;font-weight:700;width:44px;white-space:nowrap;">${wrapTh('ផ្សេងៗ')}</th>
     `;
 
     const buildHalfTable = (
@@ -459,34 +464,38 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         const orderNum = startOrder + i;
         if (!row) {
           return `<tr>
-            <td style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:11px;">&nbsp;</td>
-            <td style="border:1px solid #334155;padding:5px 4px;font-size:11px;"></td>
-            <td style="border:1px solid #334155;padding:5px 2px;font-size:11px;"></td>
-            <td style="border:1px solid #334155;padding:5px 2px;font-size:11px;"></td>
-            <td style="border:1px solid #334155;padding:5px 2px;font-size:11px;"></td>
-            <td style="border:1px solid #334155;padding:5px 2px;font-size:11px;"></td>
-            <td style="border:1px solid #334155;padding:5px 3px;font-size:10px;"></td>
+            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11px;">${wrapTd('&nbsp;')}</td>
+            <td style="border:1px solid #334155;padding:5px 4px;vertical-align:middle;font-size:11px;"></td>
+            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;font-size:11px;"></td>
+            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;font-size:11px;"></td>
+            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;font-size:11px;"></td>
+            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;font-size:11px;"></td>
+            <td style="border:1px solid #334155;padding:5px 3px;vertical-align:middle;font-size:10px;"></td>
           </tr>`;
         }
         const avgColor = row.passed ? '#0f172a' : '#dc2626';
         const gradeColor = row.grade === 'F' ? '#dc2626' : '#0f172a';
         return `<tr>
-          <td style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:11px;">${orderNum}</td>
-          <td style="border:1px solid #334155;padding:5px 4px;text-align:left;font-size:11px;white-space:nowrap;">${escapeHtml(
-            row.student.name
+          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11px;">${wrapTd(
+            String(orderNum)
           )}</td>
-          <td style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:11px;white-space:nowrap;">${escapeHtml(
-            row.student.gender
+          <td style="border:1px solid #334155;padding:5px 4px;vertical-align:middle;text-align:left;font-size:11px;white-space:nowrap;">${wrapTd(
+            escapeHtml(row.student.name)
           )}</td>
-          <td style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:11px;color:${avgColor};">${row.average.toFixed(
-            2
+          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11px;white-space:nowrap;">${wrapTd(
+            escapeHtml(row.student.gender)
           )}</td>
-          <td style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:11px;font-weight:700;color:#dc2626;">${row.rank}</td>
-          <td style="border:1px solid #334155;padding:5px 2px;text-align:center;font-size:11px;font-weight:700;color:${gradeColor};">${escapeHtml(
-            row.grade
+          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11px;color:${avgColor};">${wrapTd(
+            row.average.toFixed(2)
           )}</td>
-          <td style="border:1px solid #334155;padding:5px 3px;text-align:left;font-size:10px;">${escapeHtml(
-            row.remark
+          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11px;font-weight:700;color:#dc2626;">${wrapTd(
+            String(row.rank)
+          )}</td>
+          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11px;font-weight:700;color:${gradeColor};">${wrapTd(
+            escapeHtml(row.grade)
+          )}</td>
+          <td style="border:1px solid #334155;padding:5px 3px;vertical-align:middle;text-align:left;font-size:10px;">${wrapTd(
+            escapeHtml(row.remark)
           )}</td>
         </tr>`;
       }).join('');
@@ -1340,25 +1349,25 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                     <table key={sideKey} className="w-full border-collapse text-slate-900">
                       <thead>
                         <tr className="bg-slate-50">
-                          <th className="border border-slate-700 px-0.5 py-1.5 text-center text-[10px] font-bold w-[25px] whitespace-nowrap">
+                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[10px] font-bold w-[25px] whitespace-nowrap">
                             ល.រ
                           </th>
-                          <th className="border border-slate-700 px-1 py-1.5 text-center text-[10px] font-bold min-w-[102px] whitespace-nowrap">
+                          <th className="border border-slate-700 px-1 pt-1 pb-2 align-middle text-center text-[10px] font-bold min-w-[102px] whitespace-nowrap">
                             គោត្តនាម និងនាម
                           </th>
-                          <th className="border border-slate-700 px-0.5 py-1.5 text-center text-[10px] font-bold w-[33px] whitespace-nowrap">
+                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[10px] font-bold w-[33px] whitespace-nowrap">
                             ភេទ
                           </th>
-                          <th className="border border-slate-700 px-0.5 py-1.5 text-center text-[10px] font-bold w-[44px] whitespace-nowrap">
+                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[10px] font-bold w-[44px] whitespace-nowrap">
                             ម.ភាគ
                           </th>
-                          <th className="border border-slate-700 px-0.5 py-1.5 text-center text-[10px] font-bold w-[46px] whitespace-nowrap">
+                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[10px] font-bold w-[46px] whitespace-nowrap">
                             ចំ.ថ្នាក់
                           </th>
-                          <th className="border border-slate-700 px-0.5 py-1.5 text-center text-[10px] font-bold w-[42px] whitespace-nowrap">
+                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[10px] font-bold w-[42px] whitespace-nowrap">
                             និទ្ទេស
                           </th>
-                          <th className="border border-slate-700 px-1 py-1.5 text-center text-[10px] font-bold w-[44px] whitespace-nowrap">
+                          <th className="border border-slate-700 px-1 pt-1 pb-2 align-middle text-center text-[10px] font-bold w-[44px] whitespace-nowrap">
                             ផ្សេងៗ
                           </th>
                         </tr>
@@ -1370,47 +1379,47 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                           if (!row) {
                             return (
                               <tr key={`${sideKey}-empty-${idx}`}>
-                                <td className="border border-slate-700 px-0.5 py-1.5 text-center text-[11px]">
+                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11px]">
                                   &nbsp;
                                 </td>
-                                <td className="border border-slate-700 px-1 py-1.5 text-[11px]" />
-                                <td className="border border-slate-700 px-0.5 py-1.5 text-[11px]" />
-                                <td className="border border-slate-700 px-0.5 py-1.5 text-[11px]" />
-                                <td className="border border-slate-700 px-0.5 py-1.5 text-[11px]" />
-                                <td className="border border-slate-700 px-0.5 py-1.5 text-[11px]" />
-                                <td className="border border-slate-700 px-1 py-1.5 text-[10px]" />
+                                <td className="border border-slate-700 px-1 pt-1 pb-2 align-middle text-[11px]" />
+                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-[11px]" />
+                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-[11px]" />
+                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-[11px]" />
+                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-[11px]" />
+                                <td className="border border-slate-700 px-1 pt-1 pb-2 align-middle text-[10px]" />
                               </tr>
                             );
                           }
                           return (
                             <tr key={`${sideKey}-${row.student.id}`}>
-                              <td className="border border-slate-700 px-0.5 py-1.5 text-center text-[11px] font-mono-num tabular-nums">
+                              <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11px] font-mono-num tabular-nums">
                                 {orderNum}
                               </td>
-                              <td className="border border-slate-700 px-1 py-1.5 text-left text-[11px] whitespace-nowrap">
+                              <td className="border border-slate-700 px-1 pt-1 pb-2 align-middle text-left text-[11px] whitespace-nowrap">
                                 {row.student.name}
                               </td>
-                              <td className="border border-slate-700 px-0.5 py-1.5 text-center text-[11px] whitespace-nowrap">
+                              <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11px] whitespace-nowrap">
                                 {row.student.gender}
                               </td>
                               <td
-                                className={`border border-slate-700 px-0.5 py-1.5 text-center text-[11px] font-mono-num tabular-nums ${
+                                className={`border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11px] font-mono-num tabular-nums ${
                                   row.passed ? 'text-slate-900' : 'text-red-600'
                                 }`}
                               >
                                 {row.average.toFixed(2)}
                               </td>
-                              <td className="border border-slate-700 px-0.5 py-1.5 text-center text-[11px] font-bold font-mono-num tabular-nums text-red-600">
+                              <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11px] font-bold font-mono-num tabular-nums text-red-600">
                                 {row.rank}
                               </td>
                               <td
-                                className={`border border-slate-700 px-0.5 py-1.5 text-center text-[11px] font-bold ${
+                                className={`border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11px] font-bold ${
                                   row.grade === 'F' ? 'text-red-600' : 'text-slate-900'
                                 }`}
                               >
                                 {row.grade}
                               </td>
-                              <td className="border border-slate-700 px-1 py-1.5 text-left text-[10px]">
+                              <td className="border border-slate-700 px-1 pt-1 pb-2 align-middle text-left text-[10px]">
                                 {row.remark}
                               </td>
                             </tr>
