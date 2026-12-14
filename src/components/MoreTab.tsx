@@ -560,7 +560,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     const tablesSectionHtml =
       rankingRows.length === 0
         ? `<div style="border:1px solid #334155;padding:18px;text-align:center;font-size:12px;color:#64748b;">មិនទាន់មានទិន្នន័យសិស្សទេ</div>`
-        : `<div style="display:flex;align-items:flex-start;gap:12px;width:100%;">
+        : `<div style="display:flex;align-items:flex-start;gap:4px;width:100%;">
             <div style="flex:1;min-width:0;">${buildHalfTable(
               leftRankingRows,
               1,
@@ -1514,7 +1514,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                   មិនទាន់មានទិន្នន័យសិស្សទេ
                 </div>
               ) : (
-                <div className="grid grid-cols-2 gap-3 items-start mt-3">
+                <div className="grid grid-cols-2 gap-1 items-start mt-3">
                   {[
                     { rows: leftRankingRows, startOrder: 1, sideKey: 'left' },
                     { rows: rightRankingRows, startOrder: splitIndex + 1, sideKey: 'right' },
