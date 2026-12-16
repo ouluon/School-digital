@@ -945,10 +945,23 @@ function getSafeCaptureScale(
   return Math.max(0.75, limited);
 }
 
+export interface PdfMarginsMm {
+  top?: number;
+  right?: number;
+  bottom?: number;
+  left?: number;
+}
+
+function clampPdfMarginMm(val: number | undefined, fallback = 7): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.max(2, Math.min(30, val));
+}
+
 async function renderHtmlToPdfWithPages(
   html: string,
   widthPx: number,
-  orientation: 'portrait' | 'landscape' = 'landscape'
+  orientation: 'portrait' | 'landscape' = 'landscape',
+  marginsMm?: PdfMarginsMm
 ): Promise<{ blob: Blob; pageDataUrls: string[] }> {
   const iframe = document.createElement('iframe');
   iframe.style.position = 'fixed';
@@ -1026,9 +1039,12 @@ async function renderHtmlToPdfWithPages(
 
     const pageWidthMm = pdf.internal.pageSize.getWidth(); // 297mm
     const pageHeightMm = pdf.internal.pageSize.getHeight(); // 210mm
-    const marginMm = 7;
-    const printableWidthMm = pageWidthMm - marginMm * 2; // 283mm
-    const printableHeightMm = pageHeightMm - marginMm * 2; // 196mm
+    const topMarginMm = clampPdfMarginMm(marginsMm?.top, 7);
+    const rightMarginMm = clampPdfMarginMm(marginsMm?.right, 7);
+    const bottomMarginMm = clampPdfMarginMm(marginsMm?.bottom, 7);
+    const leftMarginMm = clampPdfMarginMm(marginsMm?.left, 7);
+    const printableWidthMm = Math.max(40, pageWidthMm - leftMarginMm - rightMarginMm);
+    const printableHeightMm = Math.max(40, pageHeightMm - topMarginMm - bottomMarginMm);
 
     const maxPageHeightPx = widthPx * (printableHeightMm / printableWidthMm);
     const pageBreaks = computePageBreakOffsetsPx(rootEl, maxPageHeightPx);
@@ -1095,7 +1111,7 @@ async function renderHtmlToPdfWithPages(
         imgHeightMm > printableHeightMm
           ? (sliceCanvas.width * clampedHeightMm) / srcH
           : imgWidthMm;
-      const xOffset = marginMm + (printableWidthMm - finalWidthMm) / 2;
+      const xOffset = leftMarginMm + (printableWidthMm - finalWidthMm) / 2;
 
       const pageImgDataUrl = sliceCanvas.toDataURL('image/png');
       sliceCanvas.width = 0;
@@ -1107,7 +1123,7 @@ async function renderHtmlToPdfWithPages(
         pageImgDataUrl,
         'PNG',
         xOffset,
-        marginMm,
+        topMarginMm,
         finalWidthMm,
         clampedHeightMm,
         undefined,
@@ -1133,9 +1149,10 @@ async function renderHtmlToPdfWithPages(
 async function renderHtmlToPdfBlob(
   html: string,
   widthPx: number,
-  orientation: 'portrait' | 'landscape' = 'landscape'
+  orientation: 'portrait' | 'landscape' = 'landscape',
+  marginsMm?: PdfMarginsMm
 ): Promise<Blob> {
-  const result = await renderHtmlToPdfWithPages(html, widthPx, orientation);
+  const result = await renderHtmlToPdfWithPages(html, widthPx, orientation, marginsMm);
   return result.blob;
 }
 
@@ -1235,11 +1252,13 @@ export async function exportCustomHtmlPdf(params: {
   widthPx: number;
   orientation?: 'portrait' | 'landscape';
   filename: string;
+  marginsMm?: PdfMarginsMm;
 }): Promise<void> {
   const blob = await renderHtmlToPdfBlob(
     params.html,
     params.widthPx,
-    params.orientation ?? 'portrait'
+    params.orientation ?? 'portrait',
+    params.marginsMm
   );
   triggerExcelDownload(blob, params.filename);
 }
@@ -1248,11 +1267,13 @@ export async function renderCustomHtmlPdfPreview(params: {
   html: string;
   widthPx: number;
   orientation?: 'portrait' | 'landscape';
+  marginsMm?: PdfMarginsMm;
 }): Promise<{ blob: Blob; pageDataUrls: string[] }> {
   return renderHtmlToPdfWithPages(
     params.html,
     params.widthPx,
-    params.orientation ?? 'portrait'
+    params.orientation ?? 'portrait',
+    params.marginsMm
   );
 }
 

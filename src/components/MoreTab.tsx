@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Award,
@@ -16,6 +16,8 @@ import {
   Loader2,
   MoreHorizontal,
   Printer,
+  RotateCcw,
+  SlidersHorizontal,
   Trophy,
   X,
 } from 'lucide-react';
@@ -37,7 +39,7 @@ import {
   getCalendarYearForAcademicMonth,
 } from '../utils/calculations';
 import { formatKhmerOfficialDate, toKhmerDigits } from '../utils/khmerCalendar';
-import { renderCustomHtmlPdfPreview } from '../services/pdfExport';
+import { PdfMarginsMm, renderCustomHtmlPdfPreview } from '../services/pdfExport';
 import {
   isIosDevice,
   isIosThirdPartyBrowser,
@@ -70,6 +72,144 @@ interface RankedStudentRow {
   grade: string;
   passed: boolean;
   remark: string;
+}
+
+interface RankingDocConfig {
+  rowPaddingY: number;
+  tableFontSize: number;
+  tableGapPx: number;
+  headerBgMode: 'tinted' | 'white';
+  marginTopMm: number;
+  marginBottomMm: number;
+  marginLeftMm: number;
+  marginRightMm: number;
+  customTitle: string;
+  customAcademicYear: string;
+  customClusterLine: string;
+  customSchoolLine: string;
+  customClassLine: string;
+  customLunarDate: string;
+  customSolarDate: string;
+  showSummary: boolean;
+  showDirectorBlock: boolean;
+  directorLine1: string;
+  directorTitle: string;
+  directorName: string;
+  teacherTitle: string;
+  customTeacherName: string;
+  footerFontSize: number;
+}
+
+const RANKING_DOC_CONFIG_STORAGE_KEY = 'khmer_classbook_ranking_doc_config_v1';
+
+const DEFAULT_RANKING_DOC_CONFIG: RankingDocConfig = {
+  rowPaddingY: 5,
+  tableFontSize: 13,
+  tableGapPx: 4,
+  headerBgMode: 'tinted',
+  marginTopMm: 11,
+  marginBottomMm: 11,
+  marginLeftMm: 10,
+  marginRightMm: 10,
+  customTitle: '',
+  customAcademicYear: '',
+  customClusterLine: '',
+  customSchoolLine: '',
+  customClassLine: '',
+  customLunarDate: '',
+  customSolarDate: '',
+  showSummary: true,
+  showDirectorBlock: true,
+  directorLine1: 'បានឃើញ និងឯកភាព',
+  directorTitle: 'នាយកសាលា',
+  directorName: '',
+  teacherTitle: 'គ្រូបន្ទុកថ្នាក់',
+  customTeacherName: '',
+  footerFontSize: 14.5,
+};
+
+function clampNumber(val: unknown, min: number, max: number, fallback: number): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.max(min, Math.min(max, val));
+}
+
+function loadRankingDocConfig(): RankingDocConfig {
+  if (typeof window === 'undefined') return DEFAULT_RANKING_DOC_CONFIG;
+  try {
+    const raw = window.localStorage.getItem(RANKING_DOC_CONFIG_STORAGE_KEY);
+    if (!raw) return DEFAULT_RANKING_DOC_CONFIG;
+    const parsed = JSON.parse(raw) as Partial<RankingDocConfig>;
+    return {
+      rowPaddingY: clampNumber(parsed.rowPaddingY, 2, 14, DEFAULT_RANKING_DOC_CONFIG.rowPaddingY),
+      tableFontSize: clampNumber(
+        parsed.tableFontSize,
+        10,
+        15,
+        DEFAULT_RANKING_DOC_CONFIG.tableFontSize
+      ),
+      tableGapPx: clampNumber(parsed.tableGapPx, 0, 24, DEFAULT_RANKING_DOC_CONFIG.tableGapPx),
+      headerBgMode: parsed.headerBgMode === 'white' ? 'white' : 'tinted',
+      marginTopMm: clampNumber(parsed.marginTopMm, 3, 25, DEFAULT_RANKING_DOC_CONFIG.marginTopMm),
+      marginBottomMm: clampNumber(
+        parsed.marginBottomMm,
+        3,
+        25,
+        DEFAULT_RANKING_DOC_CONFIG.marginBottomMm
+      ),
+      marginLeftMm: clampNumber(
+        parsed.marginLeftMm,
+        3,
+        25,
+        DEFAULT_RANKING_DOC_CONFIG.marginLeftMm
+      ),
+      marginRightMm: clampNumber(
+        parsed.marginRightMm,
+        3,
+        25,
+        DEFAULT_RANKING_DOC_CONFIG.marginRightMm
+      ),
+      customTitle: typeof parsed.customTitle === 'string' ? parsed.customTitle : '',
+      customAcademicYear:
+        typeof parsed.customAcademicYear === 'string' ? parsed.customAcademicYear : '',
+      customClusterLine:
+        typeof parsed.customClusterLine === 'string' ? parsed.customClusterLine : '',
+      customSchoolLine: typeof parsed.customSchoolLine === 'string' ? parsed.customSchoolLine : '',
+      customClassLine: typeof parsed.customClassLine === 'string' ? parsed.customClassLine : '',
+      customLunarDate: typeof parsed.customLunarDate === 'string' ? parsed.customLunarDate : '',
+      customSolarDate: typeof parsed.customSolarDate === 'string' ? parsed.customSolarDate : '',
+      showSummary:
+        typeof parsed.showSummary === 'boolean'
+          ? parsed.showSummary
+          : DEFAULT_RANKING_DOC_CONFIG.showSummary,
+      showDirectorBlock:
+        typeof parsed.showDirectorBlock === 'boolean'
+          ? parsed.showDirectorBlock
+          : DEFAULT_RANKING_DOC_CONFIG.showDirectorBlock,
+      directorLine1:
+        typeof parsed.directorLine1 === 'string'
+          ? parsed.directorLine1
+          : DEFAULT_RANKING_DOC_CONFIG.directorLine1,
+      directorTitle:
+        typeof parsed.directorTitle === 'string'
+          ? parsed.directorTitle
+          : DEFAULT_RANKING_DOC_CONFIG.directorTitle,
+      directorName: typeof parsed.directorName === 'string' ? parsed.directorName : '',
+      teacherTitle:
+        typeof parsed.teacherTitle === 'string'
+          ? parsed.teacherTitle
+          : DEFAULT_RANKING_DOC_CONFIG.teacherTitle,
+      customTeacherName:
+        typeof parsed.customTeacherName === 'string' ? parsed.customTeacherName : '',
+      footerFontSize: clampNumber(
+        parsed.footerFontSize,
+        12,
+        17,
+        DEFAULT_RANKING_DOC_CONFIG.footerFontSize
+      ),
+    };
+  } catch {
+    return DEFAULT_RANKING_DOC_CONFIG;
+  }
 }
 
 const ACADEMIC_MONTH_ORDER = [11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -164,6 +304,78 @@ function buildHonorRosetteSvgString(rankText: string): string {
   </svg>`;
 }
 
+const ScaledRankingSheet: React.FC<{
+  maxScale?: number;
+  className?: string;
+  children: React.ReactNode;
+}> = ({ maxScale = 1, className = '', children }) => {
+  const outerRef = useRef<HTMLDivElement | null>(null);
+  const innerRef = useRef<HTMLDivElement | null>(null);
+  const [metrics, setMetrics] = useState<{ scale: number; height: number }>({
+    scale: 1,
+    height: 780,
+  });
+
+  useEffect(() => {
+    const outer = outerRef.current;
+    const inner = innerRef.current;
+    if (!outer || !inner) return;
+
+    const update = () => {
+      const availW = outer.clientWidth;
+      const contentH = inner.scrollHeight || 780;
+      if (availW <= 0) return;
+      const nextScale = Math.min(maxScale, Math.max(0.25, availW / 780));
+      setMetrics((prev) =>
+        Math.abs(prev.scale - nextScale) < 0.005 && Math.abs(prev.height - contentH) < 2
+          ? prev
+          : { scale: nextScale, height: contentH }
+      );
+    };
+
+    update();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    if (ro) {
+      ro.observe(outer);
+      ro.observe(inner);
+    }
+    window.addEventListener('resize', update);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, [maxScale]);
+
+  const scaledW = Math.round(780 * metrics.scale);
+  const scaledH = Math.round(metrics.height * metrics.scale);
+
+  return (
+    <div ref={outerRef} className={`w-full overflow-hidden flex justify-center ${className}`}>
+      <div
+        style={{
+          width: `${scaledW}px`,
+          height: `${scaledH}px`,
+          position: 'relative',
+        }}
+      >
+        <div
+          ref={innerRef}
+          style={{
+            width: '780px',
+            transform: `scale(${metrics.scale})`,
+            transformOrigin: 'top left',
+            position: 'absolute',
+            top: 0,
+            left: 0,
+          }}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const MoreTab: React.FC<MoreTabProps> = ({
   viewMode,
   onChangeViewMode,
@@ -180,6 +392,9 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   const defaultMonthlyPeriod = getMonthlyScoresMonthYear(settings);
   const [periodType, setPeriodType] = useState<ReportPeriodType>('monthly');
   const [selectedMonth, setSelectedMonth] = useState<number>(defaultMonthlyPeriod.month);
+  const [docConfig, setDocConfig] = useState<RankingDocConfig>(() => loadRankingDocConfig());
+  const [isDocEditorOpen, setIsDocEditorOpen] = useState(false);
+  const [docEditorTab, setDocEditorTab] = useState<'table' | 'margins' | 'header-sign'>('table');
   const [pdfPreviewModal, setPdfPreviewModal] = useState<{
     open: boolean;
     loading: boolean;
@@ -205,6 +420,14 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   });
 
   useEffect(() => {
+    try {
+      window.localStorage.setItem(RANKING_DOC_CONFIG_STORAGE_KEY, JSON.stringify(docConfig));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [docConfig]);
+
+  useEffect(() => {
     setSelectedMonth(defaultMonthlyPeriod.month);
   }, [defaultMonthlyPeriod.month]);
 
@@ -215,6 +438,12 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       return { ...prev, open: false, blobUrl: null };
     });
   }, [viewMode, periodType, selectedMonth]);
+
+  useEffect(() => {
+    if (viewMode !== 'ranking') {
+      setIsDocEditorOpen(false);
+    }
+  }, [viewMode]);
 
   useEffect(() => {
     return () => {
@@ -270,6 +499,42 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   }, [periodType, selectedMonthLabel]);
 
   const academicYearKhmer = toKhmerDigits(settings.academicYear);
+
+  const updateDocConfig = <K extends keyof RankingDocConfig>(
+    key: K,
+    value: RankingDocConfig[K]
+  ) => {
+    setDocConfig((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const resetDocConfig = () => {
+    setDocConfig(DEFAULT_RANKING_DOC_CONFIG);
+  };
+
+  const resolvedDocTitle = docConfig.customTitle.trim() || `ចំណាត់ថ្នាក់${periodSubtitleLabel}`;
+  const resolvedDocAcademicYear = docConfig.customAcademicYear.trim() || academicYearKhmer;
+  const resolvedDocClusterLine = docConfig.customClusterLine.trim() || clusterOrDistrictLine;
+  const resolvedDocSchoolLine = docConfig.customSchoolLine.trim() || schoolLine;
+  const resolvedDocClassLine = docConfig.customClassLine.trim() || classDisplayLabel;
+  const resolvedDocLunarDate = docConfig.customLunarDate.trim() || khmerOfficialDate.lunarLine;
+  const resolvedDocSolarDate = docConfig.customSolarDate.trim() || locationSolarLine;
+  const resolvedDirectorLine1 = docConfig.directorLine1.trim() || 'បានឃើញ និងឯកភាព';
+  const resolvedDirectorTitle = docConfig.directorTitle.trim() || 'នាយកសាលា';
+  const resolvedDirectorName = docConfig.directorName.trim();
+  const resolvedTeacherTitle = docConfig.teacherTitle.trim() || 'គ្រូបន្ទុកថ្នាក់';
+  const resolvedSignTeacherName = docConfig.customTeacherName.trim() || resolvedTeacherName;
+
+  const rankingThFontPx = Math.max(9.5, Number((docConfig.tableFontSize - 1.5).toFixed(1)));
+  const rankingTdFontPx = docConfig.tableFontSize;
+  const rankingSummaryFontPx = Math.min(
+    18,
+    Math.max(11.5, Number((docConfig.footerFontSize + 0.5).toFixed(1)))
+  );
+  const rankingSignHeaderFontPx = Math.max(
+    11,
+    Number((docConfig.footerFontSize - 1.5).toFixed(1))
+  );
+  const rankingHeaderBgHex = docConfig.headerBgMode === 'white' ? '#ffffff' : '#f8fafc';
 
   // Month options sorted in Cambodian academic order with indicator for months that have scores
   const monthOptions = useMemo(() => {
@@ -454,21 +719,26 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   const rightRankingRows = rankingRows.slice(splitIndex);
 
   const buildRankingExportHtml = (): string => {
-    const titleText = `ចំណាត់ថ្នាក់${periodSubtitleLabel}`;
+    const padY = docConfig.rowPaddingY;
+    const thOffset = -(rankingThFontPx * 0.43);
+    const tdOffset = -(rankingTdFontPx * 0.42);
+    const remarkOffset = -(rankingThFontPx * 0.42);
 
     const wrapTh = (label: string) =>
-      `<div style="position:relative;top:-5px;line-height:1.35;">${label}</div>`;
+      `<div style="position:relative;top:${thOffset.toFixed(2)}px;line-height:1.35;">${label}</div>`;
     const wrapTd = (content: string) =>
-      `<div style="position:relative;top:-5.5px;line-height:1.35;">${content}</div>`;
+      `<div style="position:relative;top:${tdOffset.toFixed(2)}px;line-height:1.35;">${content}</div>`;
+    const wrapRemarkTd = (content: string) =>
+      `<div style="position:relative;top:${remarkOffset.toFixed(2)}px;line-height:1.35;">${content}</div>`;
 
     const headerCols = `
-      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11.5px;font-weight:700;width:26px;white-space:nowrap;">${wrapTh('ល.រ')}</th>
-      <th style="border:1px solid #334155;padding:5px 4px;vertical-align:middle;text-align:center;font-size:11.5px;font-weight:700;min-width:112px;white-space:nowrap;">${wrapTh('គោត្តនាម និងនាម')}</th>
-      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11.5px;font-weight:700;width:35px;white-space:nowrap;">${wrapTh('ភេទ')}</th>
-      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11.5px;font-weight:700;width:46px;white-space:nowrap;">${wrapTh('ម.ភាគ')}</th>
-      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11.5px;font-weight:700;width:48px;white-space:nowrap;">${wrapTh('ចំ.ថ្នាក់')}</th>
-      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11.5px;font-weight:700;width:44px;white-space:nowrap;">${wrapTh('និទ្ទេស')}</th>
-      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11.5px;font-weight:700;width:43px;white-space:nowrap;">${wrapTh('ផ្សេងៗ')}</th>
+      <th style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;width:26px;white-space:nowrap;">${wrapTh('ល.រ')}</th>
+      <th style="border:1px solid #334155;padding:${padY}px 4px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;min-width:112px;white-space:nowrap;">${wrapTh('គោត្តនាម និងនាម')}</th>
+      <th style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;width:35px;white-space:nowrap;">${wrapTh('ភេទ')}</th>
+      <th style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;width:46px;white-space:nowrap;">${wrapTh('ម.ភាគ')}</th>
+      <th style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;width:48px;white-space:nowrap;">${wrapTh('ចំ.ថ្នាក់')}</th>
+      <th style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;width:44px;white-space:nowrap;">${wrapTh('និទ្ទេស')}</th>
+      <th style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;width:43px;white-space:nowrap;">${wrapTh('ផ្សេងៗ')}</th>
     `;
 
     const buildHalfTable = (
@@ -481,37 +751,37 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         const orderNum = startOrder + i;
         if (!row) {
           return `<tr>
-            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:13px;">${wrapTd('&nbsp;')}</td>
-            <td style="border:1px solid #334155;padding:5px 4px;vertical-align:middle;font-size:13px;"></td>
-            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;font-size:13px;"></td>
-            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;font-size:13px;"></td>
-            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;font-size:13px;"></td>
-            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;font-size:13px;"></td>
-            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;font-size:11.5px;"></td>
+            <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;">${wrapTd('&nbsp;')}</td>
+            <td style="border:1px solid #334155;padding:${padY}px 4px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
+            <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
+            <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
+            <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
+            <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
+            <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;font-size:${rankingThFontPx}px;"></td>
           </tr>`;
         }
         const avgColor = row.passed ? '#0f172a' : '#dc2626';
         const gradeColor = row.grade === 'F' ? '#dc2626' : '#0f172a';
         return `<tr>
-          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:13px;">${wrapTd(
+          <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;">${wrapTd(
             String(orderNum)
           )}</td>
-          <td style="border:1px solid #334155;padding:5px 4px;vertical-align:middle;text-align:left;font-size:13px;white-space:nowrap;">${wrapTd(
+          <td style="border:1px solid #334155;padding:${padY}px 4px;vertical-align:middle;text-align:left;font-size:${rankingTdFontPx}px;white-space:nowrap;">${wrapTd(
             escapeHtml(row.student.name)
           )}</td>
-          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:13px;white-space:nowrap;">${wrapTd(
+          <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;white-space:nowrap;">${wrapTd(
             escapeHtml(row.student.gender)
           )}</td>
-          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:13px;color:${avgColor};">${wrapTd(
+          <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;color:${avgColor};">${wrapTd(
             row.average.toFixed(2)
           )}</td>
-          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:13px;font-weight:700;color:#dc2626;">${wrapTd(
+          <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;font-weight:700;color:#dc2626;">${wrapTd(
             String(row.rank)
           )}</td>
-          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:13px;font-weight:700;color:${gradeColor};">${wrapTd(
+          <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;font-weight:700;color:${gradeColor};">${wrapTd(
             escapeHtml(row.grade)
           )}</td>
-          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:left;font-size:11.5px;">${wrapTd(
+          <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:left;font-size:${rankingThFontPx}px;">${wrapRemarkTd(
             escapeHtml(row.remark)
           )}</td>
         </tr>`;
@@ -520,7 +790,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       return `
         <table style="width:100%;border-collapse:collapse;">
           <thead>
-            <tr style="background:#f8fafc;">
+            <tr style="background:${rankingHeaderBgHex};">
               ${headerCols}
             </tr>
           </thead>
@@ -534,7 +804,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     const tablesSectionHtml =
       rankingRows.length === 0
         ? `<div style="border:1px solid #334155;padding:18px;text-align:center;font-size:12px;color:#64748b;">មិនទាន់មានទិន្នន័យសិស្សទេ</div>`
-        : `<div style="display:flex;align-items:flex-start;gap:4px;width:100%;">
+        : `<div style="display:flex;align-items:flex-start;gap:${docConfig.tableGapPx}px;width:100%;">
             <div style="flex:1;min-width:0;">${buildHalfTable(
               leftRankingRows,
               1,
@@ -547,32 +817,9 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             )}</div>
           </div>`;
 
-    return `
-      <div style="background:#ffffff;color:#0f172a;padding:22px 16px;min-height:1040px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
-        <div style="text-align:center;margin-bottom:6px;">
-          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14.5px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
-          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13.5px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-          <div style="font-size:11px;color:#334155;letter-spacing:1px;margin-top:2px;">────────── ❖ ──────────</div>
-        </div>
-
-        <div style="text-align:left;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11px;line-height:1.85;margin-bottom:8px;">
-          <div>${escapeHtml(clusterOrDistrictLine)}</div>
-          <div>${escapeHtml(schoolLine)}</div>
-          <div>${escapeHtml(classDisplayLabel)}</div>
-        </div>
-
-        <div style="text-align:center;margin:6px 0 14px 0;">
-          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:19px;line-height:1.5;">${escapeHtml(
-            titleText
-          )}</div>
-          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:12.5px;margin-top:4px;">ឆ្នាំសិក្សា ${escapeHtml(
-            academicYearKhmer
-          )}</div>
-        </div>
-
-        ${tablesSectionHtml}
-
-        <div style="margin-top:16px;font-size:15px;line-height:1.9;padding-left:4px;">
+    const summaryHtml = docConfig.showSummary
+      ? `
+        <div style="margin-top:16px;font-size:${rankingSummaryFontPx}px;line-height:1.9;padding-left:4px;">
           <div style="display:flex;gap:44px;">
             <span style="min-width:245px;">- សិស្សសរុប &nbsp;&nbsp; ${pad2(
               rankingSummary.total
@@ -592,22 +839,71 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             <span>ស្រី &nbsp;&nbsp; ${pad2(rankingSummary.failFemale)} &nbsp; នាក់</span>
           </div>
         </div>
+      `
+      : '';
 
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:20px;padding:0 20px;">
+    const directorHtml = docConfig.showDirectorBlock
+      ? `
           <div style="text-align:center;min-width:195px;padding-top:34px;">
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13px;">បានឃើញ និងឯកភាព</div>
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13px;margin-top:5px;">នាយកសាលា</div>
-          </div>
-          <div style="text-align:center;min-width:285px;">
-            <div style="font-size:14.5px;line-height:1.6;">${escapeHtml(khmerOfficialDate.lunarLine)}</div>
-            <div style="font-size:14.5px;line-height:1.6;margin-top:2px;">${escapeHtml(
-              locationSolarLine
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${rankingSignHeaderFontPx}px;">${escapeHtml(
+              resolvedDirectorLine1
             )}</div>
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13px;margin-top:6px;">គ្រូបន្ទុកថ្នាក់</div>
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${rankingSignHeaderFontPx}px;margin-top:5px;">${escapeHtml(
+              resolvedDirectorTitle
+            )}</div>
             ${
-              resolvedTeacherName
-                ? `<div style="font-weight:700;font-size:15px;margin-top:44px;">${escapeHtml(
-                    resolvedTeacherName
+              resolvedDirectorName
+                ? `<div style="font-weight:700;font-size:${rankingSummaryFontPx}px;margin-top:44px;">${escapeHtml(
+                    resolvedDirectorName
+                  )}</div>`
+                : ''
+            }
+          </div>
+        `
+      : '<div></div>';
+
+    return `
+      <div style="background:#ffffff;color:#0f172a;padding:2px 0;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
+        <div style="text-align:center;margin-bottom:6px;">
+          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14.5px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13.5px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+          <div style="font-size:11px;color:#334155;letter-spacing:1px;margin-top:2px;">────────── ❖ ──────────</div>
+        </div>
+
+        <div style="text-align:left;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11px;line-height:1.85;margin-bottom:8px;">
+          <div>${escapeHtml(resolvedDocClusterLine)}</div>
+          <div>${escapeHtml(resolvedDocSchoolLine)}</div>
+          <div>${escapeHtml(resolvedDocClassLine)}</div>
+        </div>
+
+        <div style="text-align:center;margin:6px 0 14px 0;">
+          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:19px;line-height:1.5;">${escapeHtml(
+            resolvedDocTitle
+          )}</div>
+          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:12.5px;margin-top:4px;">ឆ្នាំសិក្សា ${escapeHtml(
+            resolvedDocAcademicYear
+          )}</div>
+        </div>
+
+        ${tablesSectionHtml}
+        ${summaryHtml}
+
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:20px;padding:0 16px;">
+          ${directorHtml}
+          <div style="text-align:center;min-width:285px;">
+            <div style="font-size:${docConfig.footerFontSize}px;line-height:1.6;">${escapeHtml(
+              resolvedDocLunarDate
+            )}</div>
+            <div style="font-size:${docConfig.footerFontSize}px;line-height:1.6;margin-top:2px;">${escapeHtml(
+              resolvedDocSolarDate
+            )}</div>
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${rankingSignHeaderFontPx}px;margin-top:6px;">${escapeHtml(
+              resolvedTeacherTitle
+            )}</div>
+            ${
+              resolvedSignTeacherName
+                ? `<div style="font-weight:700;font-size:${rankingSummaryFontPx}px;margin-top:44px;">${escapeHtml(
+                    resolvedSignTeacherName
                   )}</div>`
                 : ''
             }
@@ -759,6 +1055,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     filename: string;
     widthPx?: number;
     orientation?: 'portrait' | 'landscape';
+    marginsMm?: PdfMarginsMm;
   }) => {
     if (pdfPreviewModal.loading) return;
     setPdfPreviewModal((prev) => {
@@ -781,6 +1078,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         html: opts.html,
         widthPx: opts.widthPx ?? 780,
         orientation: opts.orientation ?? 'portrait',
+        marginsMm: opts.marginsMm,
       });
       const blobUrl = URL.createObjectURL(result.blob);
       setPdfPreviewModal((prev) => {
@@ -812,12 +1110,20 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       html: isHonor ? buildHonorExportHtml() : buildRankingExportHtml(),
       title: isHonor
         ? `តារាងកិត្តិយស${periodSubtitleLabel}`
-        : `ចំណាត់ថ្នាក់${periodSubtitleLabel}`,
+        : resolvedDocTitle,
       filename: isHonor
         ? `honor-roll-${periodSlug}.pdf`
         : `ranking-table-${periodSlug}.pdf`,
       widthPx: 780,
       orientation: 'portrait',
+      marginsMm: isHonor
+        ? undefined
+        : {
+            top: docConfig.marginTopMm,
+            right: docConfig.marginRightMm,
+            bottom: docConfig.marginBottomMm,
+            left: docConfig.marginLeftMm,
+          },
     });
   };
 
@@ -892,6 +1198,11 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       )
       .join('');
 
+    const printMarginsCss =
+      viewMode === 'ranking'
+        ? `${docConfig.marginTopMm}mm ${docConfig.marginRightMm}mm ${docConfig.marginBottomMm}mm ${docConfig.marginLeftMm}mm`
+        : '7mm';
+
     doc.open();
     doc.write(`<!doctype html>
 <html lang="km">
@@ -899,7 +1210,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     <meta charset="UTF-8" />
     <title>${escapeHtml(pdfPreviewModal.title)}</title>
     <style>
-      @page { size: A4 portrait; margin: 7mm; }
+      @page { size: A4 portrait; margin: ${printMarginsCss}; }
       * { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; background: #ffffff; }
       .print-page { width: 100%; display: flex; justify-content: center; }
@@ -1180,6 +1491,852 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   // ==================== VIEW 3 & 4: RANKING TABLE / HONOR ROLL REPORT ====================
   const isHonorView = viewMode === 'honor';
 
+  const docEditorContent = (
+    <div className="space-y-3">
+      {docEditorTab === 'table' && (
+        <div className="space-y-2.5">
+          {/* Row Height (Expand / Shrink Row) */}
+          <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-900/50 p-2.5 space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+              <span>កម្ពស់ជួរតារាង (Row)</span>
+              <span className="font-mono-num text-blue-600 dark:text-blue-400">
+                {docConfig.rowPaddingY} px
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  updateDocConfig('rowPaddingY', Math.max(2, docConfig.rowPaddingY - 1))
+                }
+                className="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer shrink-0"
+              >
+                -
+              </button>
+              <input
+                type="range"
+                min={2}
+                max={14}
+                step={1}
+                value={docConfig.rowPaddingY}
+                onChange={(e) => updateDocConfig('rowPaddingY', Number(e.target.value))}
+                className="w-full accent-blue-600 cursor-pointer"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  updateDocConfig('rowPaddingY', Math.min(14, docConfig.rowPaddingY + 1))
+                }
+                className="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer shrink-0"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          {/* Table Font Size */}
+          <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-900/50 p-2.5 space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+              <span>ទំហំអក្សរក្នុងតារាង</span>
+              <span className="font-mono-num text-blue-600 dark:text-blue-400">
+                {docConfig.tableFontSize} px
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  updateDocConfig(
+                    'tableFontSize',
+                    Math.max(10, Number((docConfig.tableFontSize - 0.5).toFixed(1)))
+                  )
+                }
+                className="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer shrink-0"
+              >
+                -
+              </button>
+              <input
+                type="range"
+                min={10}
+                max={15}
+                step={0.5}
+                value={docConfig.tableFontSize}
+                onChange={(e) => updateDocConfig('tableFontSize', Number(e.target.value))}
+                className="w-full accent-blue-600 cursor-pointer"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  updateDocConfig(
+                    'tableFontSize',
+                    Math.min(15, Number((docConfig.tableFontSize + 0.5).toFixed(1)))
+                  )
+                }
+                className="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer shrink-0"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          {/* Split Table Gap */}
+          <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-900/50 p-2.5 space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+              <span>គម្លាតតារាងឆ្វេង-ស្តាំ</span>
+              <span className="font-mono-num text-blue-600 dark:text-blue-400">
+                {docConfig.tableGapPx} px
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  updateDocConfig('tableGapPx', Math.max(0, docConfig.tableGapPx - 2))
+                }
+                className="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer shrink-0"
+              >
+                -
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={24}
+                step={1}
+                value={docConfig.tableGapPx}
+                onChange={(e) => updateDocConfig('tableGapPx', Number(e.target.value))}
+                className="w-full accent-blue-600 cursor-pointer"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  updateDocConfig('tableGapPx', Math.min(24, docConfig.tableGapPx + 2))
+                }
+                className="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer shrink-0"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          {/* Summary & Signature Font Size */}
+          <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-900/50 p-2.5 space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+              <span>ទំហំអក្សរខាងក្រោម &amp; ថ្ងៃខែ</span>
+              <span className="font-mono-num text-blue-600 dark:text-blue-400">
+                {docConfig.footerFontSize} px
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  updateDocConfig(
+                    'footerFontSize',
+                    Math.max(12, Number((docConfig.footerFontSize - 0.5).toFixed(1)))
+                  )
+                }
+                className="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer shrink-0"
+              >
+                -
+              </button>
+              <input
+                type="range"
+                min={12}
+                max={17}
+                step={0.5}
+                value={docConfig.footerFontSize}
+                onChange={(e) => updateDocConfig('footerFontSize', Number(e.target.value))}
+                className="w-full accent-blue-600 cursor-pointer"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  updateDocConfig(
+                    'footerFontSize',
+                    Math.min(17, Number((docConfig.footerFontSize + 0.5).toFixed(1)))
+                  )
+                }
+                className="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer shrink-0"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          {/* Table Header Shading */}
+          <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-900/50 p-2.5 space-y-2">
+            <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
+              ផ្ទៃក្បាលតារាង
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => updateDocConfig('headerBgMode', 'tinted')}
+                className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                  docConfig.headerBgMode === 'tinted'
+                    ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-200'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                ពណ៌ប្រផេះស្រាល
+              </button>
+              <button
+                type="button"
+                onClick={() => updateDocConfig('headerBgMode', 'white')}
+                className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                  docConfig.headerBgMode === 'white'
+                    ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-200'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                ពណ៌ស
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {docEditorTab === 'margins' && (
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <span className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+              គំរូរហ័ស (Presets)
+            </span>
+            <div className="grid grid-cols-3 gap-1.5">
+              {[
+                { label: 'តូច 5mm', top: 6, bottom: 6, left: 5, right: 5 },
+                { label: 'ស្តង់ដារ 10mm', top: 11, bottom: 11, left: 10, right: 10 },
+                { label: 'ទូលាយ 15mm', top: 16, bottom: 16, left: 15, right: 15 },
+              ].map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() =>
+                    setDocConfig((prev) => ({
+                      ...prev,
+                      marginTopMm: preset.top,
+                      marginBottomMm: preset.bottom,
+                      marginLeftMm: preset.left,
+                      marginRightMm: preset.right,
+                    }))
+                  }
+                  className="px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/50 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer text-center"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            {(
+              [
+                { key: 'marginTopMm', label: 'គែមលើ (Top)' },
+                { key: 'marginBottomMm', label: 'គែមក្រោម (Bottom)' },
+                { key: 'marginLeftMm', label: 'គែមឆ្វេង (Left)' },
+                { key: 'marginRightMm', label: 'គែមស្តាំ (Right)' },
+              ] as const
+            ).map((item) => (
+              <div
+                key={item.key}
+                className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-900/50 p-2.5 space-y-1.5"
+              >
+                <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                  {item.label}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateDocConfig(item.key, Math.max(3, docConfig[item.key] - 1))
+                    }
+                    className="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer"
+                  >
+                    -
+                  </button>
+                  <div className="flex-1 text-center text-xs font-bold font-mono-num text-slate-900 dark:text-slate-100">
+                    {docConfig[item.key]} mm
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateDocConfig(item.key, Math.min(25, docConfig[item.key] + 1))
+                    }
+                    className="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {docEditorTab === 'header-sign' && (
+        <div className="space-y-3">
+          {/* Signature Dates First for Fast Access */}
+          <div className="space-y-2.5">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                  ថ្ងៃខែចុះហត្ថលេខា (ចន្ទគតិ)
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateDocConfig('customLunarDate', khmerOfficialDate.lunarLine)
+                    }
+                    className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  >
+                    បំពេញថ្ងៃនេះ
+                  </button>
+                  {docConfig.customLunarDate && (
+                    <button
+                      type="button"
+                      onClick={() => updateDocConfig('customLunarDate', '')}
+                      className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                    >
+                      ស្វ័យប្រវត្តិ
+                    </button>
+                  )}
+                </div>
+              </div>
+              <input
+                type="text"
+                value={docConfig.customLunarDate}
+                onChange={(e) => updateDocConfig('customLunarDate', e.target.value)}
+                placeholder={khmerOfficialDate.lunarLine}
+                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                  ទីកន្លែង និងថ្ងៃខែ (សុរិយគតិ)
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => updateDocConfig('customSolarDate', locationSolarLine)}
+                    className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  >
+                    បំពេញថ្ងៃនេះ
+                  </button>
+                  {docConfig.customSolarDate && (
+                    <button
+                      type="button"
+                      onClick={() => updateDocConfig('customSolarDate', '')}
+                      className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                    >
+                      ស្វ័យប្រវត្តិ
+                    </button>
+                  )}
+                </div>
+              </div>
+              <input
+                type="text"
+                value={docConfig.customSolarDate}
+                onChange={(e) => updateDocConfig('customSolarDate', e.target.value)}
+                placeholder={locationSolarLine}
+                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+          </div>
+
+          {/* Title & Admin Header */}
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block space-y-1 col-span-2">
+              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                ចំណងជើងឯកសារ
+              </span>
+              <input
+                type="text"
+                value={docConfig.customTitle}
+                onChange={(e) => updateDocConfig('customTitle', e.target.value)}
+                placeholder={`ចំណាត់ថ្នាក់${periodSubtitleLabel}`}
+                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                ឆ្នាំសិក្សា
+              </span>
+              <input
+                type="text"
+                value={docConfig.customAcademicYear}
+                onChange={(e) => updateDocConfig('customAcademicYear', e.target.value)}
+                placeholder={academicYearKhmer}
+                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                ថ្នាក់
+              </span>
+              <input
+                type="text"
+                value={docConfig.customClassLine}
+                onChange={(e) => updateDocConfig('customClassLine', e.target.value)}
+                placeholder={classDisplayLabel}
+                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </label>
+            <label className="block space-y-1 col-span-2">
+              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                កម្រង / ការិយាល័យអប់រំ
+              </span>
+              <input
+                type="text"
+                value={docConfig.customClusterLine}
+                onChange={(e) => updateDocConfig('customClusterLine', e.target.value)}
+                placeholder={clusterOrDistrictLine}
+                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </label>
+            <label className="block space-y-1 col-span-2">
+              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                ឈ្មោះសាលា
+              </span>
+              <input
+                type="text"
+                value={docConfig.customSchoolLine}
+                onChange={(e) => updateDocConfig('customSchoolLine', e.target.value)}
+                placeholder={schoolLine}
+                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </label>
+          </div>
+
+          {/* Visibility toggles + Director / Teacher Signatures */}
+          <div className="space-y-2 pt-1">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={docConfig.showSummary}
+                onChange={(e) => updateDocConfig('showSummary', e.target.checked)}
+                className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+              />
+              <span>បង្ហាញសង្ខេប ៣ជួរក្រោមតារាង</span>
+            </label>
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={docConfig.showDirectorBlock}
+                onChange={(e) => updateDocConfig('showDirectorBlock', e.target.checked)}
+                className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+              />
+              <span>បង្ហាញហត្ថលេខានាយកសាលា</span>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            {docConfig.showDirectorBlock && (
+              <>
+                <label className="block space-y-1 col-span-2">
+                  <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                    ពាក្យឯកភាព
+                  </span>
+                  <input
+                    type="text"
+                    value={docConfig.directorLine1}
+                    onChange={(e) => updateDocConfig('directorLine1', e.target.value)}
+                    placeholder="បានឃើញ និងឯកភាព"
+                    className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                    តួនាទី (ខាងឆ្វេង)
+                  </span>
+                  <input
+                    type="text"
+                    value={docConfig.directorTitle}
+                    onChange={(e) => updateDocConfig('directorTitle', e.target.value)}
+                    placeholder="នាយកសាលា"
+                    className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                    ឈ្មោះនាយកសាលា
+                  </span>
+                  <input
+                    type="text"
+                    value={docConfig.directorName}
+                    onChange={(e) => updateDocConfig('directorName', e.target.value)}
+                    placeholder="បើមាន"
+                    className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </label>
+              </>
+            )}
+            <label className="block space-y-1">
+              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                តួនាទី (ខាងស្តាំ)
+              </span>
+              <input
+                type="text"
+                value={docConfig.teacherTitle}
+                onChange={(e) => updateDocConfig('teacherTitle', e.target.value)}
+                placeholder="គ្រូបន្ទុកថ្នាក់"
+                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                ឈ្មោះគ្រូ
+              </span>
+              <input
+                type="text"
+                value={docConfig.customTeacherName}
+                onChange={(e) => updateDocConfig('customTeacherName', e.target.value)}
+                placeholder={resolvedTeacherName || 'ឈ្មោះគ្រូបន្ទុកថ្នាក់'}
+                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </label>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const rankingSheetPaper = (
+    <div
+      style={{
+        paddingTop: `${Math.round(docConfig.marginTopMm * 3.2)}px`,
+        paddingRight: `${Math.round(docConfig.marginRightMm * 3.2)}px`,
+        paddingBottom: `${Math.round(docConfig.marginBottomMm * 3.2)}px`,
+        paddingLeft: `${Math.round(docConfig.marginLeftMm * 3.2)}px`,
+      }}
+      className="w-[780px] min-h-[780px] bg-white text-slate-900 shadow-xs border border-slate-200/80 font-['Hanuman','Khmer_OS_Siemreap',sans-serif]"
+    >
+      {/* Top Motto */}
+      <div className="text-center mb-2">
+        <div className="font-['Moul','Hanuman',serif] font-normal text-[15px] leading-relaxed">
+          ព្រះរាជាណាចក្រកម្ពុជា
+        </div>
+        <div className="font-['Moul','Hanuman',serif] font-normal text-[14px] leading-relaxed">
+          ជាតិ សាសនា ព្រះមហាក្សត្រ
+        </div>
+        <div className="text-[11px] text-slate-600 tracking-widest mt-0.5">
+          ────────── ❖ ──────────
+        </div>
+      </div>
+
+      {/* Left Admin Header */}
+      <div className="text-left font-['Moul','Hanuman',serif] font-normal text-[11px] leading-[1.9] mb-2">
+        <div>{resolvedDocClusterLine}</div>
+        <div>{resolvedDocSchoolLine}</div>
+        <div>{resolvedDocClassLine}</div>
+      </div>
+
+      {/* Main Title */}
+      <div className="text-center my-3">
+        <h3 className="font-['Moul','Hanuman',serif] font-normal text-[19px] text-slate-900 leading-snug">
+          {resolvedDocTitle}
+        </h3>
+        <div className="font-['Moul','Hanuman',serif] font-normal text-[12.5px] text-slate-800 mt-1">
+          ឆ្នាំសិក្សា {resolvedDocAcademicYear}
+        </div>
+      </div>
+
+      {/* 2 Separate Side-by-Side Ranking Tables (Portrait Fit with Gap) */}
+      {rankingRows.length === 0 ? (
+        <div className="mt-3 border border-slate-700 px-4 py-8 text-center text-xs text-slate-500">
+          មិនទាន់មានទិន្នន័យសិស្សទេ
+        </div>
+      ) : (
+        <div
+          style={{ gap: `${docConfig.tableGapPx}px` }}
+          className="grid grid-cols-2 items-start mt-3"
+        >
+          {[
+            { rows: leftRankingRows, startOrder: 1, sideKey: 'left' },
+            { rows: rightRankingRows, startOrder: splitIndex + 1, sideKey: 'right' },
+          ].map(({ rows, startOrder, sideKey }) => {
+            const cellPadStyle = {
+              paddingTop: `${Math.max(1, docConfig.rowPaddingY - 1)}px`,
+              paddingBottom: `${docConfig.rowPaddingY + 2}px`,
+            };
+            const thStyle = {
+              ...cellPadStyle,
+              fontSize: `${rankingThFontPx}px`,
+            };
+            const tdStyle = {
+              ...cellPadStyle,
+              fontSize: `${rankingTdFontPx}px`,
+            };
+            return (
+              <table key={sideKey} className="w-full border-collapse text-slate-900">
+                <thead>
+                  <tr
+                    style={{
+                      backgroundColor: rankingHeaderBgHex,
+                    }}
+                  >
+                    <th
+                      style={thStyle}
+                      className="border border-slate-700 px-0.5 align-middle text-center font-bold w-[26px] whitespace-nowrap"
+                    >
+                      ល.រ
+                    </th>
+                    <th
+                      style={thStyle}
+                      className="border border-slate-700 px-1 align-middle text-center font-bold min-w-[112px] whitespace-nowrap"
+                    >
+                      គោត្តនាម និងនាម
+                    </th>
+                    <th
+                      style={thStyle}
+                      className="border border-slate-700 px-0.5 align-middle text-center font-bold w-[35px] whitespace-nowrap"
+                    >
+                      ភេទ
+                    </th>
+                    <th
+                      style={thStyle}
+                      className="border border-slate-700 px-0.5 align-middle text-center font-bold w-[46px] whitespace-nowrap"
+                    >
+                      ម.ភាគ
+                    </th>
+                    <th
+                      style={thStyle}
+                      className="border border-slate-700 px-0.5 align-middle text-center font-bold w-[48px] whitespace-nowrap"
+                    >
+                      ចំ.ថ្នាក់
+                    </th>
+                    <th
+                      style={thStyle}
+                      className="border border-slate-700 px-0.5 align-middle text-center font-bold w-[44px] whitespace-nowrap"
+                    >
+                      និទ្ទេស
+                    </th>
+                    <th
+                      style={thStyle}
+                      className="border border-slate-700 px-0.5 align-middle text-center font-bold w-[43px] whitespace-nowrap"
+                    >
+                      ផ្សេងៗ
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Array.from({ length: leftRankingRows.length }, (_, idx) => {
+                    const row = rows[idx];
+                    const orderNum = startOrder + idx;
+                    if (!row) {
+                      return (
+                        <tr key={`${sideKey}-empty-${idx}`}>
+                          <td
+                            style={tdStyle}
+                            className="border border-slate-700 px-0.5 align-middle text-center"
+                          >
+                            &nbsp;
+                          </td>
+                          <td
+                            style={tdStyle}
+                            className="border border-slate-700 px-1 align-middle"
+                          />
+                          <td
+                            style={tdStyle}
+                            className="border border-slate-700 px-0.5 align-middle"
+                          />
+                          <td
+                            style={tdStyle}
+                            className="border border-slate-700 px-0.5 align-middle"
+                          />
+                          <td
+                            style={tdStyle}
+                            className="border border-slate-700 px-0.5 align-middle"
+                          />
+                          <td
+                            style={tdStyle}
+                            className="border border-slate-700 px-0.5 align-middle"
+                          />
+                          <td
+                            style={thStyle}
+                            className="border border-slate-700 px-0.5 align-middle"
+                          />
+                        </tr>
+                      );
+                    }
+                    return (
+                      <tr key={`${sideKey}-${row.student.id}`}>
+                        <td
+                          style={tdStyle}
+                          className="border border-slate-700 px-0.5 align-middle text-center font-mono-num tabular-nums"
+                        >
+                          {orderNum}
+                        </td>
+                        <td
+                          style={tdStyle}
+                          className="border border-slate-700 px-1 align-middle text-left whitespace-nowrap"
+                        >
+                          {row.student.name}
+                        </td>
+                        <td
+                          style={tdStyle}
+                          className="border border-slate-700 px-0.5 align-middle text-center whitespace-nowrap"
+                        >
+                          {row.student.gender}
+                        </td>
+                        <td
+                          style={tdStyle}
+                          className={`border border-slate-700 px-0.5 align-middle text-center font-mono-num tabular-nums ${
+                            row.passed ? 'text-slate-900' : 'text-red-600'
+                          }`}
+                        >
+                          {row.average.toFixed(2)}
+                        </td>
+                        <td
+                          style={tdStyle}
+                          className="border border-slate-700 px-0.5 align-middle text-center font-bold font-mono-num tabular-nums text-red-600"
+                        >
+                          {row.rank}
+                        </td>
+                        <td
+                          style={tdStyle}
+                          className={`border border-slate-700 px-0.5 align-middle text-center font-bold ${
+                            row.grade === 'F' ? 'text-red-600' : 'text-slate-900'
+                          }`}
+                        >
+                          {row.grade}
+                        </td>
+                        <td
+                          style={thStyle}
+                          className="border border-slate-700 px-0.5 align-middle text-left"
+                        >
+                          {row.remark}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Summary Footer */}
+      {docConfig.showSummary && (
+        <div
+          style={{ fontSize: `${rankingSummaryFontPx}px` }}
+          className="mt-4 leading-[1.9] space-y-0.5 pl-1"
+        >
+          <div className="flex items-center gap-11">
+            <span className="min-w-[245px] font-mono-num tabular-nums">
+              - សិស្សសរុប &nbsp;&nbsp; {pad2(rankingSummary.total)} &nbsp; នាក់
+            </span>
+            <span className="font-mono-num tabular-nums">
+              ស្រី &nbsp;&nbsp; {pad2(rankingSummary.femaleTotal)} &nbsp; នាក់
+            </span>
+          </div>
+          <div className="flex items-center gap-11">
+            <span className="min-w-[245px] font-mono-num tabular-nums">
+              - សិស្សជាប់មធ្យមភាគសរុប &nbsp; {pad2(rankingSummary.passTotal)} &nbsp; នាក់
+            </span>
+            <span className="font-mono-num tabular-nums">
+              ស្រី &nbsp;&nbsp; {pad2(rankingSummary.passFemale)} &nbsp; នាក់
+            </span>
+          </div>
+          <div className="flex items-center gap-11">
+            <span className="min-w-[245px] font-mono-num tabular-nums">
+              - សិស្សធ្លាក់មធ្យមភាគសរុប &nbsp; {pad2(rankingSummary.failTotal)} &nbsp; នាក់
+            </span>
+            <span className="font-mono-num tabular-nums">
+              ស្រី &nbsp;&nbsp; {pad2(rankingSummary.failFemale)} &nbsp; នាក់
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Signatures */}
+      <div className="flex justify-between items-start mt-5 px-4">
+        {docConfig.showDirectorBlock ? (
+          <div className="text-center min-w-[195px] pt-8">
+            <div
+              style={{ fontSize: `${rankingSignHeaderFontPx}px` }}
+              className="font-['Moul','Hanuman',serif] font-normal"
+            >
+              {resolvedDirectorLine1}
+            </div>
+            <div
+              style={{ fontSize: `${rankingSignHeaderFontPx}px` }}
+              className="font-['Moul','Hanuman',serif] font-normal mt-1"
+            >
+              {resolvedDirectorTitle}
+            </div>
+            {resolvedDirectorName && (
+              <div
+                style={{ fontSize: `${rankingSummaryFontPx}px` }}
+                className="font-bold mt-11"
+              >
+                {resolvedDirectorName}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div />
+        )}
+        <div className="text-center min-w-[285px]">
+          <div
+            style={{ fontSize: `${docConfig.footerFontSize}px` }}
+            className="leading-relaxed"
+          >
+            {resolvedDocLunarDate}
+          </div>
+          <div
+            style={{ fontSize: `${docConfig.footerFontSize}px` }}
+            className="leading-relaxed mt-0.5"
+          >
+            {resolvedDocSolarDate}
+          </div>
+          <div
+            style={{ fontSize: `${rankingSignHeaderFontPx}px` }}
+            className="font-['Moul','Hanuman',serif] font-normal mt-1.5"
+          >
+            {resolvedTeacherTitle}
+          </div>
+          {resolvedSignTeacherName && (
+            <div
+              style={{ fontSize: `${rankingSummaryFontPx}px` }}
+              className="font-bold mt-11"
+            >
+              {resolvedSignTeacherName}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  const docEditorTabsBar = (
+    <div className="grid grid-cols-3 rounded-xl bg-slate-100 dark:bg-slate-800/90 p-1 gap-1">
+      {(
+        [
+          { id: 'table', label: 'តារាង និងជួរ' },
+          { id: 'margins', label: 'គែមសន្លឹក' },
+          { id: 'header-sign', label: 'ថ្ងៃខែ ហត្ថលេខា' },
+        ] as const
+      ).map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          onClick={() => setDocEditorTab(tab.id)}
+          className={`px-2 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer truncate ${
+            docEditorTab === tab.id
+              ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-2xs'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="w-full min-w-0 space-y-4">
       {/* Top Sub-Header with Back + Export Actions */}
@@ -1202,7 +2359,6 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             </p>
           </div>
         </div>
-
       </div>
 
       {/* Unified Period & PDF Toolbar Card (Ranking Table & Honor Roll) */}
@@ -1214,20 +2370,38 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           >
             ជ្រើសរើស ប្រចាំខែ ឆមាស ឬ ប្រចាំឆ្នាំ
           </label>
-          <button
-            type="button"
-            onClick={() => void handleOpenPdfPreview()}
-            disabled={pdfPreviewModal.loading}
-            className="h-7 sm:h-8 px-2.5 sm:px-3.5 rounded-full border border-slate-700 dark:border-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer shrink-0"
-          >
-            {pdfPreviewModal.loading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <FileText className="w-3.5 h-3.5" />
+          <div className="flex items-center gap-1.5 shrink-0">
+            {!isHonorView && (
+              <button
+                type="button"
+                onClick={() => setIsDocEditorOpen((v) => !v)}
+                aria-expanded={isDocEditorOpen}
+                className={`h-7 sm:h-8 px-2.5 sm:px-3 rounded-full border text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-colors whitespace-nowrap cursor-pointer ${
+                  isDocEditorOpen
+                    ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-200'
+                    : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span className="sm:hidden">កែប្រែ</span>
+                <span className="hidden sm:inline">កែប្រែឯកសារ</span>
+              </button>
             )}
-            <span className="sm:hidden">មើល/PDF</span>
-            <span className="hidden sm:inline">មើល និងទាញយក PDF</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => void handleOpenPdfPreview()}
+              disabled={pdfPreviewModal.loading}
+              className="h-7 sm:h-8 px-2.5 sm:px-3.5 rounded-full border border-slate-700 dark:border-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer shrink-0"
+            >
+              {pdfPreviewModal.loading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <FileText className="w-3.5 h-3.5" />
+              )}
+              <span className="sm:hidden">មើល/PDF</span>
+              <span className="hidden sm:inline">មើល និងទាញយក PDF</span>
+            </button>
+          </div>
         </div>
         <div className="relative max-w-sm">
           <Calendar className="w-4 h-4 text-rose-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1265,188 +2439,140 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
       {/* ==================== OFFICIAL SHEET PREVIEW ==================== */}
       {!isHonorView ? (
-        <div className="bg-white text-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto p-4 sm:p-6">
-            <div className="min-w-[700px] max-w-[780px] min-h-[1000px] mx-auto font-['Hanuman','Khmer_OS_Siemreap',sans-serif]">
-              {/* Top Motto */}
-              <div className="text-center mb-2">
-                <div className="font-['Moul','Hanuman',serif] font-normal text-[14px] sm:text-[15px] leading-relaxed">
-                  ព្រះរាជាណាចក្រកម្ពុជា
-                </div>
-                <div className="font-['Moul','Hanuman',serif] font-normal text-[13px] sm:text-[14px] leading-relaxed">
-                  ជាតិ សាសនា ព្រះមហាក្សត្រ
-                </div>
-                <div className="text-[11px] text-slate-600 tracking-widest mt-0.5">
-                  ────────── ❖ ──────────
-                </div>
-              </div>
-
-              {/* Left Admin Header */}
-              <div className="text-left font-['Moul','Hanuman',serif] font-normal text-[11px] leading-[1.9] mb-2">
-                <div>{clusterOrDistrictLine}</div>
-                <div>{schoolLine}</div>
-                <div>{classDisplayLabel}</div>
-              </div>
-
-              {/* Main Title */}
-              <div className="text-center my-2 sm:my-3">
-                <h3 className="font-['Moul','Hanuman',serif] font-normal text-lg sm:text-[19px] text-slate-900 leading-snug">
-                  ចំណាត់ថ្នាក់{periodSubtitleLabel}
-                </h3>
-                <div className="font-['Moul','Hanuman',serif] font-normal text-xs sm:text-[12.5px] text-slate-800 mt-1">
-                  ឆ្នាំសិក្សា {academicYearKhmer}
-                </div>
-              </div>
-
-              {/* 2 Separate Side-by-Side Ranking Tables (Portrait Fit with Gap) */}
-              {rankingRows.length === 0 ? (
-                <div className="mt-3 border border-slate-700 px-4 py-8 text-center text-xs text-slate-500">
-                  មិនទាន់មានទិន្នន័យសិស្សទេ
-                </div>
+        <div
+          className={
+            isDocEditorOpen
+              ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_350px] xl:grid-cols-[minmax(0,1fr)_380px] lg:gap-4 lg:items-start'
+              : ''
+          }
+        >
+          {/* Left / Main Ranking Table Sheet */}
+          <div className="bg-slate-100/80 dark:bg-slate-900/50 text-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-sm overflow-hidden min-w-0">
+            <div className="p-2 sm:p-4">
+              {isDocEditorOpen ? (
+                <ScaledRankingSheet>{rankingSheetPaper}</ScaledRankingSheet>
               ) : (
-                <div className="grid grid-cols-2 gap-1 items-start mt-3">
-                  {[
-                    { rows: leftRankingRows, startOrder: 1, sideKey: 'left' },
-                    { rows: rightRankingRows, startOrder: splitIndex + 1, sideKey: 'right' },
-                  ].map(({ rows, startOrder, sideKey }) => (
-                    <table key={sideKey} className="w-full border-collapse text-slate-900">
-                      <thead>
-                        <tr className="bg-slate-50">
-                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11.5px] font-bold w-[26px] whitespace-nowrap">
-                            ល.រ
-                          </th>
-                          <th className="border border-slate-700 px-1 pt-1 pb-2 align-middle text-center text-[11.5px] font-bold min-w-[112px] whitespace-nowrap">
-                            គោត្តនាម និងនាម
-                          </th>
-                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11.5px] font-bold w-[35px] whitespace-nowrap">
-                            ភេទ
-                          </th>
-                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11.5px] font-bold w-[46px] whitespace-nowrap">
-                            ម.ភាគ
-                          </th>
-                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11.5px] font-bold w-[48px] whitespace-nowrap">
-                            ចំ.ថ្នាក់
-                          </th>
-                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11.5px] font-bold w-[44px] whitespace-nowrap">
-                            និទ្ទេស
-                          </th>
-                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11.5px] font-bold w-[43px] whitespace-nowrap">
-                            ផ្សេងៗ
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {Array.from({ length: leftRankingRows.length }, (_, idx) => {
-                          const row = rows[idx];
-                          const orderNum = startOrder + idx;
-                          if (!row) {
-                            return (
-                              <tr key={`${sideKey}-empty-${idx}`}>
-                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[13px]">
-                                  &nbsp;
-                                </td>
-                                <td className="border border-slate-700 px-1 pt-1 pb-2 align-middle text-[13px]" />
-                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-[13px]" />
-                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-[13px]" />
-                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-[13px]" />
-                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-[13px]" />
-                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-[11.5px]" />
-                              </tr>
-                            );
-                          }
-                          return (
-                            <tr key={`${sideKey}-${row.student.id}`}>
-                              <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[13px] font-mono-num tabular-nums">
-                                {orderNum}
-                              </td>
-                              <td className="border border-slate-700 px-1 pt-1 pb-2 align-middle text-left text-[13px] whitespace-nowrap">
-                                {row.student.name}
-                              </td>
-                              <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[13px] whitespace-nowrap">
-                                {row.student.gender}
-                              </td>
-                              <td
-                                className={`border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[13px] font-mono-num tabular-nums ${
-                                  row.passed ? 'text-slate-900' : 'text-red-600'
-                                }`}
-                              >
-                                {row.average.toFixed(2)}
-                              </td>
-                              <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[13px] font-bold font-mono-num tabular-nums text-red-600">
-                                {row.rank}
-                              </td>
-                              <td
-                                className={`border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[13px] font-bold ${
-                                  row.grade === 'F' ? 'text-red-600' : 'text-slate-900'
-                                }`}
-                              >
-                                {row.grade}
-                              </td>
-                              <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-left text-[11.5px]">
-                                {row.remark}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  ))}
+                <div className="overflow-x-auto">
+                  <div className="w-[780px] mx-auto">{rankingSheetPaper}</div>
                 </div>
               )}
-
-              {/* Summary Footer */}
-              <div className="mt-4 text-[15px] leading-[1.9] space-y-0.5 pl-1">
-                <div className="flex items-center gap-11">
-                  <span className="min-w-[245px] font-mono-num tabular-nums">
-                    - សិស្សសរុប &nbsp;&nbsp; {pad2(rankingSummary.total)} &nbsp; នាក់
-                  </span>
-                  <span className="font-mono-num tabular-nums">
-                    ស្រី &nbsp;&nbsp; {pad2(rankingSummary.femaleTotal)} &nbsp; នាក់
-                  </span>
-                </div>
-                <div className="flex items-center gap-11">
-                  <span className="min-w-[245px] font-mono-num tabular-nums">
-                    - សិស្សជាប់មធ្យមភាគសរុប &nbsp; {pad2(rankingSummary.passTotal)} &nbsp; នាក់
-                  </span>
-                  <span className="font-mono-num tabular-nums">
-                    ស្រី &nbsp;&nbsp; {pad2(rankingSummary.passFemale)} &nbsp; នាក់
-                  </span>
-                </div>
-                <div className="flex items-center gap-11">
-                  <span className="min-w-[245px] font-mono-num tabular-nums">
-                    - សិស្សធ្លាក់មធ្យមភាគសរុប &nbsp; {pad2(rankingSummary.failTotal)} &nbsp; នាក់
-                  </span>
-                  <span className="font-mono-num tabular-nums">
-                    ស្រី &nbsp;&nbsp; {pad2(rankingSummary.failFemale)} &nbsp; នាក់
-                  </span>
-                </div>
-              </div>
-
-              {/* Signatures */}
-              <div className="flex justify-between items-start mt-5 px-3 sm:px-5">
-                <div className="text-center min-w-[195px] pt-8">
-                  <div className="font-['Moul','Hanuman',serif] font-normal text-[13px]">
-                    បានឃើញ និងឯកភាព
-                  </div>
-                  <div className="font-['Moul','Hanuman',serif] font-normal text-[13px] mt-1">
-                    នាយកសាលា
-                  </div>
-                </div>
-                <div className="text-center min-w-[285px]">
-                  <div className="text-[14.5px] leading-relaxed">{khmerOfficialDate.lunarLine}</div>
-                  <div className="text-[14.5px] leading-relaxed mt-0.5">{locationSolarLine}</div>
-                  <div className="font-['Moul','Hanuman',serif] font-normal text-[13px] mt-1.5">
-                    គ្រូបន្ទុកថ្នាក់
-                  </div>
-                  {resolvedTeacherName && (
-                    <div className="font-bold text-[15px] mt-11">
-                      {resolvedTeacherName}
-                    </div>
-                  )}
-                </div>
-              </div>
             </div>
           </div>
+
+          {/* Desktop Right-Side Editor Card */}
+          {isDocEditorOpen && (
+            <aside className="hidden lg:flex lg:flex-col surface-card rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-sm lg:sticky lg:top-4 max-h-[calc(100dvh-2rem)] overflow-hidden">
+              <div className="px-3.5 pt-3.5 pb-2.5 border-b border-slate-200/80 dark:border-slate-700/80 space-y-2.5 shrink-0">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                      កែប្រែឯកសារ
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={resetDocConfig}
+                      className="h-7 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>លំនាំដើម</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsDocEditorOpen(false)}
+                      aria-label="បិទផ្ទាំងកែប្រែ"
+                      className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-500 flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+                {docEditorTabsBar}
+              </div>
+              <div className="flex-1 min-h-0 overflow-y-auto p-3.5">{docEditorContent}</div>
+            </aside>
+          )}
+
+          {/* Mobile Split View: Top Shrunken Live Preview + Bottom Half-Screen Popup Editor */}
+          {isDocEditorOpen &&
+            typeof document !== 'undefined' &&
+            createPortal(
+              <div className="lg:hidden fixed inset-0 z-[110] flex flex-col bg-slate-100 dark:bg-slate-950">
+                {/* Compact Top Bar */}
+                <div className="h-11 px-3 flex items-center justify-between gap-2 bg-white/95 dark:bg-slate-900/95 border-b border-slate-200/80 dark:border-slate-800 shrink-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                      មើលឯកសារផ្ទាល់
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenPdfPreview()}
+                      disabled={pdfPreviewModal.loading}
+                      className="h-7 px-2.5 rounded-full border border-slate-700 dark:border-slate-300 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      {pdfPreviewModal.loading ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <FileText className="w-3 h-3" />
+                      )}
+                      <span>មើល/PDF</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsDocEditorOpen(false)}
+                      className="h-7 px-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <span>រួចរាល់</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Top Half: Shrunken Live A4 Sheet Preview */}
+                <div className="flex-1 min-h-0 overflow-y-auto p-2.5">
+                  <ScaledRankingSheet>{rankingSheetPaper}</ScaledRankingSheet>
+                </div>
+
+                {/* Bottom Half: Popup Editor Card */}
+                <div className="h-[50dvh] shrink-0 bg-white dark:bg-slate-900 rounded-t-3xl border-t border-slate-200/90 dark:border-slate-700 shadow-[0_-12px_36px_rgba(15,23,42,0.18)] flex flex-col overflow-hidden">
+                  <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 mx-auto mt-2 mb-1 shrink-0" />
+                  <div className="px-3.5 pb-2 space-y-2 border-b border-slate-200/80 dark:border-slate-800 shrink-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                        កែប្រែឯកសារ
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={resetDocConfig}
+                          className="h-7 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>លំនាំដើម</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsDocEditorOpen(false)}
+                          aria-label="បិទផ្ទាំងកែប្រែ"
+                          className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-500 flex items-center justify-center cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                    {docEditorTabsBar}
+                  </div>
+                  <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-2.5 pb-6">
+                    {docEditorContent}
+                  </div>
+                </div>
+              </div>,
+              document.body
+            )}
         </div>
       ) : (
         /* ==================== HONOR ROLL SHEET PREVIEW ==================== */
@@ -1545,7 +2671,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[60] flex flex-col bg-[#0f172a]/95 backdrop-blur-xs"
+            className="fixed inset-0 z-[120] flex flex-col bg-[#0f172a]/95 backdrop-blur-xs"
             role="dialog"
             aria-modal="true"
             aria-labelledby="ranking-pdf-preview-title"
