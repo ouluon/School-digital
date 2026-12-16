@@ -10,7 +10,6 @@ import {
   ChevronRight,
   Download,
   ExternalLink,
-  FileImage,
   FileText,
   LayoutGrid,
   ListOrdered,
@@ -38,12 +37,7 @@ import {
   getCalendarYearForAcademicMonth,
 } from '../utils/calculations';
 import { formatKhmerOfficialDate, toKhmerDigits } from '../utils/khmerCalendar';
-import {
-  exportCustomHtmlPdf,
-  exportCustomHtmlPng,
-  renderCustomHtmlPdfPreview,
-  renderCustomHtmlPngBlob,
-} from '../services/pdfExport';
+import { renderCustomHtmlPdfPreview } from '../services/pdfExport';
 import {
   isIosDevice,
   isIosThirdPartyBrowser,
@@ -186,8 +180,6 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   const defaultMonthlyPeriod = getMonthlyScoresMonthYear(settings);
   const [periodType, setPeriodType] = useState<ReportPeriodType>('monthly');
   const [selectedMonth, setSelectedMonth] = useState<number>(defaultMonthlyPeriod.month);
-  const [exportingType, setExportingType] = useState<'pdf' | 'png' | null>(null);
-  const [exportError, setExportError] = useState<string | null>(null);
   const [pdfPreviewModal, setPdfPreviewModal] = useState<{
     open: boolean;
     loading: boolean;
@@ -211,22 +203,12 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     showDirectLinkNotice: false,
     error: null,
   });
-  const [readyPng, setReadyPng] = useState<{
-    file: File;
-    url: string;
-    filename: string;
-  } | null>(null);
 
   useEffect(() => {
     setSelectedMonth(defaultMonthlyPeriod.month);
   }, [defaultMonthlyPeriod.month]);
 
   useEffect(() => {
-    setExportError(null);
-    setReadyPng((prev) => {
-      if (prev) URL.revokeObjectURL(prev.url);
-      return null;
-    });
     setPdfPreviewModal((prev) => {
       if (!prev.open) return prev;
       if (prev.blobUrl) URL.revokeObjectURL(prev.blobUrl);
@@ -241,14 +223,6 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       }
     };
   }, [pdfPreviewModal.blobUrl]);
-
-  useEffect(() => {
-    return () => {
-      if (readyPng) {
-        URL.revokeObjectURL(readyPng.url);
-      }
-    };
-  }, [readyPng]);
 
   useEffect(() => {
     if (!pdfPreviewModal.open) return;
@@ -786,8 +760,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     widthPx?: number;
     orientation?: 'portrait' | 'landscape';
   }) => {
-    if (pdfPreviewModal.loading || exportingType) return;
-    setExportError(null);
+    if (pdfPreviewModal.loading) return;
     setPdfPreviewModal((prev) => {
       if (prev.blobUrl) URL.revokeObjectURL(prev.blobUrl);
       return {
@@ -832,11 +805,17 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     }
   };
 
-  const handleOpenRankingPdfPreview = async () => {
+  const handleOpenPdfPreview = async () => {
+    const isHonor = viewMode === 'honor';
+    const periodSlug = getPeriodSlug();
     await openCustomPdfPreview({
-      html: buildRankingExportHtml(),
-      title: `ចំណាត់ថ្នាក់${periodSubtitleLabel}`,
-      filename: `ranking-table-${getPeriodSlug()}.pdf`,
+      html: isHonor ? buildHonorExportHtml() : buildRankingExportHtml(),
+      title: isHonor
+        ? `តារាងកិត្តិយស${periodSubtitleLabel}`
+        : `ចំណាត់ថ្នាក់${periodSubtitleLabel}`,
+      filename: isHonor
+        ? `honor-roll-${periodSlug}.pdf`
+        : `ranking-table-${periodSlug}.pdf`,
       widthPx: 780,
       orientation: 'portrait',
     });
@@ -961,67 +940,6 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     setTimeout(() => {
       void triggerPrint();
     }, 150);
-  };
-
-  const handleExport = async (kind: 'pdf' | 'png') => {
-    if (exportingType) return;
-    setExportError(null);
-    const isHonor = viewMode === 'honor';
-    const html = isHonor ? buildHonorExportHtml() : buildRankingExportHtml();
-    const widthPx = 780;
-    const periodSlug = getPeriodSlug();
-    const baseName = isHonor
-      ? `honor-roll-${periodSlug}`
-      : `ranking-table-${periodSlug}`;
-
-    if (kind === 'pdf' && isIosDevice()) {
-      await openCustomPdfPreview({
-        html,
-        title: isHonor
-          ? `តារាងកិត្តិយស${periodSubtitleLabel}`
-          : `ចំណាត់ថ្នាក់${periodSubtitleLabel}`,
-        filename: `${baseName}.pdf`,
-        widthPx,
-        orientation: 'portrait',
-      });
-      return;
-    }
-
-    setExportingType(kind);
-    try {
-      if (kind === 'pdf') {
-        await exportCustomHtmlPdf({
-          html,
-          widthPx,
-          orientation: 'portrait',
-          filename: `${baseName}.pdf`,
-        });
-      } else if (isIosDevice()) {
-        const pngBlob = await renderCustomHtmlPngBlob({ html, widthPx });
-        const pngFilename = `${baseName}.png`;
-        const pngFile = new File([pngBlob], pngFilename, { type: 'image/png' });
-        const pngUrl = URL.createObjectURL(pngBlob);
-        setReadyPng((prev) => {
-          if (prev) URL.revokeObjectURL(prev.url);
-          return { file: pngFile, url: pngUrl, filename: pngFilename };
-        });
-        await shareFileViaNativeSheet(pngFile, pngFilename);
-      } else {
-        await exportCustomHtmlPng({
-          html,
-          widthPx,
-          filename: `${baseName}.png`,
-        });
-      }
-    } catch (err) {
-      setExportError(
-        err instanceof Error
-          ? err.message
-          : 'មានបញ្ហាក្នុងការទាញយកឯកសារ។ សូមព្យាយាមម្តងទៀត។'
-      );
-    } finally {
-      setExportingType(null);
-    }
   };
 
   const renderHonorSlot = (
@@ -1285,193 +1203,65 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {isHonorView ? (
-            <>
-              <button
-                type="button"
-                onClick={() => void handleExport('png')}
-                disabled={Boolean(exportingType)}
-                className="h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
-              >
-                {exportingType === 'png' ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <FileImage className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                )}
-                <span>រូបភាព PNG</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => void handleExport('pdf')}
-                disabled={Boolean(exportingType)}
-                className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl bg-[#0c2352] hover:bg-[#133273] dark:bg-[#163b82] dark:hover:bg-[#1d4ed8] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
-              >
-                {exportingType === 'pdf' ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Download className="w-4 h-4" />
-                )}
-                <span>ទាញយក PDF</span>
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void handleOpenRankingPdfPreview()}
-              disabled={pdfPreviewModal.loading}
-              className="h-9 sm:h-10 px-4 rounded-full border-[1.5px] border-slate-800 dark:border-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-xs disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
-            >
-              {pdfPreviewModal.loading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <FileText className="w-4 h-4" />
-              )}
-              <span>មើល និងទាញយក PDF</span>
-            </button>
-          )}
-        </div>
       </div>
 
-      {/* Period & Options Toolbar */}
-      {!isHonorView ? (
-        <div className="surface-card rounded-2xl p-3.5 sm:p-4">
-          <div className="max-w-sm">
-            <label
-              htmlFor="ranking-period-select"
-              className="block text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 mb-1.5"
-            >
-              ជ្រើសរើស ប្រចាំខែ ឆមាស ឬ ប្រចាំឆ្នាំ
-            </label>
-            <div className="relative">
-              <Calendar className="w-4 h-4 text-rose-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <select
-                id="ranking-period-select"
-                value={periodType === 'monthly' ? `monthly:${selectedMonth}` : periodType}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val.startsWith('monthly:')) {
-                    const m = Number(val.slice('monthly:'.length));
-                    setPeriodType('monthly');
-                    if (!Number.isNaN(m)) setSelectedMonth(m);
-                  } else if (val === 'semester1' || val === 'semester2' || val === 'annual') {
-                    setPeriodType(val);
-                  }
-                }}
-                className="w-full h-10 pl-9 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 appearance-none focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
-              >
-                <optgroup label="ប្រចាំខែ">
-                  {monthOptions.map((opt) => (
-                    <option key={opt.month} value={`monthly:${opt.month}`}>
-                      ប្រចាំខែ {opt.label} ({toKhmerDigits(opt.year)}){opt.hasScores ? ' ✓' : ''}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="ឆមាស និងប្រចាំឆ្នាំ">
-                  <option value="semester1">ប្រចាំឆមាសទី ១</option>
-                  <option value="semester2">ប្រចាំឆមាសទី ២</option>
-                  <option value="annual">ប្រចាំឆ្នាំ</option>
-                </optgroup>
-              </select>
-              <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="surface-card rounded-2xl p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          {/* Period Type Tabs */}
-          <div
-            role="group"
-            aria-label="ជ្រើសរើសរយៈពេលរបាយការណ៍"
-            className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-100/90 dark:bg-slate-800/80 p-1 rounded-xl"
+      {/* Unified Period & PDF Toolbar Card (Ranking Table & Honor Roll) */}
+      <div className="surface-card rounded-2xl p-3.5 sm:p-4">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <label
+            htmlFor="report-period-select"
+            className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 leading-snug"
           >
-            {(
-              [
-                { key: 'monthly', label: 'ប្រចាំខែ' },
-                { key: 'semester1', label: 'ឆមាសទី ១' },
-                { key: 'semester2', label: 'ឆមាសទី ២' },
-                { key: 'annual', label: 'ប្រចាំឆ្នាំ' },
-              ] as const
-            ).map(({ key, label }) => {
-              const active = periodType === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setPeriodType(key)}
-                  className={`min-h-[38px] px-3 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                    active
-                      ? 'bg-[#0c2352] dark:bg-[#163b82] text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Month Dropdown when Monthly */}
-            {periodType === 'monthly' && (
-              <div className="relative flex-1 sm:flex-none min-w-[180px]">
-                <Calendar className="w-4 h-4 text-rose-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <select
-                  value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                  aria-label="ជ្រើសរើសខែ"
-                  className="w-full h-10 pl-9 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 appearance-none focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
-                >
-                  {monthOptions.map((opt) => (
-                    <option key={opt.month} value={opt.month}>
-                      ខែ{opt.label} ({toKhmerDigits(opt.year)}){opt.hasScores ? ' ✓' : ''}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+            ជ្រើសរើស ប្រចាំខែ ឆមាស ឬ ប្រចាំឆ្នាំ
+          </label>
+          <button
+            type="button"
+            onClick={() => void handleOpenPdfPreview()}
+            disabled={pdfPreviewModal.loading}
+            className="h-7 sm:h-8 px-2.5 sm:px-3.5 rounded-full border border-slate-700 dark:border-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer shrink-0"
+          >
+            {pdfPreviewModal.loading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <FileText className="w-3.5 h-3.5" />
             )}
-          </div>
+            <span className="sm:hidden">មើល/PDF</span>
+            <span className="hidden sm:inline">មើល និងទាញយក PDF</span>
+          </button>
         </div>
-      )}
-
-      {exportError && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/60 px-4 py-2.5 text-xs font-medium text-rose-900 dark:text-rose-200"
-        >
-          {exportError}
+        <div className="relative max-w-sm">
+          <Calendar className="w-4 h-4 text-rose-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <select
+            id="report-period-select"
+            value={periodType === 'monthly' ? `monthly:${selectedMonth}` : periodType}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (val.startsWith('monthly:')) {
+                const m = Number(val.slice('monthly:'.length));
+                setPeriodType('monthly');
+                if (!Number.isNaN(m)) setSelectedMonth(m);
+              } else if (val === 'semester1' || val === 'semester2' || val === 'annual') {
+                setPeriodType(val);
+              }
+            }}
+            className="w-full h-10 pl-9 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 appearance-none focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
+          >
+            <optgroup label="ប្រចាំខែ">
+              {monthOptions.map((opt) => (
+                <option key={opt.month} value={`monthly:${opt.month}`}>
+                  ប្រចាំខែ {opt.label} ({toKhmerDigits(opt.year)}){opt.hasScores ? ' ✓' : ''}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="ឆមាស និងប្រចាំឆ្នាំ">
+              <option value="semester1">ប្រចាំឆមាសទី ១</option>
+              <option value="semester2">ប្រចាំឆមាសទី ២</option>
+              <option value="annual">ប្រចាំឆ្នាំ</option>
+            </optgroup>
+          </select>
+          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         </div>
-      )}
-
-      {readyPng && isHonorView && (
-        <div className="rounded-xl border border-purple-200 dark:border-purple-800/70 bg-purple-50 dark:bg-purple-950/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs text-purple-950 dark:text-purple-100">
-          <span className="font-semibold">
-            រូបភាព PNG រួចរាល់! សម្រាប់ iPhone សូមចុចប៊ូតុងខាងស្ដាំដើម្បីរក្សាទុក៖
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void shareFileViaNativeSheet(readyPng.file, readyPng.filename)}
-              className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>រក្សាទុករូបភាព</span>
-            </button>
-            <a
-              href={readyPng.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              {...(!isIosThirdPartyBrowser() ? { download: readyPng.filename } : {})}
-              className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-200 font-semibold inline-flex items-center gap-1.5"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>បើកមើល</span>
-            </a>
-          </div>
-        </div>
-      )}
+      </div>
 
       {/* ==================== OFFICIAL SHEET PREVIEW ==================== */}
       {!isHonorView ? (
