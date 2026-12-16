@@ -457,18 +457,18 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     const titleText = `ចំណាត់ថ្នាក់${periodSubtitleLabel}`;
 
     const wrapTh = (label: string) =>
-      `<div style="position:relative;top:-4.5px;line-height:1.35;">${label}</div>`;
+      `<div style="position:relative;top:-5px;line-height:1.35;">${label}</div>`;
     const wrapTd = (content: string) =>
-      `<div style="position:relative;top:-5px;line-height:1.35;">${content}</div>`;
+      `<div style="position:relative;top:-5.5px;line-height:1.35;">${content}</div>`;
 
     const headerCols = `
-      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:10px;font-weight:700;width:25px;white-space:nowrap;">${wrapTh('ល.រ')}</th>
-      <th style="border:1px solid #334155;padding:5px 4px;vertical-align:middle;text-align:center;font-size:10px;font-weight:700;min-width:102px;white-space:nowrap;">${wrapTh('គោត្តនាម និងនាម')}</th>
-      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:10px;font-weight:700;width:33px;white-space:nowrap;">${wrapTh('ភេទ')}</th>
-      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:10px;font-weight:700;width:44px;white-space:nowrap;">${wrapTh('ម.ភាគ')}</th>
-      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:10px;font-weight:700;width:46px;white-space:nowrap;">${wrapTh('ចំ.ថ្នាក់')}</th>
-      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:10px;font-weight:700;width:42px;white-space:nowrap;">${wrapTh('និទ្ទេស')}</th>
-      <th style="border:1px solid #334155;padding:5px 3px;vertical-align:middle;text-align:center;font-size:10px;font-weight:700;width:44px;white-space:nowrap;">${wrapTh('ផ្សេងៗ')}</th>
+      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11.5px;font-weight:700;width:26px;white-space:nowrap;">${wrapTh('ល.រ')}</th>
+      <th style="border:1px solid #334155;padding:5px 4px;vertical-align:middle;text-align:center;font-size:11.5px;font-weight:700;min-width:112px;white-space:nowrap;">${wrapTh('គោត្តនាម និងនាម')}</th>
+      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11.5px;font-weight:700;width:35px;white-space:nowrap;">${wrapTh('ភេទ')}</th>
+      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11.5px;font-weight:700;width:46px;white-space:nowrap;">${wrapTh('ម.ភាគ')}</th>
+      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11.5px;font-weight:700;width:48px;white-space:nowrap;">${wrapTh('ចំ.ថ្នាក់')}</th>
+      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11.5px;font-weight:700;width:44px;white-space:nowrap;">${wrapTh('និទ្ទេស')}</th>
+      <th style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11.5px;font-weight:700;width:43px;white-space:nowrap;">${wrapTh('ផ្សេងៗ')}</th>
     `;
 
     const buildHalfTable = (
@@ -481,37 +481,37 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         const orderNum = startOrder + i;
         if (!row) {
           return `<tr>
-            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11px;">${wrapTd('&nbsp;')}</td>
-            <td style="border:1px solid #334155;padding:5px 4px;vertical-align:middle;font-size:11px;"></td>
-            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;font-size:11px;"></td>
-            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;font-size:11px;"></td>
-            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;font-size:11px;"></td>
-            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;font-size:11px;"></td>
-            <td style="border:1px solid #334155;padding:5px 3px;vertical-align:middle;font-size:10px;"></td>
+            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:13px;">${wrapTd('&nbsp;')}</td>
+            <td style="border:1px solid #334155;padding:5px 4px;vertical-align:middle;font-size:13px;"></td>
+            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;font-size:13px;"></td>
+            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;font-size:13px;"></td>
+            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;font-size:13px;"></td>
+            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;font-size:13px;"></td>
+            <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;font-size:11.5px;"></td>
           </tr>`;
         }
         const avgColor = row.passed ? '#0f172a' : '#dc2626';
         const gradeColor = row.grade === 'F' ? '#dc2626' : '#0f172a';
         return `<tr>
-          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11px;">${wrapTd(
+          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:13px;">${wrapTd(
             String(orderNum)
           )}</td>
-          <td style="border:1px solid #334155;padding:5px 4px;vertical-align:middle;text-align:left;font-size:11px;white-space:nowrap;">${wrapTd(
+          <td style="border:1px solid #334155;padding:5px 4px;vertical-align:middle;text-align:left;font-size:13px;white-space:nowrap;">${wrapTd(
             escapeHtml(row.student.name)
           )}</td>
-          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11px;white-space:nowrap;">${wrapTd(
+          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:13px;white-space:nowrap;">${wrapTd(
             escapeHtml(row.student.gender)
           )}</td>
-          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11px;color:${avgColor};">${wrapTd(
+          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:13px;color:${avgColor};">${wrapTd(
             row.average.toFixed(2)
           )}</td>
-          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11px;font-weight:700;color:#dc2626;">${wrapTd(
+          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:13px;font-weight:700;color:#dc2626;">${wrapTd(
             String(row.rank)
           )}</td>
-          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:11px;font-weight:700;color:${gradeColor};">${wrapTd(
+          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:center;font-size:13px;font-weight:700;color:${gradeColor};">${wrapTd(
             escapeHtml(row.grade)
           )}</td>
-          <td style="border:1px solid #334155;padding:5px 3px;vertical-align:middle;text-align:left;font-size:10px;">${wrapTd(
+          <td style="border:1px solid #334155;padding:5px 2px;vertical-align:middle;text-align:left;font-size:11.5px;">${wrapTd(
             escapeHtml(row.remark)
           )}</td>
         </tr>`;
@@ -548,7 +548,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           </div>`;
 
     return `
-      <div style="background:#ffffff;color:#0f172a;padding:24px 20px;min-height:1040px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
+      <div style="background:#ffffff;color:#0f172a;padding:22px 16px;min-height:1040px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
         <div style="text-align:center;margin-bottom:6px;">
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14.5px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13.5px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
@@ -572,41 +572,41 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
         ${tablesSectionHtml}
 
-        <div style="margin-top:14px;font-size:12px;line-height:1.85;padding-left:4px;">
-          <div style="display:flex;gap:56px;">
-            <span style="min-width:195px;">- សិស្សសរុប &nbsp;&nbsp; ${pad2(
+        <div style="margin-top:16px;font-size:15px;line-height:1.9;padding-left:4px;">
+          <div style="display:flex;gap:44px;">
+            <span style="min-width:245px;">- សិស្សសរុប &nbsp;&nbsp; ${pad2(
               rankingSummary.total
             )} &nbsp; នាក់</span>
             <span>ស្រី &nbsp;&nbsp; ${pad2(rankingSummary.femaleTotal)} &nbsp; នាក់</span>
           </div>
-          <div style="display:flex;gap:56px;">
-            <span style="min-width:195px;">- សិស្សជាប់មធ្យមភាគសរុប &nbsp; ${pad2(
+          <div style="display:flex;gap:44px;">
+            <span style="min-width:245px;">- សិស្សជាប់មធ្យមភាគសរុប &nbsp; ${pad2(
               rankingSummary.passTotal
             )} &nbsp; នាក់</span>
             <span>ស្រី &nbsp;&nbsp; ${pad2(rankingSummary.passFemale)} &nbsp; នាក់</span>
           </div>
-          <div style="display:flex;gap:56px;">
-            <span style="min-width:195px;">- សិស្សធ្លាក់មធ្យមភាគសរុប &nbsp; ${pad2(
+          <div style="display:flex;gap:44px;">
+            <span style="min-width:245px;">- សិស្សធ្លាក់មធ្យមភាគសរុប &nbsp; ${pad2(
               rankingSummary.failTotal
             )} &nbsp; នាក់</span>
             <span>ស្រី &nbsp;&nbsp; ${pad2(rankingSummary.failFemale)} &nbsp; នាក់</span>
           </div>
         </div>
 
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:18px;padding:0 24px;">
-          <div style="text-align:center;min-width:185px;padding-top:30px;">
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11.5px;">បានឃើញ និងឯកភាព</div>
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11.5px;margin-top:4px;">នាយកសាលា</div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:20px;padding:0 20px;">
+          <div style="text-align:center;min-width:195px;padding-top:34px;">
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13px;">បានឃើញ និងឯកភាព</div>
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13px;margin-top:5px;">នាយកសាលា</div>
           </div>
-          <div style="text-align:center;min-width:240px;">
-            <div style="font-size:11.5px;">${escapeHtml(khmerOfficialDate.lunarLine)}</div>
-            <div style="font-size:11.5px;margin-top:3px;">${escapeHtml(
+          <div style="text-align:center;min-width:285px;">
+            <div style="font-size:14.5px;line-height:1.6;">${escapeHtml(khmerOfficialDate.lunarLine)}</div>
+            <div style="font-size:14.5px;line-height:1.6;margin-top:2px;">${escapeHtml(
               locationSolarLine
             )}</div>
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11.5px;margin-top:4px;">គ្រូបន្ទុកថ្នាក់</div>
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13px;margin-top:6px;">គ្រូបន្ទុកថ្នាក់</div>
             ${
               resolvedTeacherName
-                ? `<div style="font-weight:700;font-size:12.5px;margin-top:42px;">${escapeHtml(
+                ? `<div style="font-weight:700;font-size:15px;margin-top:44px;">${escapeHtml(
                     resolvedTeacherName
                   )}</div>`
                 : ''
@@ -1312,25 +1312,25 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                     <table key={sideKey} className="w-full border-collapse text-slate-900">
                       <thead>
                         <tr className="bg-slate-50">
-                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[10px] font-bold w-[25px] whitespace-nowrap">
+                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11.5px] font-bold w-[26px] whitespace-nowrap">
                             ល.រ
                           </th>
-                          <th className="border border-slate-700 px-1 pt-1 pb-2 align-middle text-center text-[10px] font-bold min-w-[102px] whitespace-nowrap">
+                          <th className="border border-slate-700 px-1 pt-1 pb-2 align-middle text-center text-[11.5px] font-bold min-w-[112px] whitespace-nowrap">
                             គោត្តនាម និងនាម
                           </th>
-                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[10px] font-bold w-[33px] whitespace-nowrap">
+                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11.5px] font-bold w-[35px] whitespace-nowrap">
                             ភេទ
                           </th>
-                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[10px] font-bold w-[44px] whitespace-nowrap">
+                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11.5px] font-bold w-[46px] whitespace-nowrap">
                             ម.ភាគ
                           </th>
-                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[10px] font-bold w-[46px] whitespace-nowrap">
+                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11.5px] font-bold w-[48px] whitespace-nowrap">
                             ចំ.ថ្នាក់
                           </th>
-                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[10px] font-bold w-[42px] whitespace-nowrap">
+                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11.5px] font-bold w-[44px] whitespace-nowrap">
                             និទ្ទេស
                           </th>
-                          <th className="border border-slate-700 px-1 pt-1 pb-2 align-middle text-center text-[10px] font-bold w-[44px] whitespace-nowrap">
+                          <th className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11.5px] font-bold w-[43px] whitespace-nowrap">
                             ផ្សេងៗ
                           </th>
                         </tr>
@@ -1342,47 +1342,47 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                           if (!row) {
                             return (
                               <tr key={`${sideKey}-empty-${idx}`}>
-                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11px]">
+                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[13px]">
                                   &nbsp;
                                 </td>
-                                <td className="border border-slate-700 px-1 pt-1 pb-2 align-middle text-[11px]" />
-                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-[11px]" />
-                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-[11px]" />
-                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-[11px]" />
-                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-[11px]" />
-                                <td className="border border-slate-700 px-1 pt-1 pb-2 align-middle text-[10px]" />
+                                <td className="border border-slate-700 px-1 pt-1 pb-2 align-middle text-[13px]" />
+                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-[13px]" />
+                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-[13px]" />
+                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-[13px]" />
+                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-[13px]" />
+                                <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-[11.5px]" />
                               </tr>
                             );
                           }
                           return (
                             <tr key={`${sideKey}-${row.student.id}`}>
-                              <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11px] font-mono-num tabular-nums">
+                              <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[13px] font-mono-num tabular-nums">
                                 {orderNum}
                               </td>
-                              <td className="border border-slate-700 px-1 pt-1 pb-2 align-middle text-left text-[11px] whitespace-nowrap">
+                              <td className="border border-slate-700 px-1 pt-1 pb-2 align-middle text-left text-[13px] whitespace-nowrap">
                                 {row.student.name}
                               </td>
-                              <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11px] whitespace-nowrap">
+                              <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[13px] whitespace-nowrap">
                                 {row.student.gender}
                               </td>
                               <td
-                                className={`border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11px] font-mono-num tabular-nums ${
+                                className={`border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[13px] font-mono-num tabular-nums ${
                                   row.passed ? 'text-slate-900' : 'text-red-600'
                                 }`}
                               >
                                 {row.average.toFixed(2)}
                               </td>
-                              <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11px] font-bold font-mono-num tabular-nums text-red-600">
+                              <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[13px] font-bold font-mono-num tabular-nums text-red-600">
                                 {row.rank}
                               </td>
                               <td
-                                className={`border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[11px] font-bold ${
+                                className={`border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-center text-[13px] font-bold ${
                                   row.grade === 'F' ? 'text-red-600' : 'text-slate-900'
                                 }`}
                               >
                                 {row.grade}
                               </td>
-                              <td className="border border-slate-700 px-1 pt-1 pb-2 align-middle text-left text-[10px]">
+                              <td className="border border-slate-700 px-0.5 pt-1 pb-2 align-middle text-left text-[11.5px]">
                                 {row.remark}
                               </td>
                             </tr>
@@ -1395,25 +1395,25 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               )}
 
               {/* Summary Footer */}
-              <div className="mt-3.5 text-xs leading-relaxed space-y-0.5 pl-1">
-                <div className="flex items-center gap-14">
-                  <span className="min-w-[195px] font-mono-num tabular-nums">
+              <div className="mt-4 text-[15px] leading-[1.9] space-y-0.5 pl-1">
+                <div className="flex items-center gap-11">
+                  <span className="min-w-[245px] font-mono-num tabular-nums">
                     - សិស្សសរុប &nbsp;&nbsp; {pad2(rankingSummary.total)} &nbsp; នាក់
                   </span>
                   <span className="font-mono-num tabular-nums">
                     ស្រី &nbsp;&nbsp; {pad2(rankingSummary.femaleTotal)} &nbsp; នាក់
                   </span>
                 </div>
-                <div className="flex items-center gap-14">
-                  <span className="min-w-[195px] font-mono-num tabular-nums">
+                <div className="flex items-center gap-11">
+                  <span className="min-w-[245px] font-mono-num tabular-nums">
                     - សិស្សជាប់មធ្យមភាគសរុប &nbsp; {pad2(rankingSummary.passTotal)} &nbsp; នាក់
                   </span>
                   <span className="font-mono-num tabular-nums">
                     ស្រី &nbsp;&nbsp; {pad2(rankingSummary.passFemale)} &nbsp; នាក់
                   </span>
                 </div>
-                <div className="flex items-center gap-14">
-                  <span className="min-w-[195px] font-mono-num tabular-nums">
+                <div className="flex items-center gap-11">
+                  <span className="min-w-[245px] font-mono-num tabular-nums">
                     - សិស្សធ្លាក់មធ្យមភាគសរុប &nbsp; {pad2(rankingSummary.failTotal)} &nbsp; នាក់
                   </span>
                   <span className="font-mono-num tabular-nums">
@@ -1423,23 +1423,23 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               </div>
 
               {/* Signatures */}
-              <div className="flex justify-between items-start mt-5 px-4 sm:px-6">
-                <div className="text-center min-w-[180px] pt-7">
-                  <div className="font-['Moul','Hanuman',serif] font-normal text-[11.5px]">
+              <div className="flex justify-between items-start mt-5 px-3 sm:px-5">
+                <div className="text-center min-w-[195px] pt-8">
+                  <div className="font-['Moul','Hanuman',serif] font-normal text-[13px]">
                     បានឃើញ និងឯកភាព
                   </div>
-                  <div className="font-['Moul','Hanuman',serif] font-normal text-[11.5px] mt-1">
+                  <div className="font-['Moul','Hanuman',serif] font-normal text-[13px] mt-1">
                     នាយកសាលា
                   </div>
                 </div>
-                <div className="text-center min-w-[230px]">
-                  <div className="text-[11.5px]">{khmerOfficialDate.lunarLine}</div>
-                  <div className="text-[11.5px] mt-0.5">{locationSolarLine}</div>
-                  <div className="font-['Moul','Hanuman',serif] font-normal text-[11.5px] mt-1">
+                <div className="text-center min-w-[285px]">
+                  <div className="text-[14.5px] leading-relaxed">{khmerOfficialDate.lunarLine}</div>
+                  <div className="text-[14.5px] leading-relaxed mt-0.5">{locationSolarLine}</div>
+                  <div className="font-['Moul','Hanuman',serif] font-normal text-[13px] mt-1.5">
                     គ្រូបន្ទុកថ្នាក់
                   </div>
                   {resolvedTeacherName && (
-                    <div className="font-bold text-[12.5px] mt-10">
+                    <div className="font-bold text-[15px] mt-11">
                       {resolvedTeacherName}
                     </div>
                   )}
