@@ -834,7 +834,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
     const summaryHtml = docConfig.showSummary
       ? `
-        <div style="margin-top:16px;font-size:${rankingSummaryFontPx}px;line-height:1.9;padding-left:4px;">
+        <div class="pdf-keep-together" style="margin-top:16px;font-size:${rankingSummaryFontPx}px;line-height:1.9;padding-left:4px;">
           <div style="display:flex;gap:44px;">
             <span style="min-width:245px;">- សិស្សសរុប &nbsp;&nbsp; ${pad2(
               rankingSummary.total
@@ -859,16 +859,16 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
     const directorHtml = docConfig.showDirectorBlock
       ? `
-          <div style="text-align:center;min-width:195px;padding-top:34px;">
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${rankingSignHeaderFontPx}px;">${escapeHtml(
+          <div style="text-align:center;min-width:195px;padding-top:34px;padding-bottom:6px;">
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${rankingSignHeaderFontPx}px;line-height:1.65;">${escapeHtml(
               resolvedDirectorLine1
             )}</div>
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${rankingSignHeaderFontPx}px;margin-top:5px;">${escapeHtml(
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${rankingSignHeaderFontPx}px;line-height:1.65;margin-top:5px;">${escapeHtml(
               resolvedDirectorTitle
             )}</div>
             ${
               resolvedDirectorName
-                ? `<div style="font-weight:700;font-size:${rankingSummaryFontPx}px;margin-top:44px;">${escapeHtml(
+                ? `<div style="font-weight:700;font-size:${rankingSummaryFontPx}px;line-height:1.85;margin-top:42px;padding-bottom:8px;">${escapeHtml(
                     resolvedDirectorName
                   )}</div>`
                 : ''
@@ -878,7 +878,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       : '<div></div>';
 
     return `
-      <div style="background:#ffffff;color:#0f172a;padding:2px 2px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
+      <div style="background:#ffffff;color:#0f172a;padding:6px 4px 32px 4px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
         <div style="text-align:center;margin-bottom:6px;">
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14.5px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13.5px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
@@ -903,21 +903,21 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         ${tablesSectionHtml}
         ${summaryHtml}
 
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-top:20px;padding:0 12px;">
+        <div class="pdf-keep-together" style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-top:20px;padding:0 12px 10px 12px;">
           ${directorHtml}
-          <div style="text-align:center;min-width:240px;max-width:380px;overflow-wrap:break-word;">
-            <div style="font-size:${docConfig.footerFontSize}px;line-height:1.6;">${escapeHtml(
+          <div style="text-align:center;min-width:240px;max-width:380px;overflow-wrap:break-word;padding-bottom:6px;">
+            <div style="font-size:${docConfig.footerFontSize}px;line-height:1.65;">${escapeHtml(
               resolvedDocLunarDate
             )}</div>
-            <div style="font-size:${docConfig.footerFontSize}px;line-height:1.6;margin-top:2px;">${escapeHtml(
+            <div style="font-size:${docConfig.footerFontSize}px;line-height:1.65;margin-top:2px;">${escapeHtml(
               resolvedDocSolarDate
             )}</div>
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${rankingSignHeaderFontPx}px;margin-top:6px;">${escapeHtml(
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${rankingSignHeaderFontPx}px;line-height:1.65;margin-top:6px;">${escapeHtml(
               resolvedTeacherTitle
             )}</div>
             ${
               resolvedSignTeacherName
-                ? `<div style="font-weight:700;font-size:${rankingSummaryFontPx}px;margin-top:44px;">${escapeHtml(
+                ? `<div style="font-weight:700;font-size:${rankingSummaryFontPx}px;line-height:1.85;margin-top:42px;padding-bottom:8px;">${escapeHtml(
                     resolvedSignTeacherName
                   )}</div>`
                 : ''
@@ -1031,20 +1031,20 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               </div>`
         }
 
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:34px;padding:0 36px;">
-          <div style="text-align:center;min-width:210px;padding-top:30px;">
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:12px;">បានឃើញ និងឯកភាព</div>
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:12px;margin-top:4px;">នាយកសាលា</div>
+        <div class="pdf-keep-together" style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:34px;padding:0 36px 24px 36px;">
+          <div style="text-align:center;min-width:210px;padding-top:30px;padding-bottom:6px;">
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:12px;line-height:1.65;">បានឃើញ និងឯកភាព</div>
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:12px;line-height:1.65;margin-top:4px;">នាយកសាលា</div>
           </div>
-          <div style="text-align:center;min-width:270px;">
-            <div style="font-size:12px;">${escapeHtml(khmerOfficialDate.lunarLine)}</div>
-            <div style="font-size:12px;margin-top:3px;">${escapeHtml(
+          <div style="text-align:center;min-width:270px;padding-bottom:6px;">
+            <div style="font-size:12px;line-height:1.65;">${escapeHtml(khmerOfficialDate.lunarLine)}</div>
+            <div style="font-size:12px;line-height:1.65;margin-top:3px;">${escapeHtml(
               locationSolarLine
             )}</div>
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:12px;margin-top:4px;">គ្រូបន្ទុកថ្នាក់</div>
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:12px;line-height:1.65;margin-top:4px;">គ្រូបន្ទុកថ្នាក់</div>
             ${
               resolvedTeacherName
-                ? `<div style="font-weight:700;font-size:13px;margin-top:42px;">${escapeHtml(
+                ? `<div style="font-weight:700;font-size:13px;line-height:1.85;margin-top:42px;padding-bottom:8px;">${escapeHtml(
                     resolvedTeacherName
                   )}</div>`
                 : ''
@@ -2296,7 +2296,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             {resolvedDirectorName && (
               <div
                 style={{ fontSize: `${rankingSummaryFontPx}px` }}
-                className="font-bold mt-11"
+                className="font-bold leading-[1.85] mt-11 pb-2"
               >
                 {resolvedDirectorName}
               </div>
@@ -2305,7 +2305,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         ) : (
           <div />
         )}
-        <div className="text-center min-w-[285px]">
+        <div className="text-center min-w-[285px] pb-1.5">
           <div
             style={{ fontSize: `${docConfig.footerFontSize}px` }}
             className="leading-relaxed"
@@ -2320,14 +2320,14 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           </div>
           <div
             style={{ fontSize: `${rankingSignHeaderFontPx}px` }}
-            className="font-['Moul','Hanuman',serif] font-normal mt-1.5"
+            className="font-['Moul','Hanuman',serif] font-normal leading-relaxed mt-1.5"
           >
             {resolvedTeacherTitle}
           </div>
           {resolvedSignTeacherName && (
             <div
               style={{ fontSize: `${rankingSummaryFontPx}px` }}
-              className="font-bold mt-11"
+              className="font-bold leading-[1.85] mt-11 pb-2"
             >
               {resolvedSignTeacherName}
             </div>
@@ -2850,7 +2850,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                           <img
                             src={src}
                             alt={`${pdfPreviewModal.title} - ទំព័រ ${pageIdx + 1}`}
-                            className="w-full h-auto max-h-full object-contain block"
+                            className="w-full h-auto max-h-full object-contain mx-auto block"
                           />
                         </div>
                       </div>
