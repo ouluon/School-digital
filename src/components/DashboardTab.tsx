@@ -5,8 +5,10 @@ import {
   BarChart3,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   ClipboardList,
   Clock3,
+  FileBarChart2,
   GraduationCap,
   ListChecks,
   PieChart,
@@ -35,7 +37,7 @@ import { toKhmerDigits } from '../utils/khmerCalendar';
 import { UserAvatar } from './UserProfileMenu';
 import cambodianSchoolBanner from '../assets/images/cambodian_school_banner_1796055040564.jpg';
 
-type NavTabTarget = 'attendance' | 'monthly' | 'semester' | 'roster';
+type NavTabTarget = 'attendance' | 'monthly' | 'semester1' | 'semester2' | 'roster' | 'more';
 type DashboardChartType = 'line' | 'area' | 'bar' | 'donut';
 type ProgressMetricType = 'subjects' | 'monthly' | 'grades';
 
@@ -638,12 +640,20 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       shadowClass: 'shadow-emerald-600/20 hover:shadow-emerald-600/30',
     },
     {
-      key: 'semester',
-      label: 'ពិន្ទុប្រឡងឆមាស',
+      key: 'semester1',
+      label: 'ពិន្ទុប្រឡងឆមាសទី១',
       Icon: ClipboardList,
       gradientClass:
         'bg-gradient-to-br from-orange-400 via-orange-500 to-amber-600',
       shadowClass: 'shadow-orange-600/20 hover:shadow-orange-600/30',
+    },
+    {
+      key: 'semester2',
+      label: 'ពិន្ទុប្រឡងឆមាសទី២',
+      Icon: ClipboardCheck,
+      gradientClass:
+        'bg-gradient-to-br from-rose-500 via-pink-500 to-rose-600',
+      shadowClass: 'shadow-rose-600/20 hover:shadow-rose-600/30',
     },
     {
       key: 'roster',
@@ -652,6 +662,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       gradientClass:
         'bg-gradient-to-br from-violet-500 via-violet-600 to-purple-600',
       shadowClass: 'shadow-violet-600/20 hover:shadow-violet-600/30',
+    },
+    {
+      key: 'more',
+      label: 'របាយការណ៍',
+      Icon: FileBarChart2,
+      gradientClass:
+        'bg-gradient-to-br from-cyan-500 via-sky-500 to-blue-600',
+      shadowClass: 'shadow-sky-600/20 hover:shadow-sky-600/30',
     },
   ];
 
@@ -900,7 +918,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         <div className="relative">
           <div
             ref={quickScrollerRef}
-            className="flex md:grid md:grid-cols-4 gap-3 overflow-x-auto md:overflow-visible no-scrollbar snap-x snap-mandatory pb-1 md:pb-0"
+            className="flex md:grid md:grid-cols-3 xl:grid-cols-6 gap-3 overflow-x-auto md:overflow-visible no-scrollbar snap-x snap-mandatory pb-1 md:pb-0"
           >
             {quickActions.map(
               ({ key, label, Icon, gradientClass, shadowClass }) => (
@@ -908,7 +926,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   key={key}
                   type="button"
                   onClick={() => onNavigateTab(key)}
-                  className={`group relative overflow-hidden shrink-0 w-[39%] min-w-[132px] sm:w-[31%] md:w-auto snap-start rounded-2xl px-3 py-5 sm:py-6 flex flex-col items-center justify-center gap-2.5 text-white shadow-md ${gradientClass} ${shadowClass} hover:-translate-y-0.5 active:scale-[0.98] transition-all cursor-pointer`}
+                  className={`group relative overflow-hidden shrink-0 w-[42%] min-w-[146px] sm:w-[31%] md:w-auto snap-start rounded-2xl px-2.5 py-5 sm:py-6 flex flex-col items-center justify-center gap-2.5 text-white shadow-md ${gradientClass} ${shadowClass} hover:-translate-y-0.5 active:scale-[0.98] transition-all cursor-pointer`}
                 >
                   <svg
                     aria-hidden="true"
@@ -922,7 +940,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   <div className="relative z-10 w-10 h-10 rounded-xl bg-white/15 backdrop-blur-xs flex items-center justify-center group-hover:scale-105 transition-transform">
                     <Icon className="w-5 h-5 text-white" />
                   </div>
-                  <span className="relative z-10 text-xs sm:text-sm font-bold text-center leading-snug whitespace-nowrap">
+                  <span className="relative z-10 text-xs sm:text-[13px] font-bold text-center leading-snug">
                     {label}
                   </span>
                 </button>

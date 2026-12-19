@@ -4193,7 +4193,19 @@ export default function App() {
                 setScoreScope('monthly');
                 setScoresViewMode('detail');
                 setActiveTab('scores');
-              } else if (tab === 'semester') {
+              } else if (tab === 'semester1') {
+                if (settings.semester !== 1) {
+                  setSettings((prev) => ({ ...prev, semester: 1 }));
+                  markDataEdited(false);
+                }
+                setScoreScope('semester');
+                setScoresViewMode('detail');
+                setActiveTab('scores');
+              } else if (tab === 'semester2') {
+                if (settings.semester !== 2) {
+                  setSettings((prev) => ({ ...prev, semester: 2 }));
+                  markDataEdited(false);
+                }
                 setScoreScope('semester');
                 setScoresViewMode('detail');
                 setActiveTab('scores');
