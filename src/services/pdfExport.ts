@@ -1026,8 +1026,10 @@ async function renderHtmlToPdfWithPages(
       throw new Error('រកមិនឃើញខ្លឹមសារ PDF ទេ។');
     }
 
+    const contentWidth = Math.max(widthPx, Math.ceil(rootEl.scrollWidth));
     const contentHeight = Math.max(1, Math.ceil(rootEl.scrollHeight));
     const renderedHeight = Math.max(400, contentHeight + 20);
+    iframe.style.width = `${contentWidth}px`;
     iframe.style.height = `${renderedHeight}px`;
 
     const pdf = new jsPDF({
@@ -1046,19 +1048,19 @@ async function renderHtmlToPdfWithPages(
     const printableWidthMm = Math.max(40, pageWidthMm - leftMarginMm - rightMarginMm);
     const printableHeightMm = Math.max(40, pageHeightMm - topMarginMm - bottomMarginMm);
 
-    const maxPageHeightPx = widthPx * (printableHeightMm / printableWidthMm);
+    const maxPageHeightPx = contentWidth * (printableHeightMm / printableWidthMm);
     const pageBreaks = computePageBreakOffsetsPx(rootEl, maxPageHeightPx);
 
-    const preferredScale = widthPx > 1500 ? 1.6 : 2;
-    const captureScale = getSafeCaptureScale(widthPx, contentHeight, preferredScale);
+    const preferredScale = contentWidth > 1500 ? 1.6 : 2;
+    const captureScale = getSafeCaptureScale(contentWidth, contentHeight, preferredScale);
     fullCanvas = await html2canvas(rootEl, {
       scale: captureScale,
       backgroundColor: '#ffffff',
       useCORS: true,
       logging: false,
-      width: widthPx,
+      width: contentWidth,
       height: contentHeight,
-      windowWidth: widthPx,
+      windowWidth: contentWidth,
       windowHeight: renderedHeight,
     });
 

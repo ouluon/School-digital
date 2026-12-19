@@ -403,6 +403,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     blob: Blob | null;
     blobUrl: string | null;
     pageDataUrls: string[];
+    marginsMm: PdfMarginsMm | null;
     downloaded: boolean;
     showDirectLinkNotice: boolean;
     error: string | null;
@@ -414,6 +415,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     blob: null,
     blobUrl: null,
     pageDataUrls: [],
+    marginsMm: null,
     downloaded: false,
     showDirectLinkNotice: false,
     error: null,
@@ -720,25 +722,37 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
   const buildRankingExportHtml = (): string => {
     const padY = docConfig.rowPaddingY;
-    const thOffset = -(rankingThFontPx * 0.43);
-    const tdOffset = -(rankingTdFontPx * 0.42);
-    const remarkOffset = -(rankingThFontPx * 0.42);
+    const thOffset = -(Math.min(padY + 0.5, rankingThFontPx * 0.43));
+    const tdOffset = -(Math.min(padY + 0.5, rankingTdFontPx * 0.42));
+    const remarkOffset = -(Math.min(padY + 0.5, rankingThFontPx * 0.42));
 
     const wrapTh = (label: string) =>
       `<div style="position:relative;top:${thOffset.toFixed(2)}px;line-height:1.35;">${label}</div>`;
     const wrapTd = (content: string) =>
-      `<div style="position:relative;top:${tdOffset.toFixed(2)}px;line-height:1.35;">${content}</div>`;
+      `<div style="position:relative;top:${tdOffset.toFixed(2)}px;line-height:1.35;overflow-wrap:break-word;word-break:break-word;">${content}</div>`;
     const wrapRemarkTd = (content: string) =>
-      `<div style="position:relative;top:${remarkOffset.toFixed(2)}px;line-height:1.35;">${content}</div>`;
+      `<div style="position:relative;top:${remarkOffset.toFixed(2)}px;line-height:1.35;overflow-wrap:break-word;word-break:break-word;">${content}</div>`;
+
+    const rankingColGroup = `
+      <colgroup>
+        <col style="width:7%;" />
+        <col style="width:34%;" />
+        <col style="width:9.5%;" />
+        <col style="width:12%;" />
+        <col style="width:13.5%;" />
+        <col style="width:12%;" />
+        <col style="width:12%;" />
+      </colgroup>
+    `;
 
     const headerCols = `
-      <th style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;width:26px;white-space:nowrap;">${wrapTh('ល.រ')}</th>
-      <th style="border:1px solid #334155;padding:${padY}px 4px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;min-width:112px;white-space:nowrap;">${wrapTh('គោត្តនាម និងនាម')}</th>
-      <th style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;width:35px;white-space:nowrap;">${wrapTh('ភេទ')}</th>
-      <th style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;width:46px;white-space:nowrap;">${wrapTh('ម.ភាគ')}</th>
-      <th style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;width:48px;white-space:nowrap;">${wrapTh('ចំ.ថ្នាក់')}</th>
-      <th style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;width:44px;white-space:nowrap;">${wrapTh('និទ្ទេស')}</th>
-      <th style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;width:43px;white-space:nowrap;">${wrapTh('ផ្សេងៗ')}</th>
+      <th style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('ល.រ')}</th>
+      <th style="border:1px solid #334155;padding:${padY}px 3px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('គោត្តនាម និងនាម')}</th>
+      <th style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('ភេទ')}</th>
+      <th style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('ម.ភាគ')}</th>
+      <th style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('ចំ.ថ្នាក់')}</th>
+      <th style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('និទ្ទេស')}</th>
+      <th style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('ផ្សេងៗ')}</th>
     `;
 
     const buildHalfTable = (
@@ -751,34 +765,34 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         const orderNum = startOrder + i;
         if (!row) {
           return `<tr>
-            <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;">${wrapTd('&nbsp;')}</td>
-            <td style="border:1px solid #334155;padding:${padY}px 4px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
-            <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
-            <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
-            <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
-            <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
+            <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;">${wrapTd('&nbsp;')}</td>
+            <td style="border:1px solid #334155;padding:${padY}px 3px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
+            <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
+            <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
+            <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
+            <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
             <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;font-size:${rankingThFontPx}px;"></td>
           </tr>`;
         }
         const avgColor = row.passed ? '#0f172a' : '#dc2626';
         const gradeColor = row.grade === 'F' ? '#dc2626' : '#0f172a';
         return `<tr>
-          <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;">${wrapTd(
+          <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;">${wrapTd(
             String(orderNum)
           )}</td>
-          <td style="border:1px solid #334155;padding:${padY}px 4px;vertical-align:middle;text-align:left;font-size:${rankingTdFontPx}px;white-space:nowrap;">${wrapTd(
+          <td style="border:1px solid #334155;padding:${padY}px 3px;vertical-align:middle;text-align:left;font-size:${rankingTdFontPx}px;">${wrapTd(
             escapeHtml(row.student.name)
           )}</td>
-          <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;white-space:nowrap;">${wrapTd(
+          <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;">${wrapTd(
             escapeHtml(row.student.gender)
           )}</td>
-          <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;color:${avgColor};">${wrapTd(
+          <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;color:${avgColor};">${wrapTd(
             row.average.toFixed(2)
           )}</td>
-          <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;font-weight:700;color:#dc2626;">${wrapTd(
+          <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;font-weight:700;color:#dc2626;">${wrapTd(
             String(row.rank)
           )}</td>
-          <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;font-weight:700;color:${gradeColor};">${wrapTd(
+          <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;font-weight:700;color:${gradeColor};">${wrapTd(
             escapeHtml(row.grade)
           )}</td>
           <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:left;font-size:${rankingThFontPx}px;">${wrapRemarkTd(
@@ -788,7 +802,8 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       }).join('');
 
       return `
-        <table style="width:100%;border-collapse:collapse;">
+        <table style="width:100%;table-layout:fixed;border-collapse:collapse;">
+          ${rankingColGroup}
           <thead>
             <tr style="background:${rankingHeaderBgHex};">
               ${headerCols}
@@ -863,7 +878,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       : '<div></div>';
 
     return `
-      <div style="background:#ffffff;color:#0f172a;padding:2px 0;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
+      <div style="background:#ffffff;color:#0f172a;padding:2px 2px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
         <div style="text-align:center;margin-bottom:6px;">
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14.5px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13.5px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
@@ -888,9 +903,9 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         ${tablesSectionHtml}
         ${summaryHtml}
 
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:20px;padding:0 16px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-top:20px;padding:0 12px;">
           ${directorHtml}
-          <div style="text-align:center;min-width:285px;">
+          <div style="text-align:center;min-width:240px;max-width:380px;overflow-wrap:break-word;">
             <div style="font-size:${docConfig.footerFontSize}px;line-height:1.6;">${escapeHtml(
               resolvedDocLunarDate
             )}</div>
@@ -1068,6 +1083,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         blob: null,
         blobUrl: null,
         pageDataUrls: [],
+        marginsMm: opts.marginsMm ?? null,
         downloaded: false,
         showDirectLinkNotice: false,
         error: null,
@@ -2070,7 +2086,16 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               fontSize: `${rankingTdFontPx}px`,
             };
             return (
-              <table key={sideKey} className="w-full border-collapse text-slate-900">
+              <table key={sideKey} className="w-full table-fixed border-collapse text-slate-900">
+                <colgroup>
+                  <col style={{ width: '7%' }} />
+                  <col style={{ width: '34%' }} />
+                  <col style={{ width: '9.5%' }} />
+                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '13.5%' }} />
+                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '12%' }} />
+                </colgroup>
                 <thead>
                   <tr
                     style={{
@@ -2079,43 +2104,43 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                   >
                     <th
                       style={thStyle}
-                      className="border border-slate-700 px-0.5 align-middle text-center font-bold w-[26px] whitespace-nowrap"
+                      className="border border-slate-700 px-0.5 align-middle text-center font-bold break-words"
                     >
                       ល.រ
                     </th>
                     <th
                       style={thStyle}
-                      className="border border-slate-700 px-1 align-middle text-center font-bold min-w-[112px] whitespace-nowrap"
+                      className="border border-slate-700 px-1 align-middle text-center font-bold break-words"
                     >
                       គោត្តនាម និងនាម
                     </th>
                     <th
                       style={thStyle}
-                      className="border border-slate-700 px-0.5 align-middle text-center font-bold w-[35px] whitespace-nowrap"
+                      className="border border-slate-700 px-0.5 align-middle text-center font-bold break-words"
                     >
                       ភេទ
                     </th>
                     <th
                       style={thStyle}
-                      className="border border-slate-700 px-0.5 align-middle text-center font-bold w-[46px] whitespace-nowrap"
+                      className="border border-slate-700 px-0.5 align-middle text-center font-bold break-words"
                     >
                       ម.ភាគ
                     </th>
                     <th
                       style={thStyle}
-                      className="border border-slate-700 px-0.5 align-middle text-center font-bold w-[48px] whitespace-nowrap"
+                      className="border border-slate-700 px-0.5 align-middle text-center font-bold break-words"
                     >
                       ចំ.ថ្នាក់
                     </th>
                     <th
                       style={thStyle}
-                      className="border border-slate-700 px-0.5 align-middle text-center font-bold w-[44px] whitespace-nowrap"
+                      className="border border-slate-700 px-0.5 align-middle text-center font-bold break-words"
                     >
                       និទ្ទេស
                     </th>
                     <th
                       style={thStyle}
-                      className="border border-slate-700 px-0.5 align-middle text-center font-bold w-[43px] whitespace-nowrap"
+                      className="border border-slate-700 px-0.5 align-middle text-center font-bold break-words"
                     >
                       ផ្សេងៗ
                     </th>
@@ -2171,13 +2196,13 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                         </td>
                         <td
                           style={tdStyle}
-                          className="border border-slate-700 px-1 align-middle text-left whitespace-nowrap"
+                          className="border border-slate-700 px-1 align-middle text-left break-words"
                         >
                           {row.student.name}
                         </td>
                         <td
                           style={tdStyle}
-                          className="border border-slate-700 px-0.5 align-middle text-center whitespace-nowrap"
+                          className="border border-slate-700 px-0.5 align-middle text-center break-words"
                         >
                           {row.student.gender}
                         </td>
@@ -2205,7 +2230,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                         </td>
                         <td
                           style={thStyle}
-                          className="border border-slate-700 px-0.5 align-middle text-left"
+                          className="border border-slate-700 px-0.5 align-middle text-left break-words"
                         >
                           {row.remark}
                         </td>
@@ -2804,21 +2829,38 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                   {pdfPreviewModal.error}
                 </div>
               ) : (
-                pdfPreviewModal.pageDataUrls.map((src, pageIdx) => (
-                  <div key={`pdf-page-${pageIdx}`} className="space-y-3">
-                    <div className="max-w-[740px] mx-auto bg-white rounded-xl shadow-2xl overflow-hidden">
-                      <img
-                        src={src}
-                        alt={`${pdfPreviewModal.title} - ទំព័រ ${pageIdx + 1}`}
-                        className="w-full h-auto block"
-                      />
+                pdfPreviewModal.pageDataUrls.map((src, pageIdx) => {
+                  const previewTopMm = pdfPreviewModal.marginsMm?.top ?? 7;
+                  const previewRightMm = pdfPreviewModal.marginsMm?.right ?? 7;
+                  const previewBottomMm = pdfPreviewModal.marginsMm?.bottom ?? 7;
+                  const previewLeftMm = pdfPreviewModal.marginsMm?.left ?? 7;
+                  return (
+                    <div key={`pdf-page-${pageIdx}`} className="space-y-3">
+                      <div className="max-w-[740px] mx-auto w-full">
+                        <div
+                          style={{
+                            aspectRatio: '210 / 297',
+                            paddingTop: `${(previewTopMm / 210) * 100}%`,
+                            paddingRight: `${(previewRightMm / 210) * 100}%`,
+                            paddingBottom: `${(previewBottomMm / 210) * 100}%`,
+                            paddingLeft: `${(previewLeftMm / 210) * 100}%`,
+                          }}
+                          className="w-full bg-white rounded-xl shadow-2xl overflow-hidden"
+                        >
+                          <img
+                            src={src}
+                            alt={`${pdfPreviewModal.title} - ទំព័រ ${pageIdx + 1}`}
+                            className="w-full h-auto max-h-full object-contain block"
+                          />
+                        </div>
+                      </div>
+                      <div className="text-center text-xs font-semibold text-slate-300">
+                        {toKhmerDigits(pageIdx + 1)} /{' '}
+                        {toKhmerDigits(pdfPreviewModal.pageDataUrls.length)}
+                      </div>
                     </div>
-                    <div className="text-center text-xs font-semibold text-slate-300">
-                      {toKhmerDigits(pageIdx + 1)} /{' '}
-                      {toKhmerDigits(pdfPreviewModal.pageDataUrls.length)}
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>,
