@@ -97,6 +97,10 @@ interface RankingDocConfig {
   directorName: string;
   teacherTitle: string;
   customTeacherName: string;
+  directorNameGapPx: number;
+  directorNameOffsetX: number;
+  teacherNameGapPx: number;
+  teacherNameOffsetX: number;
   footerFontSize: number;
 }
 
@@ -125,6 +129,10 @@ const DEFAULT_RANKING_DOC_CONFIG: RankingDocConfig = {
   directorName: '',
   teacherTitle: 'គ្រូបន្ទុកថ្នាក់',
   customTeacherName: '',
+  directorNameGapPx: 42,
+  directorNameOffsetX: 0,
+  teacherNameGapPx: 42,
+  teacherNameOffsetX: 0,
   footerFontSize: 14.5,
 };
 
@@ -200,6 +208,30 @@ function loadRankingDocConfig(): RankingDocConfig {
           : DEFAULT_RANKING_DOC_CONFIG.teacherTitle,
       customTeacherName:
         typeof parsed.customTeacherName === 'string' ? parsed.customTeacherName : '',
+      directorNameGapPx: clampNumber(
+        parsed.directorNameGapPx,
+        8,
+        120,
+        DEFAULT_RANKING_DOC_CONFIG.directorNameGapPx
+      ),
+      directorNameOffsetX: clampNumber(
+        parsed.directorNameOffsetX,
+        -100,
+        100,
+        DEFAULT_RANKING_DOC_CONFIG.directorNameOffsetX
+      ),
+      teacherNameGapPx: clampNumber(
+        parsed.teacherNameGapPx,
+        8,
+        120,
+        DEFAULT_RANKING_DOC_CONFIG.teacherNameGapPx
+      ),
+      teacherNameOffsetX: clampNumber(
+        parsed.teacherNameOffsetX,
+        -100,
+        100,
+        DEFAULT_RANKING_DOC_CONFIG.teacherNameOffsetX
+      ),
       footerFontSize: clampNumber(
         parsed.footerFontSize,
         12,
@@ -868,7 +900,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             )}</div>
             ${
               resolvedDirectorName
-                ? `<div style="font-weight:700;font-size:${rankingSummaryFontPx}px;line-height:1.85;margin-top:42px;padding-bottom:8px;">${escapeHtml(
+                ? `<div style="font-weight:700;font-size:${rankingSummaryFontPx}px;line-height:1.85;margin-top:${docConfig.directorNameGapPx}px;position:relative;left:${docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
                     resolvedDirectorName
                   )}</div>`
                 : ''
@@ -917,7 +949,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             )}</div>
             ${
               resolvedSignTeacherName
-                ? `<div style="font-weight:700;font-size:${rankingSummaryFontPx}px;line-height:1.85;margin-top:42px;padding-bottom:8px;">${escapeHtml(
+                ? `<div style="font-weight:700;font-size:${rankingSummaryFontPx}px;line-height:1.85;margin-top:${docConfig.teacherNameGapPx}px;position:relative;left:${docConfig.teacherNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
                     resolvedSignTeacherName
                   )}</div>`
                 : ''
@@ -2014,6 +2046,245 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               />
             </label>
           </div>
+
+          {/* Signature Name Position & Spacing Controls */}
+          <div className="space-y-2.5 pt-1">
+            {docConfig.showDirectorBlock && (
+              <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-900/50 p-2.5 space-y-2.5">
+                <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                  ទីតាំងឈ្មោះនាយកសាលា
+                </div>
+
+                {/* Director vertical gap */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    <span>គម្លាតពីនាយកសាលា ទៅ ឈ្មោះ</span>
+                    <span className="font-mono-num text-blue-600 dark:text-blue-400">
+                      {docConfig.directorNameGapPx} px
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateDocConfig(
+                          'directorNameGapPx',
+                          Math.max(8, docConfig.directorNameGapPx - 2)
+                        )
+                      }
+                      className="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer shrink-0"
+                    >
+                      -
+                    </button>
+                    <input
+                      type="range"
+                      min={8}
+                      max={120}
+                      step={2}
+                      value={docConfig.directorNameGapPx}
+                      onChange={(e) =>
+                        updateDocConfig('directorNameGapPx', Number(e.target.value))
+                      }
+                      className="w-full accent-blue-600 cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateDocConfig(
+                          'directorNameGapPx',
+                          Math.min(120, docConfig.directorNameGapPx + 2)
+                        )
+                      }
+                      className="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer shrink-0"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                {/* Director horizontal offset */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    <span>រំកិលឈ្មោះនាយក (ឆ្វេង / ស្តាំ)</span>
+                    <div className="flex items-center gap-2">
+                      {docConfig.directorNameOffsetX !== 0 && (
+                        <button
+                          type="button"
+                          onClick={() => updateDocConfig('directorNameOffsetX', 0)}
+                          className="text-[10px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                        >
+                          កណ្តាល
+                        </button>
+                      )}
+                      <span className="font-mono-num text-blue-600 dark:text-blue-400">
+                        {docConfig.directorNameOffsetX === 0
+                          ? '0 px'
+                          : docConfig.directorNameOffsetX < 0
+                          ? `← ${Math.abs(docConfig.directorNameOffsetX)} px`
+                          : `${docConfig.directorNameOffsetX} px →`}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateDocConfig(
+                          'directorNameOffsetX',
+                          Math.max(-100, docConfig.directorNameOffsetX - 2)
+                        )
+                      }
+                      aria-label="រំកិលឈ្មោះនាយកទៅឆ្វេង"
+                      className="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer shrink-0"
+                    >
+                      ←
+                    </button>
+                    <input
+                      type="range"
+                      min={-100}
+                      max={100}
+                      step={2}
+                      value={docConfig.directorNameOffsetX}
+                      onChange={(e) =>
+                        updateDocConfig('directorNameOffsetX', Number(e.target.value))
+                      }
+                      className="w-full accent-blue-600 cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateDocConfig(
+                          'directorNameOffsetX',
+                          Math.min(100, docConfig.directorNameOffsetX + 2)
+                        )
+                      }
+                      aria-label="រំកិលឈ្មោះនាយកទៅស្តាំ"
+                      className="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer shrink-0"
+                    >
+                      →
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-900/50 p-2.5 space-y-2.5">
+              <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                ទីតាំងឈ្មោះគ្រូបន្ទុកថ្នាក់
+              </div>
+
+              {/* Teacher vertical gap */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  <span>គម្លាតពីគ្រូបន្ទុកថ្នាក់ ទៅ ឈ្មោះ</span>
+                  <span className="font-mono-num text-blue-600 dark:text-blue-400">
+                    {docConfig.teacherNameGapPx} px
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateDocConfig(
+                        'teacherNameGapPx',
+                        Math.max(8, docConfig.teacherNameGapPx - 2)
+                      )
+                    }
+                    className="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    -
+                  </button>
+                  <input
+                    type="range"
+                    min={8}
+                    max={120}
+                    step={2}
+                    value={docConfig.teacherNameGapPx}
+                    onChange={(e) =>
+                      updateDocConfig('teacherNameGapPx', Number(e.target.value))
+                    }
+                    className="w-full accent-blue-600 cursor-pointer"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateDocConfig(
+                        'teacherNameGapPx',
+                        Math.min(120, docConfig.teacherNameGapPx + 2)
+                      )
+                    }
+                    className="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              {/* Teacher horizontal offset */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  <span>រំកិលឈ្មោះគ្រូ (ឆ្វេង / ស្តាំ)</span>
+                  <div className="flex items-center gap-2">
+                    {docConfig.teacherNameOffsetX !== 0 && (
+                      <button
+                        type="button"
+                        onClick={() => updateDocConfig('teacherNameOffsetX', 0)}
+                        className="text-[10px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                      >
+                        កណ្តាល
+                      </button>
+                    )}
+                    <span className="font-mono-num text-blue-600 dark:text-blue-400">
+                      {docConfig.teacherNameOffsetX === 0
+                        ? '0 px'
+                        : docConfig.teacherNameOffsetX < 0
+                        ? `← ${Math.abs(docConfig.teacherNameOffsetX)} px`
+                        : `${docConfig.teacherNameOffsetX} px →`}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateDocConfig(
+                        'teacherNameOffsetX',
+                        Math.max(-100, docConfig.teacherNameOffsetX - 2)
+                      )
+                    }
+                    aria-label="រំកិលឈ្មោះគ្រូទៅឆ្វេង"
+                    className="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    ←
+                  </button>
+                  <input
+                    type="range"
+                    min={-100}
+                    max={100}
+                    step={2}
+                    value={docConfig.teacherNameOffsetX}
+                    onChange={(e) =>
+                      updateDocConfig('teacherNameOffsetX', Number(e.target.value))
+                    }
+                    className="w-full accent-blue-600 cursor-pointer"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateDocConfig(
+                        'teacherNameOffsetX',
+                        Math.min(100, docConfig.teacherNameOffsetX + 2)
+                      )
+                    }
+                    aria-label="រំកិលឈ្មោះគ្រូទៅស្តាំ"
+                    className="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    →
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -2295,8 +2566,13 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             </div>
             {resolvedDirectorName && (
               <div
-                style={{ fontSize: `${rankingSummaryFontPx}px` }}
-                className="font-bold leading-[1.85] mt-11 pb-2"
+                style={{
+                  fontSize: `${rankingSummaryFontPx}px`,
+                  marginTop: `${docConfig.directorNameGapPx}px`,
+                  position: 'relative',
+                  left: `${docConfig.directorNameOffsetX}px`,
+                }}
+                className="font-bold leading-[1.85] pb-2"
               >
                 {resolvedDirectorName}
               </div>
@@ -2326,8 +2602,13 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           </div>
           {resolvedSignTeacherName && (
             <div
-              style={{ fontSize: `${rankingSummaryFontPx}px` }}
-              className="font-bold leading-[1.85] mt-11 pb-2"
+              style={{
+                fontSize: `${rankingSummaryFontPx}px`,
+                marginTop: `${docConfig.teacherNameGapPx}px`,
+                position: 'relative',
+                left: `${docConfig.teacherNameOffsetX}px`,
+              }}
+              className="font-bold leading-[1.85] pb-2"
             >
               {resolvedSignTeacherName}
             </div>
