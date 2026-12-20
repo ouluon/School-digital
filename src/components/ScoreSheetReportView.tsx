@@ -9,6 +9,7 @@ import {
   ExternalLink,
   FileText,
   Loader2,
+  Printer,
   RotateCcw,
   Share2,
   SlidersHorizontal,
@@ -1153,6 +1154,101 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
 
     triggerExcelDownload(blob, filename);
     setPdfPreviewModal((prev) => ({ ...prev, downloaded: true }));
+  };
+
+  const handlePrintScoreSheetPdf = () => {
+    if (pdfPreviewModal.pageDataUrls.length === 0 || typeof document === 'undefined') {
+      return;
+    }
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.left = '0';
+    iframe.style.top = '0';
+    iframe.style.width = '100%';
+    iframe.style.height = '100%';
+    iframe.style.border = '0';
+    iframe.style.opacity = '0.001';
+    iframe.style.pointerEvents = 'none';
+    iframe.style.zIndex = '-9999';
+    document.body.appendChild(iframe);
+
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      if (iframe.parentNode) {
+        iframe.parentNode.removeChild(iframe);
+      }
+    };
+
+    const doc = iframe.contentDocument;
+    const win = iframe.contentWindow;
+    if (!doc || !win) {
+      cleanup();
+      return;
+    }
+
+    const pagesHtml = pdfPreviewModal.pageDataUrls
+      .map(
+        (src, i) =>
+          `<div class="print-page${
+            i < pdfPreviewModal.pageDataUrls.length - 1 ? ' page-break' : ''
+          }"><img src="${src}" alt="Page ${i + 1}" /></div>`
+      )
+      .join('');
+
+    const topMm = pdfPreviewModal.marginsMm?.top ?? 8;
+    const rightMm = pdfPreviewModal.marginsMm?.right ?? 7;
+    const bottomMm = pdfPreviewModal.marginsMm?.bottom ?? 8;
+    const leftMm = pdfPreviewModal.marginsMm?.left ?? 7;
+    const printMarginsCss = `${topMm}mm ${rightMm}mm ${bottomMm}mm ${leftMm}mm`;
+
+    doc.open();
+    doc.write(`<!doctype html>
+<html lang="km">
+  <head>
+    <meta charset="UTF-8" />
+    <title>${escapeHtml(pdfPreviewModal.title)}</title>
+    <style>
+      @page { size: A4 landscape; margin: ${printMarginsCss}; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; background: #ffffff; }
+      .print-page { width: 100%; display: flex; justify-content: center; }
+      .print-page img { width: 100%; height: auto; display: block; }
+      .page-break { page-break-after: always; break-after: page; }
+    </style>
+  </head>
+  <body>${pagesHtml}</body>
+</html>`);
+    doc.close();
+
+    const triggerPrint = async () => {
+      const imgs = Array.from(doc.querySelectorAll('img'));
+      await Promise.all(
+        imgs.map(
+          (img) =>
+            new Promise<void>((resolve) => {
+              if (img.complete) {
+                resolve();
+                return;
+              }
+              img.onload = () => resolve();
+              img.onerror = () => resolve();
+            })
+        )
+      );
+      try {
+        win.addEventListener('afterprint', cleanup, { once: true });
+        win.focus();
+        win.print();
+      } catch {
+        // Fallback cleanup timer handles print failures silently
+      } finally {
+        setTimeout(cleanup, 60000);
+      }
+    };
+
+    void triggerPrint();
   };
 
   const closePdfPreviewModal = () => {
@@ -2876,7 +2972,16 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
                   ទម្រង់សន្លឹកផ្តេក A4 (Landscape)
                 </p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={pdfPreviewModal.loading || pdfPreviewModal.pageDataUrls.length === 0}
+                  onClick={handlePrintScoreSheetPdf}
+                  className="h-9 px-3 sm:px-3.5 rounded-xl border border-slate-500/80 bg-transparent hover:bg-white/10 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>បោះពុម្ព</span>
+                </button>
                 {pdfPreviewModal.blob && !pdfPreviewModal.loading && (
                   <button
                     type="button"
