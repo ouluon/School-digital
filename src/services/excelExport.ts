@@ -37,7 +37,11 @@ import {
   computeStudentAttendanceSummary,
   getMonthCalendarDays,
 } from '../utils/calculations';
-import { formatKhmerOfficialDate, toKhmerDigits } from '../utils/khmerCalendar';
+import {
+  formatKhmerOfficialDate,
+  getShortSchoolLocationName,
+  toKhmerDigits,
+} from '../utils/khmerCalendar';
 import {
   fetchCambodiaHolidays,
   getHolidaysInMonth,
@@ -489,8 +493,9 @@ function appendAttendanceWorksheet(
   );
   const pad2Stat = (n: number) => String(n).padStart(2, '0');
   const khmerDate = formatKhmerOfficialDate(new Date());
-  const locationSolarLine = settings.schoolName?.trim()
-    ? `${settings.schoolName.trim()} ,${khmerDate.solarLine}`
+  const shortSchoolName = getShortSchoolLocationName(settings.schoolName);
+  const locationSolarLine = shortSchoolName
+    ? `${shortSchoolName} ,${khmerDate.solarLine}`
     : khmerDate.solarLine;
 
   const gapRow1 = summaryRowIdx + 1;

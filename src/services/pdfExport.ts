@@ -32,7 +32,11 @@ import {
   computeStudentAttendanceSummary,
   getMonthCalendarDays,
 } from '../utils/calculations';
-import { formatKhmerOfficialDate, toKhmerDigits } from '../utils/khmerCalendar';
+import {
+  formatKhmerOfficialDate,
+  getShortSchoolLocationName,
+  toKhmerDigits,
+} from '../utils/khmerCalendar';
 import {
   fetchCambodiaHolidays,
   getHolidaysInMonth,
@@ -115,8 +119,9 @@ function buildAttendanceReportHtml(
     holidayDays
   );
   const khmerDate = formatKhmerOfficialDate(new Date());
-  const locationSolarLine = settings.schoolName?.trim()
-    ? `${settings.schoolName.trim()} ,${khmerDate.solarLine}`
+  const shortSchoolName = getShortSchoolLocationName(settings.schoolName);
+  const locationSolarLine = shortSchoolName
+    ? `${shortSchoolName} ,${khmerDate.solarLine}`
     : khmerDate.solarLine;
 
   const dayHeadersHtml = days
@@ -483,8 +488,8 @@ function buildMonthlyReportHtml(
         <div style="text-align:center;min-width:260px;font-size:11px;">
           <div style="font-style:italic;">${escapeHtml(khmerDate.lunarLine)}</div>
           <div style="font-style:italic;margin-top:2px;">${escapeHtml(
-            settings.schoolName?.trim()
-              ? `${settings.schoolName.trim()} ,${khmerDate.solarLine}`
+            getShortSchoolLocationName(settings.schoolName)
+              ? `${getShortSchoolLocationName(settings.schoolName)} ,${khmerDate.solarLine}`
               : khmerDate.solarLine
           )}</div>
           <div style="font-weight:700;margin-top:4px;">គ្រូបន្ទុកថ្នាក់</div>
@@ -854,8 +859,8 @@ function buildSemesterReportHtml(
         <div style="text-align:center;min-width:260px;font-size:11px;">
           <div style="font-style:italic;">${escapeHtml(khmerDate.lunarLine)}</div>
           <div style="font-style:italic;margin-top:2px;">${escapeHtml(
-            settings.schoolName?.trim()
-              ? `${settings.schoolName.trim()} ,${khmerDate.solarLine}`
+            getShortSchoolLocationName(settings.schoolName)
+              ? `${getShortSchoolLocationName(settings.schoolName)} ,${khmerDate.solarLine}`
               : khmerDate.solarLine
           )}</div>
           <div style="font-weight:700;margin-top:4px;">គ្រូបន្ទុកថ្នាក់</div>

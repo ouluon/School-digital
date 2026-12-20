@@ -35,7 +35,11 @@ import {
   computeSemesterResults,
   getCalendarYearForAcademicMonth,
 } from '../utils/calculations';
-import { formatKhmerOfficialDate, toKhmerDigits } from '../utils/khmerCalendar';
+import {
+  formatKhmerOfficialDate,
+  getShortSchoolLocationName,
+  toKhmerDigits,
+} from '../utils/khmerCalendar';
 import { PdfMarginsMm, renderCustomHtmlPdfPreview } from '../services/pdfExport';
 import {
   isIosDevice,
@@ -493,8 +497,9 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
   const baseTeacherName = teacherDisplayName?.trim() || settings.teacherName?.trim() || '';
 
   const khmerOfficialDate = useMemo(() => formatKhmerOfficialDate(new Date()), []);
-  const defaultSolarLine = settings.schoolName?.trim()
-    ? `${settings.schoolName.trim()}, ${khmerOfficialDate.solarLine}`
+  const shortSchoolName = getShortSchoolLocationName(settings.schoolName);
+  const defaultSolarLine = shortSchoolName
+    ? `${shortSchoolName}, ${khmerOfficialDate.solarLine}`
     : khmerOfficialDate.solarLine;
 
   const selectedMonthLabel =
@@ -522,7 +527,8 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
   const resolvedSchoolLine = docConfig.customSchoolLine.trim() || defaultSchoolLine;
   const resolvedClassLine = docConfig.customClassLine.trim() || defaultClassLabel;
   const resolvedLunarDate = docConfig.customLunarDate.trim() || khmerOfficialDate.lunarLine;
-  const resolvedSolarDate = docConfig.customSolarDate.trim() || defaultSolarLine;
+  const resolvedSolarDate =
+    getShortSchoolLocationName(docConfig.customSolarDate) || defaultSolarLine;
   const resolvedDirectorLine1 = docConfig.directorLine1.trim() || 'បានឃើញ និងឯកភាព';
   const resolvedDirectorTitle = docConfig.directorTitle.trim() || 'នាយកសាលា';
   const resolvedDirectorName = docConfig.directorName.trim();

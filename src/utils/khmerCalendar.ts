@@ -248,3 +248,32 @@ export function isKhmerBuddhistHolyDay(date: Date): boolean {
   }
   return false;
 }
+
+/**
+ * Strips leading school-type prefixes (e.g. "សាលាបឋមសិក្សា", "សាលាឧបសម្ព័ន្ធ")
+ * for official report signature date lines, keeping only the short school/place name.
+ * Examples:
+ *  - "សាលាបឋមសិក្សាស៊ុង១" -> "ស៊ុង១"
+ *  - "សាលាឧបសម្ព័ន្ធអភិវឌ្ឍន៍ឆករកា" -> "អភិវឌ្ឍន៍ឆករកា"
+ */
+export function getShortSchoolLocationName(schoolName?: string): string {
+  const cleaned = (schoolName || '')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .trim();
+  if (!cleaned) return '';
+
+  let stripped = cleaned
+    .replace(/^(?:សាលាបឋមសិក្សា\s*)?(?:សាលាឧបសម្ព័ន្ធ|ឧបសម្ព័ន្ធ)?\s*/, '')
+    .replace(/^សាលាបឋមសិក្សា\s*/, '')
+    .trim();
+
+  if (stripped !== cleaned) {
+    stripped = stripped.replace(/^[,،]\s*/, '').trim();
+  }
+
+  if (!stripped || /^[.\s…\-–—]+$/.test(stripped)) {
+    return '';
+  }
+  return stripped;
+}
+

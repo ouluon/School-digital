@@ -54,6 +54,7 @@ import {
 } from '../utils/calculations';
 import {
   formatKhmerOfficialDate,
+  getShortSchoolLocationName,
   isKhmerBuddhistHolyDay,
   toKhmerDigits,
 } from '../utils/khmerCalendar';
@@ -580,8 +581,9 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
     [nowDateObj]
   );
   const pad2Stat = (n: number) => String(n).padStart(2, '0');
-  const locationSolarLine = settings.schoolName?.trim()
-    ? `${settings.schoolName.trim()} ,${officialFooterDate.solarLine}`
+  const shortSchoolName = getShortSchoolLocationName(settings.schoolName);
+  const locationSolarLine = shortSchoolName
+    ? `${shortSchoolName} ,${officialFooterDate.solarLine}`
     : officialFooterDate.solarLine;
 
   const maleStudentsCount = useMemo(
