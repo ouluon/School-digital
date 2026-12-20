@@ -385,10 +385,10 @@ function buildVerticalHeaderHtml(
 }
 
 function buildCurlyBraceSvg(heightPx: number): string {
-  const h = Math.max(80, heightPx);
+  const h = Math.max(76, heightPx);
   const mid = h / 2;
   return `<svg width="14" height="${h}" viewBox="0 0 14 ${h}" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block;flex-shrink:0;">
-    <path d="M12 2 C7 2, 7 8, 7 16 L7 ${mid - 8} C7 ${mid - 3}, 5 ${mid}, 2 ${mid} C5 ${mid}, 7 ${mid + 3}, 7 ${mid + 8} L7 ${h - 16} C7 ${h - 8}, 7 ${h - 2}, 12 ${h - 2}" stroke="#0f172a" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <path d="M12 2 C7 2, 7 8, 7 15 L7 ${mid - 7} C7 ${mid - 2.5}, 4.5 ${mid}, 2 ${mid} C4.5 ${mid}, 7 ${mid + 2.5}, 7 ${mid + 7} L7 ${h - 15} C7 ${h - 8}, 7 ${h - 2}, 12 ${h - 2}" stroke="#0f172a" stroke-width="1.25" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>`;
 }
 
@@ -969,31 +969,40 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
       `;
     }
 
+    const braceHeight = Math.max(76, Math.round(docConfig.footerFontSize * 8.5 + 4));
     const distributionHtml = docConfig.showDistribution
-      ? `<div style="display:flex;align-items:center;gap:8px;font-size:${docConfig.footerFontSize}px;line-height:1.7;">
-          <div style="font-weight:700;white-space:nowrap;">សរុបសិស្សបានមធ្យមភាគ</div>
-          ${buildCurlyBraceSvg(Math.round(docConfig.footerFontSize * 8.2))}
-          <div style="display:flex;flex-direction:column;gap:1px;">
-            ${activeDistribution
-              .map(
-                (b) => `<div style="display:flex;align-items:center;gap:10px;white-space:nowrap;">
-                  <span style="min-width:84px;display:inline-block;">${escapeHtml(b.label)}</span>
-                  <span>មាន</span>
-                  <span style="min-width:18px;text-align:right;display:inline-block;">${b.count}</span>
-                  <span>នាក់</span>
-                  <span>ស្រី</span>
-                  <span style="min-width:18px;text-align:right;display:inline-block;">${b.femaleCount}</span>
-                  <span>នាក់</span>
-                  <span style="min-width:34px;text-align:right;display:inline-block;">${b.percent}%</span>
-                </div>`
-              )
-              .join('')}
+      ? `<div data-pdf-distribution="1" style="display:table;border-collapse:collapse;font-size:${docConfig.footerFontSize}px;line-height:1.7;">
+          <div style="display:table-cell;vertical-align:middle;padding-right:8px;font-weight:700;white-space:nowrap;">
+            <span data-pdf-dist-label-inner="1" style="display:inline-block;line-height:1.4;">សរុបសិស្សបានមធ្យមភាគ</span>
+          </div>
+          <div style="display:table-cell;vertical-align:middle;padding-right:8px;width:22px;">
+            <div data-pdf-brace="1" data-height="${braceHeight}" style="width:14px;height:${braceHeight}px;line-height:0;font-size:0;">
+              ${buildCurlyBraceSvg(braceHeight)}
+            </div>
+          </div>
+          <div data-pdf-dist-rows="1" style="display:table-cell;vertical-align:middle;">
+            <div data-pdf-dist-rows-inner="1" style="display:flex;flex-direction:column;gap:1px;">
+              ${activeDistribution
+                .map(
+                  (b) => `<div style="display:flex;align-items:center;gap:10px;white-space:nowrap;">
+                    <span style="min-width:84px;display:inline-block;">${escapeHtml(b.label)}</span>
+                    <span>មាន</span>
+                    <span style="min-width:18px;text-align:right;display:inline-block;">${b.count}</span>
+                    <span>នាក់</span>
+                    <span>ស្រី</span>
+                    <span style="min-width:18px;text-align:right;display:inline-block;">${b.femaleCount}</span>
+                    <span>នាក់</span>
+                    <span style="min-width:34px;text-align:right;display:inline-block;">${b.percent}%</span>
+                  </div>`
+                )
+                .join('')}
+            </div>
           </div>
         </div>`
       : '<div></div>';
 
     const directorHtml = docConfig.showDirectorBlock
-      ? `<div style="text-align:center;min-width:200px;padding-top:16px;padding-bottom:6px;">
+      ? `<div style="text-align:center;min-width:200px;padding-top:8px;padding-bottom:6px;">
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${Math.max(10, docConfig.footerFontSize - 0.5)}px;line-height:1.65;">${escapeHtml(resolvedDirectorLine1)}</div>
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${Math.max(10, docConfig.footerFontSize - 0.5)}px;line-height:1.65;margin-top:3px;">${escapeHtml(resolvedDirectorTitle)}</div>
           ${
@@ -1047,7 +1056,7 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
           </div>
         </div>
 
-        <div class="pdf-keep-together" style="display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-top:16px;padding:0 18px 10px 18px;">
+        <div class="pdf-keep-together" style="display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-top:6px;padding:0 18px 8px 18px;">
           ${directorHtml}
           <div style="text-align:center;min-width:260px;padding-bottom:6px;">
             <div style="font-size:${docConfig.footerFontSize}px;line-height:1.65;">${escapeHtml(resolvedLunarDate)}</div>
@@ -2125,9 +2134,9 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
       </div>
 
       {/* 3-Column Footer: Director | Teacher & Dates | Score Distribution */}
-      <div className="flex items-start justify-between gap-5 mt-4 px-5 pb-2">
+      <div className="flex items-start justify-between gap-5 mt-1.5 px-5 pb-2">
         {docConfig.showDirectorBlock ? (
-          <div className="text-center min-w-[200px] pt-4 pb-1.5">
+          <div className="text-center min-w-[200px] pt-2 pb-1.5">
             <div
               style={{ fontSize: `${Math.max(10, docConfig.footerFontSize - 0.5)}px` }}
               className="font-['Moul','Hanuman',serif] font-normal leading-relaxed"
@@ -2200,22 +2209,23 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
             <div className="font-bold whitespace-nowrap">សរុបសិស្សបានមធ្យមភាគ</div>
             <svg
               width="14"
-              height={Math.round(docConfig.footerFontSize * 8.2)}
-              viewBox={`0 0 14 ${Math.round(docConfig.footerFontSize * 8.2)}`}
+              height={Math.max(76, Math.round(docConfig.footerFontSize * 8.5 + 4))}
+              viewBox={`0 0 14 ${Math.max(76, Math.round(docConfig.footerFontSize * 8.5 + 4))}`}
               fill="none"
               className="shrink-0"
               aria-hidden="true"
             >
               {(() => {
-                const h = Math.max(80, Math.round(docConfig.footerFontSize * 8.2));
+                const h = Math.max(76, Math.round(docConfig.footerFontSize * 8.5 + 4));
                 const mid = h / 2;
                 return (
                   <path
-                    d={`M12 2 C7 2, 7 8, 7 16 L7 ${mid - 8} C7 ${mid - 3}, 5 ${mid}, 2 ${mid} C5 ${mid}, 7 ${mid + 3}, 7 ${mid + 8} L7 ${h - 16} C7 ${h - 8}, 7 ${h - 2}, 12 ${h - 2}`}
+                    d={`M12 2 C7 2, 7 8, 7 15 L7 ${mid - 7} C7 ${mid - 2.5}, 4.5 ${mid}, 2 ${mid} C4.5 ${mid}, 7 ${mid + 2.5}, 7 ${mid + 7} L7 ${h - 15} C7 ${h - 8}, 7 ${h - 2}, 12 ${h - 2}`}
                     stroke="#0f172a"
-                    strokeWidth="1.2"
+                    strokeWidth="1.25"
                     fill="none"
                     strokeLinecap="round"
+                    strokeLinejoin="round"
                   />
                 );
               })()}

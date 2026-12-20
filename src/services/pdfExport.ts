@@ -1147,9 +1147,75 @@ async function renderHtmlToPdfWithPages(
       node.appendChild(canvas);
     });
 
+    // Rasterize curly brace in score-distribution summary to crisp canvas and apply matching Khmer
+    // baseline alignment to both the label and the 5 rows so the tip points dead-center at the text.
+    const win = iframeDoc.defaultView;
+    const distNodes = rootEl.querySelectorAll<HTMLElement>('[data-pdf-distribution="1"]');
+    distNodes.forEach((distEl) => {
+      const cs = win ? win.getComputedStyle(distEl) : null;
+      const fontSize = cs ? parseFloat(cs.fontSize) || 11 : 11;
+      const offsetPx = -(fontSize * 0.42);
+
+      const labelInner = distEl.querySelector<HTMLElement>('[data-pdf-dist-label-inner="1"]');
+      const rowsInner = distEl.querySelector<HTMLElement>('[data-pdf-dist-rows-inner="1"]');
+      const rowsCell = distEl.querySelector<HTMLElement>('[data-pdf-dist-rows="1"]');
+      const braceNode = distEl.querySelector<HTMLElement>('[data-pdf-brace="1"]');
+
+      const measuredRowsH = rowsInner
+        ? rowsInner.getBoundingClientRect().height
+        : rowsCell
+        ? rowsCell.getBoundingClientRect().height
+        : 0;
+      const fallbackH = braceNode ? parseFloat(braceNode.dataset.height || '90') || 90 : 90;
+      const braceH = Math.max(72, Math.round(measuredRowsH > 40 ? measuredRowsH - 4 : fallbackH));
+      const braceW = 14;
+
+      if (braceNode) {
+        const dpr = Math.max(2, captureScale);
+        const canvas = iframeDoc.createElement('canvas');
+        canvas.width = Math.round(braceW * dpr);
+        canvas.height = Math.round(braceH * dpr);
+        canvas.style.width = `${braceW}px`;
+        canvas.style.height = `${braceH}px`;
+        canvas.style.display = 'block';
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.scale(dpr, dpr);
+          const mid = braceH / 2;
+          ctx.beginPath();
+          ctx.moveTo(12, 2);
+          ctx.bezierCurveTo(7, 2, 7, 8, 7, 15);
+          ctx.lineTo(7, mid - 7);
+          ctx.bezierCurveTo(7, mid - 2.5, 4.5, mid, 2, mid);
+          ctx.bezierCurveTo(4.5, mid, 7, mid + 2.5, 7, mid + 7);
+          ctx.lineTo(7, braceH - 15);
+          ctx.bezierCurveTo(7, braceH - 8, 7, braceH - 2, 12, braceH - 2);
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.25;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        }
+        braceNode.innerHTML = '';
+        braceNode.style.width = `${braceW}px`;
+        braceNode.style.height = `${braceH}px`;
+        braceNode.style.lineHeight = '0';
+        braceNode.style.fontSize = '0';
+        braceNode.appendChild(canvas);
+      }
+
+      if (labelInner) {
+        labelInner.style.position = 'relative';
+        labelInner.style.top = `${offsetPx.toFixed(2)}px`;
+      }
+      if (rowsInner) {
+        rowsInner.style.position = 'relative';
+        rowsInner.style.top = `${offsetPx.toFixed(2)}px`;
+      }
+    });
+
     // Apply consistent, padY-independent Khmer Middle Align to all horizontal table cells
     // so html2canvas never drops student names, gender, scores, or headers onto the bottom border
-    const win = iframeDoc.defaultView;
     const tableCells = rootEl.querySelectorAll<HTMLElement>('th, td');
     tableCells.forEach((cell) => {
       if (
