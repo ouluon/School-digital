@@ -343,15 +343,16 @@ const VerticalHeaderText: React.FC<{
   colorClass?: string;
 }> = ({ label, heightPx, fontSizePx, bold = false, colorClass = '' }) => {
   return (
-    <div style={{ height: `${heightPx}px` }} className="relative w-full">
+    <div
+      style={{ height: `${heightPx}px` }}
+      className="w-full flex items-center justify-center overflow-hidden"
+    >
       <span
         style={{
-          position: 'absolute',
-          left: '50%',
-          top: '50%',
-          transform: 'translate(-50%, -50%) rotate(-90deg)',
+          transform: 'rotate(-90deg)',
           transformOrigin: 'center center',
           width: `${Math.max(46, heightPx - 6)}px`,
+          flexShrink: 0,
           fontSize: `${fontSizePx}px`,
           lineHeight: 1.25,
           textAlign: 'center',
@@ -372,8 +373,11 @@ function buildVerticalHeaderHtml(
   extraStyle = ''
 ): string {
   const innerWidth = Math.max(46, heightPx - 6);
-  return `<div style="position:relative;width:100%;height:${heightPx}px;">
-    <span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-90deg);transform-origin:center center;width:${innerWidth}px;font-size:${fontSizePx}px;line-height:1.25;text-align:center;display:inline-block;${extraStyle}">${escapeHtml(
+  const weight = /font-weight\s*:\s*700|bold/i.test(extraStyle) ? '700' : '400';
+  const colorMatch = extraStyle.match(/color\s*:\s*([^;]+)/i);
+  const color = colorMatch ? colorMatch[1].trim() : '#0f172a';
+  return `<div data-pdf-vertical="1" data-label="${escapeHtml(label)}" data-font-size="${fontSizePx}" data-font-weight="${weight}" data-color="${escapeHtml(color)}" style="width:100%;height:${heightPx}px;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+    <span style="transform:rotate(-90deg);transform-origin:center center;width:${innerWidth}px;flex-shrink:0;font-size:${fontSizePx}px;line-height:1.25;text-align:center;display:inline-block;${extraStyle}">${escapeHtml(
     label
   )}</span>
   </div>`;
@@ -668,6 +672,11 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
   const vhPx = docConfig.headerHeightPx;
 
   const buildExportHtml = (): string => {
+    const wrapThText = (label: string, sizePx: number, isMoul = false) => {
+      const offset = -(Math.min(4.2, sizePx * (isMoul ? 0.3 : 0.36)));
+      return `<div style="position:relative;top:${offset.toFixed(2)}px;line-height:1.35;">${label}</div>`;
+    };
+
     const thCell = (content: string, extraStyle = '') =>
       `<th style="border:1px solid #1e293b;background:${headerBgHex};padding:3px 2px;text-align:center;vertical-align:middle;font-size:${thFontPx}px;line-height:1.25;${extraStyle}">${content}</th>`;
 
@@ -718,10 +727,10 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
               'vertical-align:middle;'
             ).replace('<th ', '<th rowspan="2" ');
           }
-          return thCell(escapeHtml(grp.label), `font-size:${groupFontPx}px;font-weight:700;padding:4px 2px;`).replace(
-            '<th ',
-            `<th colspan="${grp.subjects.length}" `
-          );
+          return thCell(
+            wrapThText(escapeHtml(grp.label), groupFontPx),
+            `font-size:${groupFontPx}px;font-weight:700;padding:5px 2px;`
+          ).replace('<th ', `<th colspan="${grp.subjects.length}" `);
         })
         .join('');
 
@@ -765,10 +774,10 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
           <thead>
             <tr>
               <th rowspan="2" style="border:1px solid #1e293b;background:${headerBgHex};padding:2px;text-align:center;vertical-align:middle;">${buildVerticalHeaderHtml('លេខរៀង', vhPx + 24, thFontPx, 'font-weight:700;')}</th>
-              <th rowspan="2" style="border:1px solid #1e293b;background:${headerBgHex};padding:4px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">គោត្តនាម និងនាម</th>
-              <th rowspan="2" style="border:1px solid #1e293b;background:${headerBgHex};padding:2px;text-align:center;vertical-align:middle;font-size:${thFontPx}px;font-weight:700;">ភេទ</th>
+              <th rowspan="2" style="border:1px solid #1e293b;background:${headerBgHex};padding:4px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">${wrapThText('គោត្តនាម និងនាម', groupFontPx)}</th>
+              <th rowspan="2" style="border:1px solid #1e293b;background:${headerBgHex};padding:2px;text-align:center;vertical-align:middle;font-size:${thFontPx}px;font-weight:700;">${wrapThText('ភេទ', thFontPx)}</th>
               ${row1Groups}
-              <th colspan="4" style="border:1px solid #1e293b;background:${headerBgHex};padding:4px 2px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">លទ្ធផលប្រចាំខែ</th>
+              <th colspan="4" style="border:1px solid #1e293b;background:${headerBgHex};padding:5px 2px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">${wrapThText('លទ្ធផលប្រចាំខែ', groupFontPx)}</th>
               <th rowspan="2" style="border:1px solid #1e293b;background:${headerBgHex};padding:2px;text-align:center;vertical-align:middle;">${buildVerticalHeaderHtml('សេចក្តីផ្សេងៗ', vhPx + 24, thFontPx, 'font-weight:700;')}</th>
             </tr>
             <tr>
@@ -842,15 +851,15 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
           <thead>
             <tr>
               <th rowspan="3" style="border:1px solid #1e293b;background:${headerBgHex};padding:2px;text-align:center;vertical-align:middle;">${buildVerticalHeaderHtml('លេខរៀង', vhPx + 42, thFontPx, 'font-weight:700;')}</th>
-              <th rowspan="3" style="border:1px solid #1e293b;background:${headerBgHex};padding:4px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">គោត្តនាម និងនាម</th>
-              <th rowspan="3" style="border:1px solid #1e293b;background:${headerBgHex};padding:2px;text-align:center;vertical-align:middle;font-size:${thFontPx}px;font-weight:700;">ភេទ</th>
-              <th colspan="${semSpan}" style="border:1px solid #1e293b;background:${headerBgHex};padding:4px;text-align:center;vertical-align:middle;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${Math.max(10, groupFontPx)}px;">ឆមាសទី១</th>
+              <th rowspan="3" style="border:1px solid #1e293b;background:${headerBgHex};padding:4px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">${wrapThText('គោត្តនាម និងនាម', groupFontPx)}</th>
+              <th rowspan="3" style="border:1px solid #1e293b;background:${headerBgHex};padding:2px;text-align:center;vertical-align:middle;font-size:${thFontPx}px;font-weight:700;">${wrapThText('ភេទ', thFontPx)}</th>
+              <th colspan="${semSpan}" style="border:1px solid #1e293b;background:${headerBgHex};padding:5px 4px;text-align:center;vertical-align:middle;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${Math.max(10, groupFontPx)}px;">${wrapThText('ឆមាសទី១', Math.max(10, groupFontPx), true)}</th>
               <th rowspan="3" style="border:1px solid #1e293b;background:${headerBgHex};padding:2px;text-align:center;vertical-align:middle;">${buildVerticalHeaderHtml('សេចក្តីផ្សេងៗ', vhPx + 42, thFontPx, 'font-weight:700;')}</th>
             </tr>
             <tr>
-              <th colspan="${semesterExamSubjects.length}" style="border:1px solid #1e293b;background:${headerBgHex};padding:4px 2px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">ពិន្ទុប្រឡងឆមាស</th>
-              <th colspan="5" style="border:1px solid #1e293b;background:${headerBgHex};padding:4px 2px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">លទ្ធផលប្រចាំឆមាស</th>
-              <th colspan="${DOMAIN_GRADES.length}" style="border:1px solid #1e293b;background:${headerBgHex};padding:4px 2px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">និទ្ទេសតាមផ្នែក</th>
+              <th colspan="${semesterExamSubjects.length}" style="border:1px solid #1e293b;background:${headerBgHex};padding:5px 2px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">${wrapThText('ពិន្ទុប្រឡងឆមាស', groupFontPx)}</th>
+              <th colspan="5" style="border:1px solid #1e293b;background:${headerBgHex};padding:5px 2px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">${wrapThText('លទ្ធផលប្រចាំឆមាស', groupFontPx)}</th>
+              <th colspan="${DOMAIN_GRADES.length}" style="border:1px solid #1e293b;background:${headerBgHex};padding:5px 2px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">${wrapThText('និទ្ទេសតាមផ្នែក', groupFontPx)}</th>
             </tr>
             <tr>
               ${examLeaf}
@@ -942,16 +951,16 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
           <thead>
             <tr>
               <th rowspan="3" style="border:1px solid #1e293b;background:${headerBgHex};padding:2px;text-align:center;vertical-align:middle;">${buildVerticalHeaderHtml('លេខរៀង', vhPx + 42, thFontPx, 'font-weight:700;')}</th>
-              <th rowspan="3" style="border:1px solid #1e293b;background:${headerBgHex};padding:4px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">គោត្តនាម និងនាម</th>
-              <th rowspan="3" style="border:1px solid #1e293b;background:${headerBgHex};padding:2px;text-align:center;vertical-align:middle;font-size:${thFontPx}px;font-weight:700;">ភេទ</th>
-              <th colspan="${semSpan}" style="border:1px solid #1e293b;background:${headerBgHex};padding:4px;text-align:center;vertical-align:middle;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${Math.max(10, groupFontPx)}px;">ឆមាសទី២</th>
-              <th colspan="${annualSpan}" style="border:1px solid #1e293b;background:${headerBgHex};padding:4px;text-align:center;vertical-align:middle;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${Math.max(10, groupFontPx)}px;">ប្រចាំឆ្នាំ</th>
+              <th rowspan="3" style="border:1px solid #1e293b;background:${headerBgHex};padding:4px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">${wrapThText('គោត្តនាម និងនាម', groupFontPx)}</th>
+              <th rowspan="3" style="border:1px solid #1e293b;background:${headerBgHex};padding:2px;text-align:center;vertical-align:middle;font-size:${thFontPx}px;font-weight:700;">${wrapThText('ភេទ', thFontPx)}</th>
+              <th colspan="${semSpan}" style="border:1px solid #1e293b;background:${headerBgHex};padding:5px 4px;text-align:center;vertical-align:middle;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${Math.max(10, groupFontPx)}px;">${wrapThText('ឆមាសទី២', Math.max(10, groupFontPx), true)}</th>
+              <th colspan="${annualSpan}" style="border:1px solid #1e293b;background:${headerBgHex};padding:5px 4px;text-align:center;vertical-align:middle;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${Math.max(10, groupFontPx)}px;">${wrapThText('ប្រចាំឆ្នាំ', Math.max(10, groupFontPx), true)}</th>
               <th rowspan="3" style="border:1px solid #1e293b;background:${headerBgHex};padding:2px;text-align:center;vertical-align:middle;">${buildVerticalHeaderHtml('សេចក្តីផ្សេងៗ', vhPx + 42, thFontPx, 'font-weight:700;')}</th>
             </tr>
             <tr>
-              <th colspan="${semesterExamSubjects.length}" style="border:1px solid #1e293b;background:${headerBgHex};padding:4px 2px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">ពិន្ទុប្រឡងឆមាស</th>
-              <th colspan="5" style="border:1px solid #1e293b;background:${headerBgHex};padding:4px 2px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">លទ្ធផលប្រចាំឆមាស</th>
-              <th colspan="${DOMAIN_GRADES.length}" style="border:1px solid #1e293b;background:${headerBgHex};padding:4px 2px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">និទ្ទេសតាមផ្នែក</th>
+              <th colspan="${semesterExamSubjects.length}" style="border:1px solid #1e293b;background:${headerBgHex};padding:5px 2px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">${wrapThText('ពិន្ទុប្រឡងឆមាស', groupFontPx)}</th>
+              <th colspan="5" style="border:1px solid #1e293b;background:${headerBgHex};padding:5px 2px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">${wrapThText('លទ្ធផលប្រចាំឆមាស', groupFontPx)}</th>
+              <th colspan="${DOMAIN_GRADES.length}" style="border:1px solid #1e293b;background:${headerBgHex};padding:5px 2px;text-align:center;vertical-align:middle;font-size:${groupFontPx}px;font-weight:700;">${wrapThText('និទ្ទេសតាមផ្នែក', groupFontPx)}</th>
               <th rowspan="2" style="border:1px solid #1e293b;background:${headerBgHex};padding:2px;text-align:center;vertical-align:middle;">${buildVerticalHeaderHtml('មធ្យមភាគ', vhPx + 22, thFontPx, 'font-weight:700;')}</th>
               <th rowspan="2" style="border:1px solid #1e293b;background:${headerBgHex};padding:2px;text-align:center;vertical-align:middle;">${buildVerticalHeaderHtml('ចំណាត់ថ្នាក់', vhPx + 22, thFontPx, 'font-weight:700;')}</th>
               <th rowspan="2" style="border:1px solid #1e293b;background:${headerBgHex};padding:2px;text-align:center;vertical-align:middle;">${buildVerticalHeaderHtml('និទ្ទេស', vhPx + 22, thFontPx, 'font-weight:700;')}</th>
@@ -1009,38 +1018,38 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
 
     return `
       <div style="background:#ffffff;color:#0f172a;padding:6px 6px 28px 6px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
-        <div style="text-align:center;margin-bottom:2px;">
-          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14px;line-height:1.6;">ព្រះរាជាណាចក្រកម្ពុជា</div>
-          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13px;line-height:1.6;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-          <div style="font-size:10px;color:#334155;letter-spacing:1px;">──────── ❖ ────────</div>
+        <div style="text-align:center;margin-bottom:4px;">
+          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+          <div style="font-size:10px;color:#334155;letter-spacing:1px;line-height:1.3;">──────── ❖ ────────</div>
         </div>
 
-        <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-top:-14px;margin-bottom:8px;">
-          <div style="text-align:left;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:10.5px;line-height:1.8;min-width:250px;">
+        <div style="display:grid;grid-template-columns:270px minmax(0,1fr) 270px;align-items:center;gap:12px;margin-bottom:8px;">
+          <div style="text-align:left;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:10.5px;line-height:1.85;">
             <div>${escapeHtml(resolvedDistrictLine)}</div>
             <div>${escapeHtml(resolvedOfficeLine)}</div>
             <div>${escapeHtml(resolvedSchoolLine)}</div>
           </div>
-          <div style="text-align:center;flex:1;">
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:19px;line-height:1.5;">${escapeHtml(resolvedTitle)}</div>
+          <div style="text-align:center;padding:0 8px;">
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:19px;line-height:1.6;">${escapeHtml(resolvedTitle)}</div>
           </div>
-          <div style="min-width:220px;"></div>
+          <div></div>
         </div>
 
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:6px;padding:0 12px;font-size:11.5px;line-height:1.5;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px;padding:0 10px;font-size:11.5px;line-height:1.65;">
           <div style="display:flex;align-items:center;gap:22px;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;">
-            <span>${escapeHtml(resolvedClassLine)}</span>
+            <span style="display:inline-block;line-height:1.65;">${escapeHtml(resolvedClassLine)}</span>
             ${
               periodType === 'monthly'
-                ? `<span>ប្រចាំខែ ${escapeHtml(selectedMonthLabel)}</span>`
+                ? `<span style="display:inline-block;line-height:1.65;">ប្រចាំខែ ${escapeHtml(selectedMonthLabel)}</span>`
                 : ''
             }
-            <span>ឆ្នាំសិក្សា ${escapeHtml(resolvedAcademicYear)}</span>
+            <span style="display:inline-block;line-height:1.65;">ឆ្នាំសិក្សា ${escapeHtml(resolvedAcademicYear)}</span>
           </div>
           <div style="display:flex;align-items:center;gap:18px;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;">
-            <span>សិស្សសរុប ${escapeHtml(toKhmerDigits(pad2(totalStudents)))} នាក់</span>
-            <span>ប្រុស ${escapeHtml(toKhmerDigits(pad2(maleStudents)))} នាក់</span>
-            <span>ស្រី ${escapeHtml(toKhmerDigits(pad2(femaleStudents)))} នាក់</span>
+            <span style="display:inline-block;line-height:1.65;">សិស្សសរុប ${escapeHtml(toKhmerDigits(pad2(totalStudents)))} នាក់</span>
+            <span style="display:inline-block;line-height:1.65;">ប្រុស ${escapeHtml(toKhmerDigits(pad2(maleStudents)))} នាក់</span>
+            <span style="display:inline-block;line-height:1.65;">ស្រី ${escapeHtml(toKhmerDigits(pad2(femaleStudents)))} នាក់</span>
           </div>
         </div>
 
@@ -1189,42 +1198,54 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
       className="w-[1120px] min-h-[680px] bg-white text-slate-900 shadow-xs border border-slate-200/80 font-['Hanuman','Khmer_OS_Siemreap',sans-serif]"
     >
       {/* Top Motto */}
-      <div className="text-center mb-0.5">
-        <div className="font-['Moul','Hanuman',serif] font-normal text-[14px] leading-relaxed">
+      <div className="text-center mb-1">
+        <div className="font-['Moul','Hanuman',serif] font-normal text-[14px] leading-[1.65]">
           ព្រះរាជាណាចក្រកម្ពុជា
         </div>
-        <div className="font-['Moul','Hanuman',serif] font-normal text-[13px] leading-relaxed">
+        <div className="font-['Moul','Hanuman',serif] font-normal text-[13px] leading-[1.65]">
           ជាតិ សាសនា ព្រះមហាក្សត្រ
         </div>
-        <div className="text-[10px] text-slate-600 tracking-widest">──────── ❖ ────────</div>
+        <div className="text-[10px] text-slate-600 tracking-widest leading-tight">
+          ──────── ❖ ────────
+        </div>
       </div>
 
-      {/* Admin Info + Centered Title */}
-      <div className="flex items-end justify-between gap-4 -mt-3 mb-2">
-        <div className="text-left font-['Moul','Hanuman',serif] font-normal text-[10.5px] leading-[1.8] min-w-[250px]">
+      {/* Admin Info + Dead-Centered Title */}
+      <div className="grid grid-cols-[270px_minmax(0,1fr)_270px] items-center gap-3 mb-2">
+        <div className="text-left font-['Moul','Hanuman',serif] font-normal text-[10.5px] leading-[1.85]">
           <div>{resolvedDistrictLine}</div>
           <div>{resolvedOfficeLine}</div>
           <div>{resolvedSchoolLine}</div>
         </div>
-        <div className="text-center flex-1">
-          <div className="font-['Moul','Hanuman',serif] font-normal text-[19px] leading-snug">
+        <div className="text-center px-2">
+          <div className="font-['Moul','Hanuman',serif] font-normal text-[19px] leading-[1.6]">
             {resolvedTitle}
           </div>
         </div>
-        <div className="min-w-[220px]" />
+        <div />
       </div>
 
       {/* Sub-info Row */}
-      <div className="flex items-center justify-between gap-4 mb-1.5 px-3 text-[11.5px]">
+      <div className="flex items-center justify-between gap-4 mb-2 px-2.5 text-[11.5px] leading-[1.65]">
         <div className="flex items-center gap-5 font-['Moul','Hanuman',serif] font-normal">
-          <span>{resolvedClassLine}</span>
-          {periodType === 'monthly' && <span>ប្រចាំខែ {selectedMonthLabel}</span>}
-          <span>ឆ្នាំសិក្សា {resolvedAcademicYear}</span>
+          <span className="inline-block leading-[1.65]">{resolvedClassLine}</span>
+          {periodType === 'monthly' && (
+            <span className="inline-block leading-[1.65]">ប្រចាំខែ {selectedMonthLabel}</span>
+          )}
+          <span className="inline-block leading-[1.65]">
+            ឆ្នាំសិក្សា {resolvedAcademicYear}
+          </span>
         </div>
         <div className="flex items-center gap-4 font-['Moul','Hanuman',serif] font-normal">
-          <span>សិស្សសរុប {toKhmerDigits(pad2(totalStudents))} នាក់</span>
-          <span>ប្រុស {toKhmerDigits(pad2(maleStudents))} នាក់</span>
-          <span>ស្រី {toKhmerDigits(pad2(femaleStudents))} នាក់</span>
+          <span className="inline-block leading-[1.65]">
+            សិស្សសរុប {toKhmerDigits(pad2(totalStudents))} នាក់
+          </span>
+          <span className="inline-block leading-[1.65]">
+            ប្រុស {toKhmerDigits(pad2(maleStudents))} នាក់
+          </span>
+          <span className="inline-block leading-[1.65]">
+            ស្រី {toKhmerDigits(pad2(femaleStudents))} នាក់
+          </span>
         </div>
       </div>
 

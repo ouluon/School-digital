@@ -1064,6 +1064,89 @@ async function renderHtmlToPdfWithPages(
 
     const preferredScale = contentWidth > 1500 ? 1.6 : 2;
     const captureScale = getSafeCaptureScale(contentWidth, captureHeight, preferredScale);
+
+    // Rasterize vertical rotated Khmer headers to crisp canvases so html2canvas renders them dead-center
+    const verticalNodes = rootEl.querySelectorAll<HTMLElement>('[data-pdf-vertical="1"]');
+    verticalNodes.forEach((node) => {
+      const label = node.getAttribute('data-label') || '';
+      if (!label) return;
+      const fontSize = Number(node.getAttribute('data-font-size')) || 9.5;
+      const fontWeight = node.getAttribute('data-font-weight') || '400';
+      const color = node.getAttribute('data-color') || '#0f172a';
+      const rect = node.getBoundingClientRect();
+      const w = Math.max(12, Math.floor(rect.width));
+      const h = Math.max(30, Math.floor(rect.height));
+      const dpr = Math.min(3, Math.max(2, captureScale));
+
+      const canvas = iframeDoc.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(w * dpr));
+      canvas.height = Math.max(1, Math.round(h * dpr));
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      canvas.style.display = 'block';
+      canvas.style.margin = '0 auto';
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      ctx.scale(dpr, dpr);
+      ctx.translate(w / 2, h / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      let drawFontSize = fontSize;
+      const setFont = (sz: number) => {
+        ctx.font = `${fontWeight} ${sz}px "Hanuman", "Khmer OS Siemreap", sans-serif`;
+      };
+      setFont(drawFontSize);
+
+      const maxTextWidth = Math.max(36, h - 8);
+      // Split carefully on spaces or after hyphens to keep Khmer syllables intact
+      const tokens = label
+        .replace(/-/g, '- ')
+        .split(/\s+/)
+        .map((t) => t.trim())
+        .filter(Boolean);
+
+      const lines: string[] = [];
+      let current = '';
+      for (const tok of tokens) {
+        const sep = current && !current.endsWith('-') ? ' ' : '';
+        const candidate = `${current}${sep}${tok}`;
+        if (!current || ctx.measureText(candidate).width <= maxTextWidth) {
+          current = candidate;
+        } else {
+          lines.push(current);
+          current = tok;
+        }
+      }
+      if (current) lines.push(current);
+
+      // Gently shrink font size only if an unbroken Khmer word is wider than maxTextWidth
+      let maxMeasured = 0;
+      for (const line of lines) {
+        maxMeasured = Math.max(maxMeasured, ctx.measureText(line).width);
+      }
+      if (maxMeasured > maxTextWidth && maxMeasured > 0) {
+        drawFontSize = Math.max(6.5, drawFontSize * (maxTextWidth / maxMeasured));
+        setFont(drawFontSize);
+      }
+
+      const lineHeight = drawFontSize * 1.28;
+      const startY = -((lines.length - 1) * lineHeight) / 2;
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, 0, startY + idx * lineHeight);
+      });
+
+      node.innerHTML = '';
+      node.style.display = 'flex';
+      node.style.alignItems = 'center';
+      node.style.justifyContent = 'center';
+      node.appendChild(canvas);
+    });
+
     fullCanvas = await html2canvas(rootEl, {
       scale: captureScale,
       backgroundColor: '#ffffff',
