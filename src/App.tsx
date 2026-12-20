@@ -4469,6 +4469,7 @@ export default function App() {
             semester1Scores={semesterScoresByTerm['1'] || {}}
             semester2Scores={semesterScoresByTerm['2'] || {}}
             annualScores={semesterScoresByTerm['annual'] || {}}
+            domainGradesByTerm={domainGradesByTerm}
             remarks={remarks}
             teacherDisplayName={userProfile?.displayName || settings.teacherName}
           />

@@ -18,11 +18,13 @@ import {
   Printer,
   RotateCcw,
   SlidersHorizontal,
+  Table2,
   Trophy,
   X,
 } from 'lucide-react';
 import {
   ClassSettings,
+  DomainGradesByTerm,
   KHMER_MONTHS,
   MonthlyScoresByMonth,
   RemarksMap,
@@ -30,6 +32,7 @@ import {
   Student,
   getMonthlyScoresMonthYear,
 } from '../types/gradebook';
+import { ScoreSheetReportView } from './ScoreSheetReportView';
 import { StudentPhotosMap } from '../services/studentPhotos';
 import {
   computeAnnualResults,
@@ -47,7 +50,7 @@ import {
   triggerExcelDownload,
 } from '../services/excelExport';
 
-export type MoreViewMode = 'overview' | 'reports-menu' | 'ranking' | 'honor';
+export type MoreViewMode = 'overview' | 'reports-menu' | 'ranking' | 'honor' | 'score-sheet';
 export type ReportPeriodType = 'monthly' | 'semester1' | 'semester2' | 'annual';
 
 interface MoreTabProps {
@@ -60,6 +63,7 @@ interface MoreTabProps {
   semester1Scores: ScoreMap;
   semester2Scores: ScoreMap;
   annualScores: ScoreMap;
+  domainGradesByTerm?: DomainGradesByTerm;
   remarks: RemarksMap;
   teacherDisplayName?: string;
 }
@@ -418,6 +422,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   semester1Scores,
   semester2Scores,
   annualScores,
+  domainGradesByTerm,
   remarks,
   teacherDisplayName,
 }) => {
@@ -1425,6 +1430,9 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                     <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/20 border border-white/25 text-[11px] sm:text-xs font-semibold text-white whitespace-nowrap">
                       តារាងកិត្តិយស
                     </span>
+                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/20 border border-white/25 text-[11px] sm:text-xs font-semibold text-white whitespace-nowrap">
+                      តារាងស្រង់ពិន្ទុ
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1474,7 +1482,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             ជ្រើសរើសប្រភេទតារាង
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {/* Button 1: តារាងចំណាត់ថ្នាក់ */}
             <button
               type="button"
@@ -1524,6 +1532,31 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 <ChevronRight className="w-4 h-4" />
               </span>
             </button>
+
+            {/* Button 3: តារាងស្រង់ពិន្ទុ */}
+            <button
+              type="button"
+              onClick={() => onChangeViewMode('score-sheet')}
+              className="group w-full rounded-2xl border-2 border-emerald-400/90 dark:border-emerald-500/75 bg-white dark:bg-slate-900 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/25 p-4 sm:p-5 text-left shadow-sm transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-100/90 dark:bg-emerald-950/70 border border-emerald-200/80 dark:border-emerald-800/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <Table2 className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug truncate">
+                    តារាងស្រង់ពិន្ទុ
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                    ប្រចាំខែ ឆមាសទី១ ឆមាសទី២ និងប្រចាំឆ្នាំ
+                  </div>
+                </div>
+              </div>
+
+              <span className="w-9 h-9 rounded-full border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5">
+                <ChevronRight className="w-4 h-4" />
+              </span>
+            </button>
           </div>
         </div>
 
@@ -1533,6 +1566,24 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           <span>ទិន្នន័យគណនាដោយស្វ័យប្រវត្តិពីពិន្ទុដែលបានស្រង់រួច</span>
         </div>
       </div>
+    );
+  }
+
+  // ==================== VIEW 5: OFFICIAL LANDSCAPE SCORE SHEET ("តារាងស្រង់ពិន្ទុ") ====================
+  if (viewMode === 'score-sheet') {
+    return (
+      <ScoreSheetReportView
+        onBack={() => onChangeViewMode('reports-menu')}
+        settings={settings}
+        students={students}
+        monthlyScoresByMonth={monthlyScoresByMonth}
+        semester1Scores={semester1Scores}
+        semester2Scores={semester2Scores}
+        annualScores={annualScores}
+        domainGradesByTerm={domainGradesByTerm}
+        remarks={remarks}
+        teacherDisplayName={teacherDisplayName}
+      />
     );
   }
 
