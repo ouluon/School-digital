@@ -672,37 +672,24 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
   const vhPx = docConfig.headerHeightPx;
 
   const buildExportHtml = (): string => {
-    const wrapThText = (label: string, sizePx: number, isMoul = false) => {
-      const offset = -(Math.min(4.2, sizePx * (isMoul ? 0.3 : 0.36)));
-      return `<div style="position:relative;top:${offset.toFixed(2)}px;line-height:1.35;">${label}</div>`;
-    };
+    const wrapThText = (label: string, _sizePx?: number, _isMoul?: boolean) => label;
 
     const thCell = (content: string, extraStyle = '') =>
-      `<th style="border:1px solid #1e293b;background:${headerBgHex};padding:3px 2px;text-align:center;vertical-align:middle;font-size:${thFontPx}px;line-height:1.25;${extraStyle}">${content}</th>`;
+      `<th style="border:1px solid #1e293b;background:${headerBgHex};padding:3px 2px;text-align:center;vertical-align:middle;font-size:${thFontPx}px;line-height:1.35;${extraStyle}">${content}</th>`;
 
-    const tdCell = (content: string, extraStyle = '') => {
-      const topOffset = -(Math.min(padY + 0.5, tdFontPx * 0.36));
-      return `<td style="border:1px solid #334155;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.3;${extraStyle}"><div style="position:relative;top:${topOffset.toFixed(
-        2
-      )}px;line-height:1.3;">${content}</div></td>`;
-    };
+    const tdCell = (content: string, extraStyle = '') =>
+      `<td style="border:1px solid #334155;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;${extraStyle}">${content}</td>`;
 
-    const nameTdCell = (name: string) => {
-      const topOffset = -(Math.min(padY + 0.5, tdFontPx * 0.36));
-      return `<td style="border:1px solid #334155;padding:${padY}px 5px;text-align:left;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.3;white-space:nowrap;"><div style="position:relative;top:${topOffset.toFixed(
-        2
-      )}px;line-height:1.3;">${escapeHtml(name)}</div></td>`;
-    };
+    const nameTdCell = (name: string) =>
+      `<td style="border:1px solid #334155;padding:${padY}px 5px;text-align:left;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;white-space:nowrap;">${escapeHtml(
+        name
+      )}</td>`;
 
-    const remarkTdCell = (text: string) => {
-      const topOffset = -(Math.min(padY + 0.5, Math.max(8.5, tdFontPx - 1.5) * 0.36));
-      return `<td style="border:1px solid #334155;padding:${padY}px 3px;text-align:left;vertical-align:middle;font-size:${Math.max(
+    const remarkTdCell = (text: string) =>
+      `<td style="border:1px solid #334155;padding:${padY}px 3px;text-align:left;vertical-align:middle;font-size:${Math.max(
         8.5,
         tdFontPx - 1.5
-      )}px;line-height:1.25;overflow-wrap:break-word;"><div style="position:relative;top:${topOffset.toFixed(
-        2
-      )}px;">${escapeHtml(text)}</div></td>`;
-    };
+      )}px;line-height:1.35;overflow-wrap:break-word;">${escapeHtml(text)}</td>`;
 
     let tableInnerHtml = '';
 
@@ -1253,7 +1240,7 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
       <div className="border-2 border-slate-900 p-[2px] bg-white">
         <div className="border border-slate-900">
           {periodType === 'monthly' && (
-            <table className="w-full table-fixed border-collapse">
+            <table className="w-full table-fixed border-collapse leading-[1.35]">
               <colgroup>
                 <col className="w-[30px]" />
                 <col className="w-[125px]" />
@@ -1460,7 +1447,7 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
           )}
 
           {periodType === 'semester1' && (
-            <table className="w-full table-fixed border-collapse">
+            <table className="w-full table-fixed border-collapse leading-[1.35]">
               <colgroup>
                 <col className="w-[28px]" />
                 <col className="w-[128px]" />
@@ -1709,7 +1696,7 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
           )}
 
           {periodType === 'semester2' && (
-            <table className="w-full table-fixed border-collapse">
+            <table className="w-full table-fixed border-collapse leading-[1.35]">
               <colgroup>
                 <col className="w-[26px]" />
                 <col className="w-[118px]" />

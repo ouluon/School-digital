@@ -759,16 +759,16 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
   const buildRankingExportHtml = (): string => {
     const padY = docConfig.rowPaddingY;
-    const thOffset = -(Math.min(padY + 0.5, rankingThFontPx * 0.43));
-    const tdOffset = -(Math.min(padY + 0.5, rankingTdFontPx * 0.42));
-    const remarkOffset = -(Math.min(padY + 0.5, rankingThFontPx * 0.42));
+    const thOffset = -(rankingThFontPx * 0.42);
+    const tdOffset = -(rankingTdFontPx * 0.42);
+    const remarkOffset = -(rankingThFontPx * 0.42);
 
     const wrapTh = (label: string) =>
-      `<div style="position:relative;top:${thOffset.toFixed(2)}px;line-height:1.35;">${label}</div>`;
+      `<div data-pdf-aligned="1" style="position:relative;top:${thOffset.toFixed(2)}px;line-height:1.35;">${label}</div>`;
     const wrapTd = (content: string) =>
-      `<div style="position:relative;top:${tdOffset.toFixed(2)}px;line-height:1.35;overflow-wrap:break-word;word-break:break-word;">${content}</div>`;
+      `<div data-pdf-aligned="1" style="position:relative;top:${tdOffset.toFixed(2)}px;line-height:1.35;overflow-wrap:break-word;word-break:break-word;">${content}</div>`;
     const wrapRemarkTd = (content: string) =>
-      `<div style="position:relative;top:${remarkOffset.toFixed(2)}px;line-height:1.35;overflow-wrap:break-word;word-break:break-word;">${content}</div>`;
+      `<div data-pdf-aligned="1" style="position:relative;top:${remarkOffset.toFixed(2)}px;line-height:1.35;overflow-wrap:break-word;word-break:break-word;">${content}</div>`;
 
     const rankingColGroup = `
       <colgroup>

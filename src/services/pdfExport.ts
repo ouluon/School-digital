@@ -1147,6 +1147,41 @@ async function renderHtmlToPdfWithPages(
       node.appendChild(canvas);
     });
 
+    // Apply consistent, padY-independent Khmer Middle Align to all horizontal table cells
+    // so html2canvas never drops student names, gender, scores, or headers onto the bottom border
+    const win = iframeDoc.defaultView;
+    const tableCells = rootEl.querySelectorAll<HTMLElement>('th, td');
+    tableCells.forEach((cell) => {
+      if (
+        cell.querySelector(
+          '[data-pdf-vertical="1"], [data-pdf-aligned="1"], table, img, svg, canvas'
+        )
+      ) {
+        return;
+      }
+      if (!cell.textContent || !cell.textContent.trim()) {
+        return;
+      }
+      const cs = win ? win.getComputedStyle(cell) : null;
+      const fontSize = cs ? parseFloat(cs.fontSize) || 11 : 11;
+      const fontFamily = cs?.fontFamily || '';
+      const isMoul = /moul|muol/i.test(fontFamily);
+      const offsetPx = -(fontSize * (isMoul ? 0.34 : 0.42));
+
+      const wrapper = iframeDoc.createElement('div');
+      wrapper.setAttribute('data-pdf-aligned', '1');
+      wrapper.style.position = 'relative';
+      wrapper.style.top = `${offsetPx.toFixed(2)}px`;
+      wrapper.style.lineHeight = 'inherit';
+      wrapper.style.textAlign = 'inherit';
+      wrapper.style.overflowWrap = 'inherit';
+      wrapper.style.wordBreak = 'inherit';
+      while (cell.firstChild) {
+        wrapper.appendChild(cell.firstChild);
+      }
+      cell.appendChild(wrapper);
+    });
+
     fullCanvas = await html2canvas(rootEl, {
       scale: captureScale,
       backgroundColor: '#ffffff',
