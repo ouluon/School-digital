@@ -1031,6 +1031,97 @@ async function renderHtmlToPdfWithPages(
       throw new Error('រកមិនឃើញខ្លឹមសារ PDF ទេ។');
     }
 
+    // Normalize bordered data tables to border-collapse: separate with single-edge borders
+    // (top/left on table, right/bottom on cells) so html2canvas renders crisp, thin, non-overlapping
+    // gridlines that are guaranteed to stay 100% aligned with the cloned table cells and text.
+    const preWin = iframeDoc.defaultView;
+    const hasVisibleBorderSide = (styleVal: string, widthVal: string, colorVal: string): boolean => {
+      if (!styleVal || styleVal === 'none' || styleVal === 'hidden') return false;
+      const w = parseFloat(widthVal || '0');
+      if (!(w > 0)) return false;
+      if (!colorVal || colorVal === 'transparent' || /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)/.test(colorVal)) {
+        return false;
+      }
+      return true;
+    };
+
+    const allDataTables = Array.from(rootEl.querySelectorAll<HTMLTableElement>('table'));
+    for (const table of allDataTables) {
+      if (table.closest('[data-pdf-distribution="1"]')) continue;
+      const cells = Array.from(table.querySelectorAll<HTMLElement>('th, td')).filter(
+        (c) => c.closest('table') === table
+      );
+      let borderedCount = 0;
+      for (const cell of cells) {
+        const cs = preWin ? preWin.getComputedStyle(cell) : null;
+        if (!cs) continue;
+        if (
+          hasVisibleBorderSide(cs.borderTopStyle, cs.borderTopWidth, cs.borderTopColor) ||
+          hasVisibleBorderSide(cs.borderRightStyle, cs.borderRightWidth, cs.borderRightColor) ||
+          hasVisibleBorderSide(cs.borderBottomStyle, cs.borderBottomWidth, cs.borderBottomColor) ||
+          hasVisibleBorderSide(cs.borderLeftStyle, cs.borderLeftWidth, cs.borderLeftColor)
+        ) {
+          borderedCount += 1;
+        }
+      }
+      if (borderedCount < 2) continue;
+
+      const thinColor = '#000000';
+      table.style.borderCollapse = 'separate';
+      table.style.borderSpacing = '0';
+      table.style.borderTop = `1px solid ${thinColor}`;
+      table.style.borderLeft = `1px solid ${thinColor}`;
+      table.style.borderRight = '0';
+      table.style.borderBottom = '0';
+
+      // Move any non-transparent <tr> background directly onto its child cells and clear <tr>
+      // background so html2canvas never paints a later row's background over rowspan cell borders.
+      const rows = Array.from(table.querySelectorAll<HTMLTableRowElement>('tr')).filter(
+        (tr) => tr.closest('table') === table
+      );
+      for (const tr of rows) {
+        const rcs = preWin ? preWin.getComputedStyle(tr) : null;
+        const rowBg = rcs?.backgroundColor || '';
+        const hasRowBg =
+          rowBg && rowBg !== 'transparent' && !/rgba\(\s*0,\s*0,\s*0,\s*0\s*\)/.test(rowBg);
+        if (hasRowBg) {
+          const rowCells = Array.from(tr.children).filter(
+            (el): el is HTMLElement => el.tagName === 'TH' || el.tagName === 'TD'
+          );
+          for (const rc of rowCells) {
+            const ccs = preWin ? preWin.getComputedStyle(rc) : null;
+            const cellBg = ccs?.backgroundColor || '';
+            const hasCellBg =
+              cellBg &&
+              cellBg !== 'transparent' &&
+              !/rgba\(\s*0,\s*0,\s*0,\s*0\s*\)/.test(cellBg);
+            if (!hasCellBg) {
+              rc.style.backgroundColor = rowBg;
+            }
+          }
+          tr.style.backgroundColor = 'transparent';
+        }
+      }
+
+      for (const cell of cells) {
+        cell.style.borderTop = '0';
+        cell.style.borderLeft = '0';
+        cell.style.borderRight = `1px solid ${thinColor}`;
+        cell.style.borderBottom = `1px solid ${thinColor}`;
+      }
+    }
+
+    const innerFrameEls = Array.from(rootEl.querySelectorAll<HTMLElement>('[data-pdf-inner-frame="1"]'));
+    for (const frame of innerFrameEls) {
+      // The table's own single-edge outer perimeter serves as the crisp inner border of the double frame
+      frame.style.border = 'none';
+    }
+
+    const outerFrameEls = Array.from(rootEl.querySelectorAll<HTMLElement>('[data-pdf-thin-frame="1"]'));
+    for (const frame of outerFrameEls) {
+      frame.style.border = '1px solid #000000';
+    }
+
     const contentWidth = Math.max(widthPx, Math.ceil(rootEl.scrollWidth));
     if (contentWidth !== widthPx) {
       rootEl.style.width = `${contentWidth}px`;
@@ -1246,6 +1337,99 @@ async function renderHtmlToPdfWithPages(
         rowsInner.style.position = 'relative';
         rowsInner.style.top = `${offsetPx.toFixed(2)}px`;
       }
+    });
+
+    // Rasterize inline fraction formulas ([data-pdf-fraction="1"]) to crisp canvases so the
+    // fraction bar sits dead-center between the two strokes of the "=" sign and the result text.
+    const fractionNodes = rootEl.querySelectorAll<HTMLElement>('[data-pdf-fraction="1"]');
+    fractionNodes.forEach((el) => {
+      const num = el.getAttribute('data-num') || '';
+      const den = el.getAttribute('data-den') || '';
+      const res = el.getAttribute('data-result') || '';
+      const fontSize = Number(el.getAttribute('data-font-size')) || 9.5;
+      const dpr = Math.min(3, Math.max(2, captureScale));
+
+      const measureCanvas = iframeDoc.createElement('canvas');
+      const mctx = measureCanvas.getContext('2d');
+      if (!mctx) return;
+      const normalFont = `400 ${fontSize}px "Hanuman", "Khmer OS Siemreap", sans-serif`;
+      const boldFont = `700 ${Math.min(12, fontSize + 0.5)}px "Hanuman", "Khmer OS Siemreap", sans-serif`;
+
+      mctx.font = normalFont;
+      const numW = mctx.measureText(num).width;
+      const denW = mctx.measureText(den).width;
+      const barW = Math.ceil(Math.max(numW, denW)) + 10;
+
+      mctx.font = boldFont;
+      const resW = res ? Math.ceil(mctx.measureText(res).width) : 0;
+
+      const eqGapLeft = 6;
+      const eqW = 8;
+      const eqGapRight = res ? 6 : 0;
+      const w = Math.ceil(2 + barW + eqGapLeft + eqW + eqGapRight + resW + 2);
+      const h = Math.ceil(Math.max(26, fontSize * 2.8 + 4));
+
+      const canvas = iframeDoc.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(w * dpr));
+      canvas.height = Math.max(1, Math.round(h * dpr));
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      canvas.style.display = 'inline-block';
+      canvas.style.verticalAlign = 'middle';
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.scale(dpr, dpr);
+
+      const barY = Math.round(h / 2) + 0.5;
+      const barStartX = 2;
+      const barEndX = barStartX + barW;
+      const barCenterX = (barStartX + barEndX) / 2;
+
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = normalFont;
+
+      const textOffset = Math.max(6.5, fontSize * 0.72);
+      ctx.fillText(num, barCenterX, barY - textOffset);
+      ctx.fillText(den, barCenterX, barY + textOffset);
+
+      // Crisp horizontal fraction bar aligned strictly with "=" midline
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(barStartX, barY);
+      ctx.lineTo(barEndX, barY);
+      ctx.stroke();
+
+      // Symmetric "=" sign centered directly on barY
+      const eqX1 = barEndX + eqGapLeft;
+      const eqX2 = eqX1 + eqW;
+      const eqHalfGap = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(eqX1, barY - eqHalfGap);
+      ctx.lineTo(eqX2, barY - eqHalfGap);
+      ctx.moveTo(eqX1, barY + eqHalfGap);
+      ctx.lineTo(eqX2, barY + eqHalfGap);
+      ctx.stroke();
+
+      if (res) {
+        ctx.font = boldFont;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(res, eqX2 + eqGapRight, barY);
+      }
+
+      // Match html2canvas's Hanuman glyph baseline offset so barY and "=" sit level with "ភាគរយអវត្តមាន"
+      canvas.style.position = 'relative';
+      canvas.style.top = `${(fontSize * 0.42).toFixed(2)}px`;
+
+      el.innerHTML = '';
+      el.style.display = 'inline-flex';
+      el.style.alignItems = 'center';
+      el.style.lineHeight = '0';
+      el.appendChild(canvas);
     });
 
     // Apply consistent, padY-independent Khmer Middle Align to all horizontal table cells

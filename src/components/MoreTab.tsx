@@ -806,13 +806,13 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     `;
 
     const headerCols = `
-      <th style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('ល.រ')}</th>
-      <th style="border:1px solid #334155;padding:${padY}px 3px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('គោត្តនាម និងនាម')}</th>
-      <th style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('ភេទ')}</th>
-      <th style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('ម.ភាគ')}</th>
-      <th style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('ចំ.ថ្នាក់')}</th>
-      <th style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('និទ្ទេស')}</th>
-      <th style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('ផ្សេងៗ')}</th>
+      <th style="border:1px solid #000000;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('ល.រ')}</th>
+      <th style="border:1px solid #000000;padding:${padY}px 3px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('គោត្តនាម និងនាម')}</th>
+      <th style="border:1px solid #000000;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('ភេទ')}</th>
+      <th style="border:1px solid #000000;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('ម.ភាគ')}</th>
+      <th style="border:1px solid #000000;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('ចំ.ថ្នាក់')}</th>
+      <th style="border:1px solid #000000;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('និទ្ទេស')}</th>
+      <th style="border:1px solid #000000;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingThFontPx}px;font-weight:700;overflow-wrap:break-word;">${wrapTh('ផ្សេងៗ')}</th>
     `;
 
     const buildHalfTable = (
@@ -825,37 +825,37 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         const orderNum = startOrder + i;
         if (!row) {
           return `<tr>
-            <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;">${wrapTd('&nbsp;')}</td>
-            <td style="border:1px solid #334155;padding:${padY}px 3px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
-            <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
-            <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
-            <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
-            <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
-            <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;font-size:${rankingThFontPx}px;"></td>
+            <td style="border:1px solid #000000;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;">${wrapTd('&nbsp;')}</td>
+            <td style="border:1px solid #000000;padding:${padY}px 3px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
+            <td style="border:1px solid #000000;padding:${padY}px 1px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
+            <td style="border:1px solid #000000;padding:${padY}px 1px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
+            <td style="border:1px solid #000000;padding:${padY}px 1px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
+            <td style="border:1px solid #000000;padding:${padY}px 1px;vertical-align:middle;font-size:${rankingTdFontPx}px;"></td>
+            <td style="border:1px solid #000000;padding:${padY}px 2px;vertical-align:middle;font-size:${rankingThFontPx}px;"></td>
           </tr>`;
         }
         const avgColor = row.passed ? '#0f172a' : '#dc2626';
         const gradeColor = row.grade === 'F' ? '#dc2626' : '#0f172a';
         return `<tr>
-          <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;">${wrapTd(
+          <td style="border:1px solid #000000;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;">${wrapTd(
             String(orderNum)
           )}</td>
-          <td style="border:1px solid #334155;padding:${padY}px 3px;vertical-align:middle;text-align:left;font-size:${rankingTdFontPx}px;">${wrapTd(
+          <td style="border:1px solid #000000;padding:${padY}px 3px;vertical-align:middle;text-align:left;font-size:${rankingTdFontPx}px;">${wrapTd(
             escapeHtml(row.student.name)
           )}</td>
-          <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;">${wrapTd(
+          <td style="border:1px solid #000000;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;">${wrapTd(
             escapeHtml(row.student.gender)
           )}</td>
-          <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;color:${avgColor};">${wrapTd(
+          <td style="border:1px solid #000000;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;color:${avgColor};">${wrapTd(
             row.average.toFixed(2)
           )}</td>
-          <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;font-weight:700;color:#dc2626;">${wrapTd(
+          <td style="border:1px solid #000000;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;font-weight:700;color:#dc2626;">${wrapTd(
             String(row.rank)
           )}</td>
-          <td style="border:1px solid #334155;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;font-weight:700;color:${gradeColor};">${wrapTd(
+          <td style="border:1px solid #000000;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;font-weight:700;color:${gradeColor};">${wrapTd(
             escapeHtml(row.grade)
           )}</td>
-          <td style="border:1px solid #334155;padding:${padY}px 2px;vertical-align:middle;text-align:left;font-size:${rankingThFontPx}px;">${wrapRemarkTd(
+          <td style="border:1px solid #000000;padding:${padY}px 2px;vertical-align:middle;text-align:left;font-size:${rankingThFontPx}px;">${wrapRemarkTd(
             escapeHtml(row.remark)
           )}</td>
         </tr>`;
@@ -878,7 +878,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
     const tablesSectionHtml =
       rankingRows.length === 0
-        ? `<div style="border:1px solid #334155;padding:18px;text-align:center;font-size:12px;color:#64748b;">មិនទាន់មានទិន្នន័យសិស្សទេ</div>`
+        ? `<div style="border:1px solid #000000;padding:18px;text-align:center;font-size:12px;color:#64748b;">មិនទាន់មានទិន្នន័យសិស្សទេ</div>`
         : `<div style="display:flex;align-items:flex-start;gap:${docConfig.tableGapPx}px;width:100%;">
             <div style="flex:1;min-width:0;">${buildHalfTable(
               leftRankingRows,

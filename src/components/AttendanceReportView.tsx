@@ -662,12 +662,19 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
       const holidayMap = selectedMonthHolidays.titleMap;
       const showRem = docConfig.showRemarksColumn;
 
+      const dayNumFontPx = Math.min(11.5, Math.max(9, tdFontPx));
+      const weekdayFontPx = Math.min(11, Math.max(8.5, Number((tdFontPx - 0.5).toFixed(1))));
+      const markFontPx = Math.min(11, Math.max(8.5, Number((tdFontPx - 0.5).toFixed(1))));
+      const dailySumFontPx = Math.min(11.5, Math.max(8.5, Number((tdFontPx - 0.4).toFixed(1))));
+      const subAbsHeaderFontPx = Math.min(11, Math.max(8.5, Number((tdFontPx - 0.5).toFixed(1))));
+      const codeFontPx = Math.max(8.5, Number((tdFontPx - 0.5).toFixed(1)));
+
       const dayTopCells = days
         .map((d) => {
           const isHol = holidayMap.has(d.day);
           const bg = d.isSunday ? '#dc2626' : isHol ? '#f59e0b' : '#ffffff';
           const color = d.isSunday ? '#ffffff' : '#0f172a';
-          return `<th style="border:1px solid #334155;background:${bg};color:${color};padding:2px 0;font-size:${Math.max(7, thFontPx - 1)}px;line-height:1.25;text-align:center;vertical-align:middle;white-space:nowrap;">${d.day}</th>`;
+          return `<th style="border:1px solid #000000;background:${bg};color:${color};padding:2px 0;font-size:${dayNumFontPx}px;line-height:1.3;text-align:center;vertical-align:middle;white-space:nowrap;">${d.day}</th>`;
         })
         .join('');
 
@@ -676,13 +683,12 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
           const isHol = holidayMap.has(d.day);
           const bg = d.isSunday ? '#dc2626' : isHol ? '#f59e0b' : '#ffffff';
           const color = d.isSunday ? '#ffffff' : '#0f172a';
-          return `<th style="border:1px solid #334155;background:${bg};color:${color};padding:2px 0;font-size:${Math.max(6.8, thFontPx - 1.5)}px;line-height:1.25;text-align:center;vertical-align:middle;white-space:nowrap;">${escapeHtml(
+          return `<th style="border:1px solid #000000;background:${bg};color:${color};padding:2px 0;font-size:${weekdayFontPx}px;line-height:1.3;text-align:center;vertical-align:middle;white-space:nowrap;">${escapeHtml(
             formatKhmerShortWeekday(d.weekdayIndex)
           )}</th>`;
         })
         .join('');
 
-      const markFontPx = Math.max(6.8, Number((tdFontPx - 2.2).toFixed(1)));
       const bodyRows = monthlyStudentRows
         .map((r, rIdx) => {
           const stuAtt = selectedMonthAttendance[r.student.id] || {};
@@ -690,12 +696,12 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             .map((d) => {
               const isHol = holidayMap.has(d.day);
               if (d.isSunday) {
-                return `<td style="border:1px solid #334155;background:#dc2626;padding:${padY}px 0;"></td>`;
+                return `<td style="border:1px solid #000000;background:#dc2626;padding:${padY}px 0;"></td>`;
               }
               if (isHol) {
                 if (rIdx === 0) {
                   const title = holidayMap.get(d.day) || 'ថ្ងៃឈប់សម្រាក';
-                  return `<td rowspan="${Math.max(1, students.length)}" style="border:1px solid #334155;background:#f59e0b;padding:0;text-align:center;vertical-align:middle;overflow:hidden;">
+                  return `<td rowspan="${Math.max(1, students.length)}" style="border:1px solid #000000;background:#f59e0b;padding:0;text-align:center;vertical-align:middle;overflow:hidden;">
                     ${buildVerticalHeaderHtml(title, 80, Math.max(8, tdFontPx - 1), true, '#0f172a', true)}
                   </td>`;
                 }
@@ -703,30 +709,30 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
               }
               const mark = stuAtt[d.day] || '';
               const color = mark === 'អច្ប' ? '#b91c1c' : '#0f172a';
-              return `<td style="border:1px solid #334155;padding:${padY}px 0;text-align:center;vertical-align:middle;font-size:${markFontPx}px;line-height:1.35;color:${color};font-weight:${mark ? '700' : '400'};white-space:nowrap;overflow:hidden;">${escapeHtml(
+              return `<td style="border:1px solid #000000;padding:${padY}px 0;text-align:center;vertical-align:middle;font-size:${markFontPx}px;line-height:1.35;color:${color};font-weight:${mark ? '700' : '400'};white-space:nowrap;overflow:hidden;">${escapeHtml(
                 mark
               )}</td>`;
             })
             .join('');
 
           return `<tr>
-            <td style="border:1px solid #334155;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${r.index}</td>
-            <td style="border:1px solid #334155;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${Math.max(7.5, tdFontPx - 0.8)}px;line-height:1.35;white-space:nowrap;overflow:hidden;">${escapeHtml(
+            <td style="border:1px solid #000000;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${r.index}</td>
+            <td style="border:1px solid #000000;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${codeFontPx}px;line-height:1.35;white-space:nowrap;overflow:hidden;">${escapeHtml(
             r.student.studentCode || ''
           )}</td>
-            <td style="border:1px solid #334155;padding:${padY}px 5px;text-align:left;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;white-space:nowrap;overflow:hidden;">${escapeHtml(
+            <td style="border:1px solid #000000;padding:${padY}px 5px;text-align:left;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;white-space:nowrap;overflow:hidden;">${escapeHtml(
             r.student.name
           )}</td>
-            <td style="border:1px solid #334155;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;white-space:nowrap;">${escapeHtml(
+            <td style="border:1px solid #000000;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;white-space:nowrap;">${escapeHtml(
             r.student.gender
           )}</td>
             ${dayCells}
-            <td style="border:1px solid #334155;padding:${padY}px 1px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:${r.excused > 0 ? '700' : '400'};color:${r.excused > 0 ? '#0f172a' : '#64748b'};">${r.excused}</td>
-            <td style="border:1px solid #334155;padding:${padY}px 1px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:${r.unexcused > 0 ? '700' : '400'};color:${r.unexcused > 0 ? '#0f172a' : '#64748b'};">${r.unexcused}</td>
-            <td style="border:1px solid #334155;padding:${padY}px 1px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:${r.totalAbsent > 0 ? '700' : '400'};color:${r.totalAbsent > 0 ? '#0f172a' : '#64748b'};">${r.totalAbsent}</td>
+            <td style="border:1px solid #000000;padding:${padY}px 1px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:${r.excused > 0 ? '700' : '400'};color:${r.excused > 0 ? '#0f172a' : '#64748b'};">${r.excused}</td>
+            <td style="border:1px solid #000000;padding:${padY}px 1px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:${r.unexcused > 0 ? '700' : '400'};color:${r.unexcused > 0 ? '#0f172a' : '#64748b'};">${r.unexcused}</td>
+            <td style="border:1px solid #000000;padding:${padY}px 1px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:${r.totalAbsent > 0 ? '700' : '400'};color:${r.totalAbsent > 0 ? '#0f172a' : '#64748b'};">${r.totalAbsent}</td>
             ${
               showRem
-                ? `<td style="border:1px solid #334155;padding:${padY}px 4px;text-align:left;vertical-align:middle;font-size:${Math.max(7.5, tdFontPx - 1)}px;line-height:1.35;overflow:hidden;">${escapeHtml(
+                ? `<td style="border:1px solid #000000;padding:${padY}px 4px;text-align:left;vertical-align:middle;font-size:${Math.max(7.5, tdFontPx - 1)}px;line-height:1.35;overflow:hidden;">${escapeHtml(
                     r.remark
                   )}</td>`
                 : ''
@@ -739,10 +745,10 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
         .map((d) => {
           const isHol = holidayMap.has(d.day);
           if (d.isSunday || isHol) {
-            return `<td style="border:1px solid #334155;background:#ffffff;padding:${padY}px 0;"></td>`;
+            return `<td style="border:1px solid #000000;background:#ffffff;padding:${padY}px 0;"></td>`;
           }
           const daily = computeDailyAttendanceSummary(students, selectedMonthAttendance, d.day);
-          return `<td style="border:1px solid #334155;padding:${padY}px 0;text-align:center;vertical-align:middle;font-size:${Math.max(7, tdFontPx - 1.2)}px;line-height:1.35;font-weight:700;white-space:nowrap;">${daily.present}</td>`;
+          return `<td style="border:1px solid #000000;padding:${padY}px 0;text-align:center;vertical-align:middle;font-size:${dailySumFontPx}px;line-height:1.35;font-weight:700;white-space:nowrap;">${daily.present}</td>`;
         })
         .join('');
 
@@ -755,14 +761,14 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
       const colgroupHtml = `
         <colgroup>
           <col style="width:24px;" />
-          <col style="width:48px;" />
-          <col style="width:${showRem ? '124px' : '148px'};" />
-          <col style="width:32px;" />
+          <col style="width:46px;" />
+          <col style="width:${showRem ? '120px' : '144px'};" />
+          <col style="width:30px;" />
           ${dayColsHtml}
           <col style="width:28px;" />
           <col style="width:32px;" />
           <col style="width:32px;" />
-          ${showRem ? `<col style="width:56px;" />` : ''}
+          ${showRem ? `<col style="width:52px;" />` : ''}
         </colgroup>
       `;
 
@@ -799,61 +805,65 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             </div>
           </div>
 
-          <div style="border:2px solid #0f172a;padding:2px;background:#ffffff;overflow:hidden;">
-            <div style="border:1px solid #0f172a;">
+          <div data-pdf-thin-frame="1" style="border:1px solid #000000;padding:2px;background:#ffffff;overflow:hidden;">
+            <div data-pdf-inner-frame="1" style="border:1px solid #000000;">
               <table style="width:100%;border-collapse:collapse;table-layout:fixed;line-height:1.35;">
                 ${colgroupHtml}
                 <thead>
-                  <tr style="background:#f8fafc;">
-                    <th rowspan="2" style="border:1px solid #334155;padding:3px 1px;font-size:${Math.max(7.5, thFontPx - 0.5)}px;vertical-align:middle;">ល.រ</th>
-                    <th rowspan="2" style="border:1px solid #334155;padding:3px 2px;font-size:${Math.max(7.5, thFontPx - 0.5)}px;vertical-align:middle;white-space:nowrap;">អត្តលេខ</th>
-                    <th rowspan="2" style="border:1px solid #334155;padding:3px 4px;font-size:${thFontPx}px;vertical-align:middle;white-space:nowrap;">គោត្តនាម និងនាម</th>
-                    <th rowspan="2" style="border:1px solid #334155;padding:3px 1px;font-size:${Math.max(7.5, thFontPx - 0.5)}px;vertical-align:middle;">ភេទ</th>
+                  <tr>
+                    <th rowspan="2" style="background:#f8fafc;border:1px solid #000000;padding:3px 1px;font-size:${Math.max(7.5, thFontPx - 0.5)}px;vertical-align:middle;">ល.រ</th>
+                    <th rowspan="2" style="background:#f8fafc;border:1px solid #000000;padding:3px 2px;font-size:${Math.max(7.5, thFontPx - 0.5)}px;vertical-align:middle;white-space:nowrap;">អត្តលេខ</th>
+                    <th rowspan="2" style="background:#f8fafc;border:1px solid #000000;padding:3px 4px;font-size:${thFontPx}px;vertical-align:middle;white-space:nowrap;">គោត្តនាម និងនាម</th>
+                    <th rowspan="2" style="background:#f8fafc;border:1px solid #000000;padding:3px 1px;font-size:${Math.max(7.5, thFontPx - 0.5)}px;vertical-align:middle;">ភេទ</th>
                     ${dayTopCells}
-                    <th colspan="3" style="border:1px solid #334155;padding:3px 1px;font-size:${Math.max(7.2, thFontPx - 0.8)}px;line-height:1.25;vertical-align:middle;">ចំនួនអវត្តមាន</th>
+                    <th colspan="3" style="background:#f8fafc;border:1px solid #000000;padding:3px 1px;font-size:${Math.max(7.2, thFontPx - 0.8)}px;line-height:1.25;vertical-align:middle;">ចំនួនអវត្តមាន</th>
                     ${
                       showRem
-                        ? `<th rowspan="2" style="border:1px solid #334155;padding:3px 2px;font-size:${thFontPx}px;vertical-align:middle;white-space:nowrap;">ផ្សេងៗ</th>`
+                        ? `<th rowspan="2" style="background:#f8fafc;border:1px solid #000000;padding:3px 2px;font-size:${thFontPx}px;vertical-align:middle;white-space:nowrap;">ផ្សេងៗ</th>`
                         : ''
                     }
                   </tr>
-                  <tr style="background:#f8fafc;">
+                  <tr>
                     ${dayBotCells}
-                    <th style="border:1px solid #334155;padding:2px 0;font-size:${Math.max(7, thFontPx - 1.2)}px;vertical-align:middle;">ច្ប</th>
-                    <th style="border:1px solid #334155;padding:2px 0;font-size:${Math.max(7, thFontPx - 1.2)}px;vertical-align:middle;">អច្ប</th>
-                    <th style="border:1px solid #334155;padding:2px 0;font-size:${Math.max(7, thFontPx - 1.2)}px;vertical-align:middle;">សរុប</th>
+                    <th style="background:#f8fafc;border:1px solid #000000;padding:2px 0;font-size:${subAbsHeaderFontPx}px;line-height:1.3;vertical-align:middle;">ច្ប</th>
+                    <th style="background:#f8fafc;border:1px solid #000000;padding:2px 0;font-size:${subAbsHeaderFontPx}px;line-height:1.3;vertical-align:middle;">អច្ប</th>
+                    <th style="background:#f8fafc;border:1px solid #000000;padding:2px 0;font-size:${subAbsHeaderFontPx}px;line-height:1.3;vertical-align:middle;">សរុប</th>
                   </tr>
                 </thead>
                 <tbody>
                   ${bodyRows}
                   <tr style="background:#f8fafc;font-weight:700;">
-                    <td colspan="4" style="border:1px solid #334155;padding:${padY}px 4px;text-align:center;vertical-align:middle;font-size:${Math.max(8, tdFontPx - 0.5)}px;line-height:1.35;white-space:nowrap;">ចំនួនសិស្សមករៀនប្រចាំថ្ងៃ</td>
+                    <td colspan="4" style="border:1px solid #000000;padding:${padY}px 4px;text-align:center;vertical-align:middle;font-size:${Math.max(8, tdFontPx - 0.5)}px;line-height:1.35;white-space:nowrap;">ចំនួនសិស្សមករៀនប្រចាំថ្ងៃ</td>
                     ${dailySumCells}
-                    <td style="border:1px solid #334155;padding:${padY}px 1px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${monthlyTotals.excused}</td>
-                    <td style="border:1px solid #334155;padding:${padY}px 1px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${monthlyTotals.unexcused}</td>
-                    <td style="border:1px solid #334155;padding:${padY}px 1px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${monthlyTotals.total}</td>
-                    ${showRem ? `<td style="border:1px solid #334155;"></td>` : ''}
+                    <td style="border:1px solid #000000;padding:${padY}px 1px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${monthlyTotals.excused}</td>
+                    <td style="border:1px solid #000000;padding:${padY}px 1px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${monthlyTotals.unexcused}</td>
+                    <td style="border:1px solid #000000;padding:${padY}px 1px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${monthlyTotals.total}</td>
+                    ${showRem ? `<td style="border:1px solid #000000;"></td>` : ''}
                   </tr>
                 </tbody>
               </table>
             </div>
           </div>
 
-          <div class="pdf-keep-together" style="margin-top:6px;padding:0 8px;font-size:${Math.max(9, footerFontPx - 0.5)}px;line-height:1.75;">
+          <div class="pdf-keep-together" style="margin-top:0;padding:0 8px;font-size:${Math.max(9, footerFontPx - 0.5)}px;line-height:1.35;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap;">
               <span style="white-space:nowrap;">-ចំនួនសិស្សក្នុងបញ្ជី ${pad2(totalStudents)} នាក់ &nbsp; ស្រី ${pad2(femaleStudents)} នាក់</span>
               <span style="white-space:nowrap;">-ចំនួនពេលសិស្សត្រូវមករៀន <strong>${monthlyStats.requiredSessions}</strong></span>
               <span style="white-space:nowrap;">-ចំនួនពេលអវត្តមាន <strong>${pad2(monthlyStats.totalAbsences)}</strong> ដង</span>
               <span style="white-space:nowrap;">-ពេលសិស្សមករៀនពិតប្រាកដ <strong>${monthlyStats.actualSessions}</strong> ពេល</span>
-              <span style="white-space:nowrap;">-ភាគរយអវត្តមាន
-                <span style="display:inline-block;vertical-align:middle;text-align:center;line-height:1.25;margin:0 3px;font-size:${Math.max(8.5, footerFontPx - 1)}px;">
-                  <span style="display:block;border-bottom:1px solid #0f172a;padding:0 4px 2px 4px;">${pad2(monthlyStats.totalAbsences)} × 100</span>
-                  <span style="display:block;padding:2px 4px 0 4px;">${monthlyStats.requiredSessions}</span>
+              <span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">
+                <span>-ភាគរយអវត្តមាន</span>
+                <span data-pdf-fraction="1" data-num="${escapeHtml(pad2(monthlyStats.totalAbsences))} × 100" data-den="${escapeHtml(String(monthlyStats.requiredSessions))}" data-result="${escapeHtml(formulaText)}" data-font-size="${Math.max(8.5, footerFontPx - 1)}" style="display:inline-flex;align-items:center;gap:5px;">
+                  <span style="display:inline-block;text-align:center;line-height:1.2;font-size:${Math.max(8.5, footerFontPx - 1)}px;">
+                    <span style="display:block;border-bottom:1px solid #000000;padding:0 4px 1px 4px;">${pad2(monthlyStats.totalAbsences)} × 100</span>
+                    <span style="display:block;padding:1px 4px 0 4px;">${monthlyStats.requiredSessions}</span>
+                  </span>
+                  <span>=</span>
+                  <strong>${formulaText}</strong>
                 </span>
-                = <strong>${formulaText}</strong>
               </span>
             </div>
-            <div style="margin-top:2px;">-បញ្ឈប់បញ្ជីក្នុងខែនេះនូវចំនួន &nbsp;&nbsp; <strong>${pad2(monthlyStats.schoolDaysCount)}</strong> ពេល</div>
+            <div style="margin-top:0;line-height:1.45;">-បញ្ឈប់បញ្ជីក្នុងខែនេះនូវចំនួន &nbsp;&nbsp; <strong>${pad2(monthlyStats.schoolDaysCount)}</strong> ពេល</div>
           </div>
 
           ${signatureFooterHtml}
@@ -867,25 +877,25 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
       const bodyRows = monthlyStudentRows
         .map(
           (r) => `<tr>
-            <td style="border:1px solid #0f172a;padding:${padY}px 4px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${r.index}</td>
-            <td style="border:1px solid #0f172a;padding:${padY}px 6px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;white-space:nowrap;">${escapeHtml(
+            <td style="border:1px solid #000000;padding:${padY}px 4px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${r.index}</td>
+            <td style="border:1px solid #000000;padding:${padY}px 6px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;white-space:nowrap;">${escapeHtml(
               r.student.studentCode || ''
             )}</td>
-            <td style="border:1px solid #0f172a;padding:${padY}px 8px;text-align:left;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;white-space:nowrap;">${escapeHtml(
+            <td style="border:1px solid #000000;padding:${padY}px 8px;text-align:left;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;white-space:nowrap;">${escapeHtml(
               r.student.name
             )}</td>
-            <td style="border:1px solid #0f172a;padding:${padY}px 6px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;white-space:nowrap;">${escapeHtml(
+            <td style="border:1px solid #000000;padding:${padY}px 6px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;white-space:nowrap;">${escapeHtml(
               r.student.gender
             )}</td>
-            <td style="border:1px solid #0f172a;padding:${padY}px 6px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;white-space:nowrap;">${escapeHtml(
+            <td style="border:1px solid #000000;padding:${padY}px 6px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;white-space:nowrap;">${escapeHtml(
               formatDobForReport(r.student.dob)
             )}</td>
-            <td style="border:1px solid #0f172a;padding:${padY}px 6px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:${r.excused > 0 ? '700' : '400'};color:${r.excused > 0 ? '#0f172a' : '#94a3b8'};">${r.excused}</td>
-            <td style="border:1px solid #0f172a;padding:${padY}px 6px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:${r.unexcused > 0 ? '700' : '400'};color:${r.unexcused > 0 ? '#0f172a' : '#94a3b8'};">${r.unexcused}</td>
-            <td style="border:1px solid #0f172a;padding:${padY}px 6px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:${r.totalAbsent > 0 ? '700' : '400'};color:${r.totalAbsent > 0 ? '#0f172a' : '#94a3b8'};">${r.totalAbsent}</td>
+            <td style="border:1px solid #000000;padding:${padY}px 6px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:${r.excused > 0 ? '700' : '400'};color:${r.excused > 0 ? '#0f172a' : '#94a3b8'};">${r.excused}</td>
+            <td style="border:1px solid #000000;padding:${padY}px 6px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:${r.unexcused > 0 ? '700' : '400'};color:${r.unexcused > 0 ? '#0f172a' : '#94a3b8'};">${r.unexcused}</td>
+            <td style="border:1px solid #000000;padding:${padY}px 6px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:${r.totalAbsent > 0 ? '700' : '400'};color:${r.totalAbsent > 0 ? '#0f172a' : '#94a3b8'};">${r.totalAbsent}</td>
             ${
               showRem
-                ? `<td style="border:1px solid #0f172a;padding:${padY}px 6px;text-align:left;vertical-align:middle;font-size:${Math.max(9.5, tdFontPx - 1)}px;line-height:1.35;">${escapeHtml(
+                ? `<td style="border:1px solid #000000;padding:${padY}px 6px;text-align:left;vertical-align:middle;font-size:${Math.max(9.5, tdFontPx - 1)}px;line-height:1.35;">${escapeHtml(
                     r.remark
                   )}</td>`
                 : ''
@@ -918,7 +928,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             <div style="${moulStyle}font-size:13.5px;line-height:1.7;">ឆ្នាំសិក្សា ${escapeHtml(resolvedAcademicYear)}</div>
           </div>
 
-          <table style="width:100%;border-collapse:collapse;table-layout:fixed;line-height:1.35;border:1.5px solid #0f172a;">
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;line-height:1.35;border:1px solid #000000;">
             <colgroup>
               <col style="width:36px;" />
               <col style="width:62px;" />
@@ -932,17 +942,17 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             </colgroup>
             <thead>
               <tr style="background:#f8fafc;">
-                <th style="border:1px solid #0f172a;padding:6px 3px;font-size:${thFontPx}px;vertical-align:middle;">ល.រ</th>
-                <th style="border:1px solid #0f172a;padding:6px 4px;font-size:${thFontPx}px;vertical-align:middle;white-space:nowrap;">អត្តលេខ</th>
-                <th style="border:1px solid #0f172a;padding:6px 8px;font-size:${thFontPx}px;vertical-align:middle;white-space:nowrap;">គោត្តនាម និងនាម</th>
-                <th style="border:1px solid #0f172a;padding:6px 4px;font-size:${thFontPx}px;vertical-align:middle;">ភេទ</th>
-                <th style="border:1px solid #0f172a;padding:6px 4px;font-size:${thFontPx}px;vertical-align:middle;white-space:nowrap;">ថ្ងៃខែឆ្នាំកំណើត</th>
-                <th style="border:1px solid #0f172a;padding:6px 4px;font-size:${thFontPx}px;vertical-align:middle;">ច្ប</th>
-                <th style="border:1px solid #0f172a;padding:6px 4px;font-size:${thFontPx}px;vertical-align:middle;">អច្ប</th>
-                <th style="border:1px solid #0f172a;padding:6px 4px;font-size:${thFontPx}px;vertical-align:middle;">សរុប</th>
+                <th style="border:1px solid #000000;padding:6px 3px;font-size:${thFontPx}px;vertical-align:middle;">ល.រ</th>
+                <th style="border:1px solid #000000;padding:6px 4px;font-size:${thFontPx}px;vertical-align:middle;white-space:nowrap;">អត្តលេខ</th>
+                <th style="border:1px solid #000000;padding:6px 8px;font-size:${thFontPx}px;vertical-align:middle;white-space:nowrap;">គោត្តនាម និងនាម</th>
+                <th style="border:1px solid #000000;padding:6px 4px;font-size:${thFontPx}px;vertical-align:middle;">ភេទ</th>
+                <th style="border:1px solid #000000;padding:6px 4px;font-size:${thFontPx}px;vertical-align:middle;white-space:nowrap;">ថ្ងៃខែឆ្នាំកំណើត</th>
+                <th style="border:1px solid #000000;padding:6px 4px;font-size:${thFontPx}px;vertical-align:middle;">ច្ប</th>
+                <th style="border:1px solid #000000;padding:6px 4px;font-size:${thFontPx}px;vertical-align:middle;">អច្ប</th>
+                <th style="border:1px solid #000000;padding:6px 4px;font-size:${thFontPx}px;vertical-align:middle;">សរុប</th>
                 ${
                   showRem
-                    ? `<th style="border:1px solid #0f172a;padding:6px 6px;font-size:${thFontPx}px;vertical-align:middle;white-space:nowrap;">ផ្សេងៗ</th>`
+                    ? `<th style="border:1px solid #000000;padding:6px 6px;font-size:${thFontPx}px;vertical-align:middle;white-space:nowrap;">ផ្សេងៗ</th>`
                     : ''
                 }
               </tr>
@@ -950,11 +960,11 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             <tbody>
               ${bodyRows}
               <tr style="background:#f8fafc;font-weight:700;">
-                <td colspan="5" style="border:1px solid #0f172a;padding:${padY}px 10px;text-align:right;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">សរុបវត្តមាន</td>
-                <td style="border:1px solid #0f172a;padding:${padY}px 4px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${monthlyTotals.excused}</td>
-                <td style="border:1px solid #0f172a;padding:${padY}px 4px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${monthlyTotals.unexcused}</td>
-                <td style="border:1px solid #0f172a;padding:${padY}px 4px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${monthlyTotals.total}</td>
-                ${showRem ? `<td style="border:1px solid #0f172a;"></td>` : ''}
+                <td colspan="5" style="border:1px solid #000000;padding:${padY}px 10px;text-align:right;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">សរុបវត្តមាន</td>
+                <td style="border:1px solid #000000;padding:${padY}px 4px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${monthlyTotals.excused}</td>
+                <td style="border:1px solid #000000;padding:${padY}px 4px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${monthlyTotals.unexcused}</td>
+                <td style="border:1px solid #000000;padding:${padY}px 4px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${monthlyTotals.total}</td>
+                ${showRem ? `<td style="border:1px solid #000000;"></td>` : ''}
               </tr>
             </tbody>
           </table>
@@ -969,7 +979,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
     const monthHeadCells = annualData.months
       .map(
         (m) =>
-          `<th colspan="2" style="border:1px solid #334155;padding:3px 2px;font-size:${Math.max(8, thFontPx - 0.5)}px;vertical-align:middle;white-space:nowrap;">${escapeHtml(
+          `<th colspan="2" style="border:1px solid #000000;padding:3px 2px;font-size:${Math.max(8, thFontPx - 0.5)}px;vertical-align:middle;white-space:nowrap;">${escapeHtml(
             m.label
           )}</th>`
       )
@@ -977,8 +987,8 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
     const monthSubHeadCells = annualData.months
       .map(
         () =>
-          `<th style="border:1px solid #334155;padding:2px 0;font-size:${Math.max(7.2, thFontPx - 1)}px;vertical-align:middle;">ច្ប</th>
-           <th style="border:1px solid #334155;padding:2px 0;font-size:${Math.max(7.2, thFontPx - 1)}px;vertical-align:middle;">អច្ប</th>`
+          `<th style="border:1px solid #000000;padding:2px 0;font-size:${Math.max(7.2, thFontPx - 1)}px;vertical-align:middle;">ច្ប</th>
+           <th style="border:1px solid #000000;padding:2px 0;font-size:${Math.max(7.2, thFontPx - 1)}px;vertical-align:middle;">អច្ប</th>`
       )
       .join('');
 
@@ -987,25 +997,25 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
         const monthCells = r.byMonth
           .map(
             (m) =>
-              `<td style="border:1px solid #334155;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:${m.excused > 0 ? '700' : '400'};color:${m.excused > 0 ? '#0f172a' : '#94a3b8'};">${m.excused}</td>
-               <td style="border:1px solid #334155;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:${m.unexcused > 0 ? '700' : '400'};color:${m.unexcused > 0 ? '#0f172a' : '#94a3b8'};">${m.unexcused}</td>`
+              `<td style="border:1px solid #000000;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:${m.excused > 0 ? '700' : '400'};color:${m.excused > 0 ? '#0f172a' : '#94a3b8'};">${m.excused}</td>
+               <td style="border:1px solid #000000;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:${m.unexcused > 0 ? '700' : '400'};color:${m.unexcused > 0 ? '#0f172a' : '#94a3b8'};">${m.unexcused}</td>`
           )
           .join('');
         return `<tr>
-          <td style="border:1px solid #334155;padding:${padY}px 3px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${r.index}</td>
-          <td style="border:1px solid #334155;padding:${padY}px 6px;text-align:left;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;white-space:nowrap;">${escapeHtml(
+          <td style="border:1px solid #000000;padding:${padY}px 3px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${r.index}</td>
+          <td style="border:1px solid #000000;padding:${padY}px 6px;text-align:left;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;white-space:nowrap;">${escapeHtml(
           r.student.name
         )}</td>
-          <td style="border:1px solid #334155;padding:${padY}px 4px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;white-space:nowrap;">${escapeHtml(
+          <td style="border:1px solid #000000;padding:${padY}px 4px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;white-space:nowrap;">${escapeHtml(
           r.student.gender
         )}</td>
           ${monthCells}
-          <td style="border:1px solid #334155;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:700;">${r.annualExcused}</td>
-          <td style="border:1px solid #334155;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:700;">${r.annualUnexcused}</td>
-          <td style="border:1px solid #334155;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:700;">${r.annualTotal}</td>
+          <td style="border:1px solid #000000;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:700;">${r.annualExcused}</td>
+          <td style="border:1px solid #000000;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:700;">${r.annualUnexcused}</td>
+          <td style="border:1px solid #000000;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:700;">${r.annualTotal}</td>
           ${
             showRem
-              ? `<td style="border:1px solid #334155;padding:${padY}px 3px;text-align:left;vertical-align:middle;font-size:${Math.max(8, tdFontPx - 1)}px;line-height:1.35;">${escapeHtml(
+              ? `<td style="border:1px solid #000000;padding:${padY}px 3px;text-align:left;vertical-align:middle;font-size:${Math.max(8, tdFontPx - 1)}px;line-height:1.35;">${escapeHtml(
                   r.remark
                 )}</td>`
               : ''
@@ -1017,18 +1027,18 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
     const totalSumCells = annualData.monthTotals
       .map(
         (m) =>
-          `<td style="border:1px solid #334155;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:700;">${m.excused}</td>
-           <td style="border:1px solid #334155;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:700;">${m.unexcused}</td>`
+          `<td style="border:1px solid #000000;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:700;">${m.excused}</td>
+           <td style="border:1px solid #000000;padding:${padY}px 2px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:700;">${m.unexcused}</td>`
       )
       .join('');
 
     const totalPctCells = annualData.monthTotals
       .map(
         (m) =>
-          `<td style="border:1px solid #334155;padding:${padY}px 0;text-align:center;vertical-align:middle;font-size:${Math.max(6.8, tdFontPx - 2.1)}px;line-height:1.35;white-space:nowrap;overflow:hidden;">${m.excusedPct.toFixed(
+          `<td style="border:1px solid #000000;padding:${padY}px 0;text-align:center;vertical-align:middle;font-size:${Math.max(6.8, tdFontPx - 2.1)}px;line-height:1.35;white-space:nowrap;overflow:hidden;">${m.excusedPct.toFixed(
             2
           )}%</td>
-           <td style="border:1px solid #334155;padding:${padY}px 0;text-align:center;vertical-align:middle;font-size:${Math.max(6.8, tdFontPx - 2.1)}px;line-height:1.35;white-space:nowrap;overflow:hidden;">${m.unexcusedPct.toFixed(
+           <td style="border:1px solid #000000;padding:${padY}px 0;text-align:center;vertical-align:middle;font-size:${Math.max(6.8, tdFontPx - 2.1)}px;line-height:1.35;white-space:nowrap;overflow:hidden;">${m.unexcusedPct.toFixed(
             2
           )}%</td>`
       )
@@ -1070,20 +1080,20 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
           <div style="width:270px;flex-shrink:0;"></div>
         </div>
 
-        <div style="border:2px solid #0f172a;padding:2px;background:#ffffff;overflow:hidden;">
-          <div style="border:1px solid #0f172a;">
+        <div data-pdf-thin-frame="1" style="border:1px solid #000000;padding:2px;background:#ffffff;overflow:hidden;">
+          <div data-pdf-inner-frame="1" style="border:1px solid #000000;">
             <table style="width:100%;border-collapse:collapse;table-layout:fixed;line-height:1.35;">
               ${annualColgroupHtml}
               <thead>
                 <tr style="background:#f8fafc;">
-                  <th rowspan="3" style="border:1px solid #334155;padding:3px 1px;font-size:${Math.max(7.5, thFontPx - 0.5)}px;vertical-align:middle;">ល.រ</th>
-                  <th rowspan="3" style="border:1px solid #334155;padding:3px 5px;font-size:${thFontPx}px;vertical-align:middle;white-space:nowrap;">គោត្តនាម នាម</th>
-                  <th rowspan="3" style="border:1px solid #334155;padding:3px 1px;font-size:${Math.max(7.5, thFontPx - 0.5)}px;vertical-align:middle;">ភេទ</th>
-                  <th colspan="20" style="border:1px solid #334155;padding:3px 2px;font-size:${thFontPx}px;vertical-align:middle;">ចំនួនអវត្តមានតាមខែនីមួយៗ</th>
-                  <th colspan="3" rowspan="2" style="border:1px solid #334155;padding:3px 1px;font-size:${Math.max(7.5, thFontPx - 0.5)}px;line-height:1.25;vertical-align:middle;">អវត្តមានប្រចាំឆ្នាំ</th>
+                  <th rowspan="3" style="border:1px solid #000000;padding:3px 1px;font-size:${Math.max(7.5, thFontPx - 0.5)}px;vertical-align:middle;">ល.រ</th>
+                  <th rowspan="3" style="border:1px solid #000000;padding:3px 5px;font-size:${thFontPx}px;vertical-align:middle;white-space:nowrap;">គោត្តនាម នាម</th>
+                  <th rowspan="3" style="border:1px solid #000000;padding:3px 1px;font-size:${Math.max(7.5, thFontPx - 0.5)}px;vertical-align:middle;">ភេទ</th>
+                  <th colspan="20" style="border:1px solid #000000;padding:3px 2px;font-size:${thFontPx}px;vertical-align:middle;">ចំនួនអវត្តមានតាមខែនីមួយៗ</th>
+                  <th colspan="3" rowspan="2" style="border:1px solid #000000;padding:3px 1px;font-size:${Math.max(7.5, thFontPx - 0.5)}px;line-height:1.25;vertical-align:middle;">អវត្តមានប្រចាំឆ្នាំ</th>
                   ${
                     showRem
-                      ? `<th rowspan="3" style="border:1px solid #334155;padding:0;vertical-align:middle;overflow:hidden;">${buildVerticalHeaderHtml(
+                      ? `<th rowspan="3" style="border:1px solid #000000;padding:0;vertical-align:middle;overflow:hidden;">${buildVerticalHeaderHtml(
                           'ផ្សេងៗ',
                           62,
                           Math.max(8, thFontPx - 0.5),
@@ -1099,34 +1109,34 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
                 </tr>
                 <tr style="background:#f8fafc;">
                   ${monthSubHeadCells}
-                  <th style="border:1px solid #334155;padding:2px 0;font-size:${Math.max(7.2, thFontPx - 1)}px;vertical-align:middle;">ច្ប</th>
-                  <th style="border:1px solid #334155;padding:2px 0;font-size:${Math.max(7.2, thFontPx - 1)}px;vertical-align:middle;">អច្ប</th>
-                  <th style="border:1px solid #334155;padding:2px 0;font-size:${Math.max(7.2, thFontPx - 1)}px;vertical-align:middle;">សរុប</th>
+                  <th style="border:1px solid #000000;padding:2px 0;font-size:${Math.max(7.2, thFontPx - 1)}px;vertical-align:middle;">ច្ប</th>
+                  <th style="border:1px solid #000000;padding:2px 0;font-size:${Math.max(7.2, thFontPx - 1)}px;vertical-align:middle;">អច្ប</th>
+                  <th style="border:1px solid #000000;padding:2px 0;font-size:${Math.max(7.2, thFontPx - 1)}px;vertical-align:middle;">សរុប</th>
                 </tr>
               </thead>
               <tbody>
                 ${bodyRows}
                 <tr style="background:#f8fafc;font-weight:700;">
-                  <td colspan="3" style="border:1px solid #334155;padding:${padY}px 4px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">សរុបអវត្តមាន</td>
+                  <td colspan="3" style="border:1px solid #000000;padding:${padY}px 4px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">សរុបអវត្តមាន</td>
                   ${totalSumCells}
-                  <td style="border:1px solid #334155;padding:${padY}px 1px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${annualData.totalExcused}</td>
-                  <td style="border:1px solid #334155;padding:${padY}px 1px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${annualData.totalUnexcused}</td>
-                  <td style="border:1px solid #334155;padding:${padY}px 1px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${annualData.totalAbs}</td>
-                  ${showRem ? `<td style="border:1px solid #334155;"></td>` : ''}
+                  <td style="border:1px solid #000000;padding:${padY}px 1px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${annualData.totalExcused}</td>
+                  <td style="border:1px solid #000000;padding:${padY}px 1px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${annualData.totalUnexcused}</td>
+                  <td style="border:1px solid #000000;padding:${padY}px 1px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;">${annualData.totalAbs}</td>
+                  ${showRem ? `<td style="border:1px solid #000000;"></td>` : ''}
                 </tr>
                 <tr style="background:#f8fafc;">
-                  <td colspan="3" style="border:1px solid #334155;padding:${padY}px 4px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:700;">ភាគរយអវត្តមាន</td>
+                  <td colspan="3" style="border:1px solid #000000;padding:${padY}px 4px;text-align:center;vertical-align:middle;font-size:${tdFontPx}px;line-height:1.35;font-weight:700;">ភាគរយអវត្តមាន</td>
                   ${totalPctCells}
-                  <td style="border:1px solid #334155;padding:${padY}px 0;text-align:center;vertical-align:middle;font-size:${Math.max(6.8, tdFontPx - 2.1)}px;line-height:1.35;white-space:nowrap;">${annualData.annualExcusedPct.toFixed(
+                  <td style="border:1px solid #000000;padding:${padY}px 0;text-align:center;vertical-align:middle;font-size:${Math.max(6.8, tdFontPx - 2.1)}px;line-height:1.35;white-space:nowrap;">${annualData.annualExcusedPct.toFixed(
                     2
                   )}%</td>
-                  <td style="border:1px solid #334155;padding:${padY}px 0;text-align:center;vertical-align:middle;font-size:${Math.max(6.8, tdFontPx - 2.1)}px;line-height:1.35;white-space:nowrap;">${annualData.annualUnexcusedPct.toFixed(
+                  <td style="border:1px solid #000000;padding:${padY}px 0;text-align:center;vertical-align:middle;font-size:${Math.max(6.8, tdFontPx - 2.1)}px;line-height:1.35;white-space:nowrap;">${annualData.annualUnexcusedPct.toFixed(
                     2
                   )}%</td>
-                  <td style="border:1px solid #334155;padding:${padY}px 0;text-align:center;vertical-align:middle;font-size:${Math.max(6.8, tdFontPx - 2.1)}px;line-height:1.35;font-weight:700;white-space:nowrap;">${annualData.annualTotalPct.toFixed(
+                  <td style="border:1px solid #000000;padding:${padY}px 0;text-align:center;vertical-align:middle;font-size:${Math.max(6.8, tdFontPx - 2.1)}px;line-height:1.35;font-weight:700;white-space:nowrap;">${annualData.annualTotalPct.toFixed(
                     2
                   )}%</td>
-                  ${showRem ? `<td style="border:1px solid #334155;"></td>` : ''}
+                  ${showRem ? `<td style="border:1px solid #000000;"></td>` : ''}
                 </tr>
               </tbody>
             </table>
@@ -1518,7 +1528,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
                         <th
                           key={d.day}
                           style={{
-                            fontSize: `${Math.max(7.5, thFontPx - 1)}px`,
+                            fontSize: `${Math.min(11.5, Math.max(9, tdFontPx))}px`,
                             background: d.isSunday
                               ? '#dc2626'
                               : isHol
@@ -1556,7 +1566,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
                         <th
                           key={d.day}
                           style={{
-                            fontSize: `${Math.max(7, thFontPx - 1.5)}px`,
+                            fontSize: `${Math.min(11, Math.max(8.5, Number((tdFontPx - 0.5).toFixed(1))))}px`,
                             background: d.isSunday
                               ? '#dc2626'
                               : isHol
@@ -1571,20 +1581,20 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
                       );
                     })}
                     <th
-                      style={{ fontSize: `${Math.max(7.5, thFontPx - 1)}px` }}
-                      className="border border-slate-700 px-0.5 py-0.5 w-[26px] align-middle"
+                      style={{ fontSize: `${Math.min(11, Math.max(8.5, Number((tdFontPx - 0.5).toFixed(1))))}px` }}
+                      className="border border-slate-700 px-0.5 py-0.5 w-[28px] align-middle"
                     >
                       ច្ប
                     </th>
                     <th
-                      style={{ fontSize: `${Math.max(7.5, thFontPx - 1)}px` }}
-                      className="border border-slate-700 px-0.5 py-0.5 w-[30px] align-middle"
+                      style={{ fontSize: `${Math.min(11, Math.max(8.5, Number((tdFontPx - 0.5).toFixed(1))))}px` }}
+                      className="border border-slate-700 px-0.5 py-0.5 w-[32px] align-middle"
                     >
                       អច្ប
                     </th>
                     <th
-                      style={{ fontSize: `${Math.max(7.5, thFontPx - 1)}px` }}
-                      className="border border-slate-700 px-0.5 py-0.5 w-[30px] align-middle"
+                      style={{ fontSize: `${Math.min(11, Math.max(8.5, Number((tdFontPx - 0.5).toFixed(1))))}px` }}
+                      className="border border-slate-700 px-0.5 py-0.5 w-[32px] align-middle"
                     >
                       សរុប
                     </th>
@@ -1671,7 +1681,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
                               style={{
                                 paddingTop: `${docConfig.rowPadY}px`,
                                 paddingBottom: `${docConfig.rowPadY}px`,
-                                fontSize: `${Math.max(7.5, tdFontPx - 1.5)}px`,
+                                fontSize: `${Math.min(11, Math.max(8.5, Number((tdFontPx - 0.5).toFixed(1))))}px`,
                               }}
                               className={`border border-slate-700 px-0 text-center align-middle ${
                                 mark === 'អច្ប'
@@ -1766,7 +1776,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
                           style={{
                             paddingTop: `${docConfig.rowPadY}px`,
                             paddingBottom: `${docConfig.rowPadY}px`,
-                            fontSize: `${Math.max(7.5, tdFontPx - 1)}px`,
+                            fontSize: `${Math.min(11.5, Math.max(8.5, Number((tdFontPx - 0.4).toFixed(1))))}px`,
                           }}
                           className="border border-slate-700 px-0 text-center align-middle"
                         >
