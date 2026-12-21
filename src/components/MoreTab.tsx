@@ -1680,32 +1680,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {/* Button 1: តារាងសរុបវត្តមានប្រចាំខែ */}
-            <button
-              type="button"
-              onClick={() => onChangeViewMode('attendance-monthly-summary')}
-              className="group w-full rounded-2xl border-2 border-sky-400/90 dark:border-sky-500/75 bg-white dark:bg-slate-900 hover:bg-sky-50/40 dark:hover:bg-sky-950/25 p-4 sm:p-5 text-left shadow-sm transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
-            >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-12 h-12 rounded-2xl bg-sky-100/90 dark:bg-sky-950/70 border border-sky-200/80 dark:border-sky-800/70 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-                  <ClipboardList className="w-6 h-6" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug truncate">
-                    តារាងសរុបវត្តមានប្រចាំខែ
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                    បញ្ជីហៅឈ្មោះសិស្ស និងសរុបប្រចាំខែ
-                  </div>
-                </div>
-              </div>
-
-              <span className="w-9 h-9 rounded-full border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5">
-                <ChevronRight className="w-4 h-4" />
-              </span>
-            </button>
-
-            {/* Button 2: តារាងស្រង់វត្តមានប្រចាំខែ */}
+            {/* Button 1: តារាងសរុបវត្តមានប្រចាំខែ (attendance-monthly-extract) */}
             <button
               type="button"
               onClick={() => onChangeViewMode('attendance-monthly-extract')}
@@ -1717,10 +1692,35 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 </div>
                 <div className="min-w-0">
                   <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug truncate">
+                    តារាងសរុបវត្តមានប្រចាំខែ
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                    សង្ខេបវត្តមានតាមខែនីមួយៗ
+                  </div>
+                </div>
+              </div>
+
+              <span className="w-9 h-9 rounded-full border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5">
+                <ChevronRight className="w-4 h-4" />
+              </span>
+            </button>
+
+            {/* Button 2: តារាងស្រង់វត្តមានប្រចាំខែ (attendance-monthly-summary) */}
+            <button
+              type="button"
+              onClick={() => onChangeViewMode('attendance-monthly-summary')}
+              className="group w-full rounded-2xl border-2 border-sky-400/90 dark:border-sky-500/75 bg-white dark:bg-slate-900 hover:bg-sky-50/40 dark:hover:bg-sky-950/25 p-4 sm:p-5 text-left shadow-sm transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-12 h-12 rounded-2xl bg-sky-100/90 dark:bg-sky-950/70 border border-sky-200/80 dark:border-sky-800/70 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                  <ClipboardList className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug truncate">
                     តារាងស្រង់វត្តមានប្រចាំខែ
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                    សម្រង់អវត្តមាន និងថ្ងៃខែឆ្នាំកំណើត
+                    បញ្ជីហៅឈ្មោះសិស្ស និងសរុបប្រចាំខែ
                   </div>
                 </div>
               </div>

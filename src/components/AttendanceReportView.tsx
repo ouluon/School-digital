@@ -109,8 +109,8 @@ function getDefaultDocConfig(reportType: AttendanceReportType): AttendanceDocCon
     footerFontSize: isPortrait ? 11.5 : 10.5,
     marginTopMm: isPortrait ? 10 : 8,
     marginBottomMm: isPortrait ? 10 : 8,
-    marginLeftMm: isPortrait ? 10 : 7,
-    marginRightMm: isPortrait ? 10 : 7,
+    marginLeftMm: isPortrait ? 15 : 7,
+    marginRightMm: isPortrait ? 15 : 7,
     showDirectorBlock: true,
     showRemarksColumn: true,
     showClusterLine: isPortrait,
@@ -148,14 +148,21 @@ function loadDocConfig(reportType: AttendanceReportType): AttendanceDocConfig {
         : fallback;
     const str = (val: unknown, fallback: string) =>
       typeof val === 'string' ? val : fallback;
-    return {
+    const needsPortraitMarginMigration =
+      reportType === 'monthly-extract' &&
+      !window.localStorage.getItem(`${STORAGE_KEY_PREFIX}portrait_lr15_v1`);
+    const result: AttendanceDocConfig = {
       rowPadY: num(parsed.rowPadY, defaults.rowPadY, 2, 16),
       tableFontSize: num(parsed.tableFontSize, defaults.tableFontSize, 8, 15),
       footerFontSize: num(parsed.footerFontSize, defaults.footerFontSize, 8.5, 14.5),
       marginTopMm: num(parsed.marginTopMm, defaults.marginTopMm, 3, 25),
       marginBottomMm: num(parsed.marginBottomMm, defaults.marginBottomMm, 3, 25),
-      marginLeftMm: num(parsed.marginLeftMm, defaults.marginLeftMm, 3, 25),
-      marginRightMm: num(parsed.marginRightMm, defaults.marginRightMm, 3, 25),
+      marginLeftMm: needsPortraitMarginMigration
+        ? 15
+        : num(parsed.marginLeftMm, defaults.marginLeftMm, 3, 25),
+      marginRightMm: needsPortraitMarginMigration
+        ? 15
+        : num(parsed.marginRightMm, defaults.marginRightMm, 3, 25),
       showDirectorBlock:
         typeof parsed.showDirectorBlock === 'boolean'
           ? parsed.showDirectorBlock
@@ -187,6 +194,11 @@ function loadDocConfig(reportType: AttendanceReportType): AttendanceDocConfig {
       teacherNameGapPx: num(parsed.teacherNameGapPx, defaults.teacherNameGapPx, 10, 110),
       teacherNameOffsetX: num(parsed.teacherNameOffsetX, defaults.teacherNameOffsetX, -120, 120),
     };
+    if (needsPortraitMarginMigration) {
+      window.localStorage.setItem(`${STORAGE_KEY_PREFIX}${reportType}`, JSON.stringify(result));
+      window.localStorage.setItem(`${STORAGE_KEY_PREFIX}portrait_lr15_v1`, '1');
+    }
+    return result;
   } catch {
     return defaults;
   }
@@ -589,7 +601,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
   const viewMeta = useMemo(() => {
     if (reportType === 'monthly-summary') {
       return {
-        pageTitle: 'តារាងសរុបវត្តមានប្រចាំខែ',
+        pageTitle: 'តារាងស្រង់វត្តមានប្រចាំខែ',
         subtitle: 'បញ្ជីហៅឈ្មោះសិស្សប្រចាំខែ · A4 Landscape',
         icon: <ClipboardList className="w-5 h-5" />,
         iconBg:
@@ -600,8 +612,8 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
     }
     if (reportType === 'monthly-extract') {
       return {
-        pageTitle: 'តារាងស្រង់វត្តមានប្រចាំខែ',
-        subtitle: 'សម្រង់អវត្តមាន និងថ្ងៃខែឆ្នាំកំណើត · A4 Portrait',
+        pageTitle: 'តារាងសរុបវត្តមានប្រចាំខែ',
+        subtitle: 'សង្ខេបវត្តមានតាមខែនីមួយៗ · A4 Portrait',
         icon: <CalendarDays className="w-5 h-5" />,
         iconBg:
           'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-200/80 dark:border-amber-800/60',
@@ -905,7 +917,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
         .join('');
 
       return `
-        <div style="background:#ffffff;color:#0f172a;padding:6px 8px 32px 8px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
+        <div style="background:#ffffff;color:#0f172a;padding:6px 0 32px 0;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
           <div style="text-align:center;margin-bottom:6px;">
             <div style="${moulStyle}font-size:14.5px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
             <div style="${moulStyle}font-size:13.5px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
@@ -930,15 +942,15 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
 
           <table style="width:100%;border-collapse:collapse;table-layout:fixed;line-height:1.35;border:1px solid #000000;">
             <colgroup>
-              <col style="width:36px;" />
-              <col style="width:62px;" />
-              <col />
-              <col style="width:48px;" />
-              <col style="width:114px;" />
-              <col style="width:42px;" />
-              <col style="width:44px;" />
-              <col style="width:48px;" />
-              ${showRem ? `<col style="width:90px;" />` : ''}
+              <col style="width:${showRem ? '5.5%' : '5.5%'};" />
+              <col style="width:${showRem ? '10%' : '10.5%'};" />
+              <col style="width:${showRem ? '23%' : '27%'};" />
+              <col style="width:${showRem ? '7.5%' : '8%'};" />
+              <col style="width:${showRem ? '18.5%' : '20%'};" />
+              <col style="width:${showRem ? '8%' : '9.5%'};" />
+              <col style="width:${showRem ? '8.5%' : '9.5%'};" />
+              <col style="width:${showRem ? '9%' : '10%'};" />
+              ${showRem ? `<col style="width:10%;" />` : ''}
             </colgroup>
             <thead>
               <tr style="background:#f8fafc;">
@@ -1285,9 +1297,9 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
 
     const orient = pdfPreviewModal.orientation;
     const topMm = pdfPreviewModal.marginsMm?.top ?? (orient === 'portrait' ? 10 : 8);
-    const rightMm = pdfPreviewModal.marginsMm?.right ?? (orient === 'portrait' ? 10 : 7);
+    const rightMm = pdfPreviewModal.marginsMm?.right ?? (orient === 'portrait' ? 15 : 7);
     const bottomMm = pdfPreviewModal.marginsMm?.bottom ?? (orient === 'portrait' ? 10 : 8);
-    const leftMm = pdfPreviewModal.marginsMm?.left ?? (orient === 'portrait' ? 10 : 7);
+    const leftMm = pdfPreviewModal.marginsMm?.left ?? (orient === 'portrait' ? 15 : 7);
 
     doc.open();
     doc.write(`<!doctype html>
@@ -1871,18 +1883,29 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             </div>
           </div>
 
-          <table className="w-full border-collapse border-[1.5px] border-slate-900 leading-[1.35]">
+          <table className="w-full table-fixed border-collapse border-[1.5px] border-slate-900 leading-[1.35]">
+            <colgroup>
+              <col style={{ width: '5.5%' }} />
+              <col style={{ width: docConfig.showRemarksColumn ? '10%' : '10.5%' }} />
+              <col style={{ width: docConfig.showRemarksColumn ? '23%' : '27%' }} />
+              <col style={{ width: docConfig.showRemarksColumn ? '7.5%' : '8%' }} />
+              <col style={{ width: docConfig.showRemarksColumn ? '18.5%' : '20%' }} />
+              <col style={{ width: docConfig.showRemarksColumn ? '8%' : '9.5%' }} />
+              <col style={{ width: docConfig.showRemarksColumn ? '8.5%' : '9.5%' }} />
+              <col style={{ width: docConfig.showRemarksColumn ? '9%' : '10%' }} />
+              {docConfig.showRemarksColumn && <col style={{ width: '10%' }} />}
+            </colgroup>
             <thead>
               <tr className="bg-slate-50">
                 <th
                   style={{ fontSize: `${thFontPx}px` }}
-                  className="border border-slate-900 px-1 py-1.5 w-10 align-middle"
+                  className="border border-slate-900 px-1 py-1.5 align-middle"
                 >
                   ល.រ
                 </th>
                 <th
                   style={{ fontSize: `${thFontPx}px` }}
-                  className="border border-slate-900 px-1.5 py-1.5 w-16 whitespace-nowrap align-middle"
+                  className="border border-slate-900 px-1 py-1.5 whitespace-nowrap align-middle"
                 >
                   អត្តលេខ
                 </th>
@@ -1894,38 +1917,38 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
                 </th>
                 <th
                   style={{ fontSize: `${thFontPx}px` }}
-                  className="border border-slate-900 px-1.5 py-1.5 w-14 align-middle"
+                  className="border border-slate-900 px-1 py-1.5 align-middle"
                 >
                   ភេទ
                 </th>
                 <th
                   style={{ fontSize: `${thFontPx}px` }}
-                  className="border border-slate-900 px-1.5 py-1.5 w-28 whitespace-nowrap align-middle"
+                  className="border border-slate-900 px-1 py-1.5 whitespace-nowrap align-middle"
                 >
                   ថ្ងៃខែឆ្នាំកំណើត
                 </th>
                 <th
                   style={{ fontSize: `${thFontPx}px` }}
-                  className="border border-slate-900 px-1.5 py-1.5 w-11 align-middle"
+                  className="border border-slate-900 px-1 py-1.5 align-middle"
                 >
                   ច្ប
                 </th>
                 <th
                   style={{ fontSize: `${thFontPx}px` }}
-                  className="border border-slate-900 px-1.5 py-1.5 w-12 align-middle"
+                  className="border border-slate-900 px-1 py-1.5 align-middle"
                 >
                   អច្ប
                 </th>
                 <th
                   style={{ fontSize: `${thFontPx}px` }}
-                  className="border border-slate-900 px-1.5 py-1.5 w-12 align-middle"
+                  className="border border-slate-900 px-1 py-1.5 align-middle"
                 >
                   សរុប
                 </th>
                 {docConfig.showRemarksColumn && (
                   <th
                     style={{ fontSize: `${thFontPx}px` }}
-                    className="border border-slate-900 px-1.5 py-1.5 min-w-[86px] whitespace-nowrap align-middle"
+                    className="border border-slate-900 px-1 py-1.5 whitespace-nowrap align-middle"
                   >
                     ផ្សេងៗ
                   </th>
@@ -3045,16 +3068,48 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
                   </button>
                 </div>
               ) : (
-                pdfPreviewModal.pageDataUrls.map((src, idx) => (
-                  <img
-                    key={idx}
-                    src={src}
-                    alt={`ទំព័រទី ${idx + 1}`}
-                    className={`w-full rounded-lg shadow-2xl bg-white ${
-                      isPortrait ? 'max-w-[794px]' : 'max-w-[1122px]'
-                    }`}
-                  />
-                ))
+                pdfPreviewModal.pageDataUrls.map((src, idx) => {
+                  const orient = pdfPreviewModal.orientation;
+                  const pageW = orient === 'portrait' ? 210 : 297;
+                  const pageH = orient === 'portrait' ? 297 : 210;
+                  const topMm = pdfPreviewModal.marginsMm?.top ?? (orient === 'portrait' ? 10 : 8);
+                  const rightMm =
+                    pdfPreviewModal.marginsMm?.right ?? (orient === 'portrait' ? 15 : 7);
+                  const bottomMm =
+                    pdfPreviewModal.marginsMm?.bottom ?? (orient === 'portrait' ? 10 : 8);
+                  const leftMm =
+                    pdfPreviewModal.marginsMm?.left ?? (orient === 'portrait' ? 15 : 7);
+                  return (
+                    <div key={idx} className="w-full space-y-2.5">
+                      <div
+                        className={`mx-auto w-full ${
+                          orient === 'portrait' ? 'max-w-[794px]' : 'max-w-[1122px]'
+                        }`}
+                      >
+                        <div
+                          style={{
+                            aspectRatio: `${pageW} / ${pageH}`,
+                            paddingTop: `${(topMm / pageW) * 100}%`,
+                            paddingRight: `${(rightMm / pageW) * 100}%`,
+                            paddingBottom: `${(bottomMm / pageW) * 100}%`,
+                            paddingLeft: `${(leftMm / pageW) * 100}%`,
+                          }}
+                          className="w-full bg-white rounded-lg shadow-2xl overflow-hidden"
+                        >
+                          <img
+                            src={src}
+                            alt={`ទំព័រទី ${idx + 1}`}
+                            className="w-full h-auto max-h-full object-contain object-top mx-auto block"
+                          />
+                        </div>
+                      </div>
+                      <div className="text-center text-xs font-semibold text-slate-300">
+                        {toKhmerDigits(idx + 1)} /{' '}
+                        {toKhmerDigits(pdfPreviewModal.pageDataUrls.length)}
+                      </div>
+                    </div>
+                  );
+                })
               )}
             </div>
           </div>,
