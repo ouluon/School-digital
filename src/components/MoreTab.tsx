@@ -4,17 +4,19 @@ import {
   Award,
   BarChart3,
   Calendar,
+  CalendarDays,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   Download,
   ExternalLink,
+  FileSpreadsheet,
   FileText,
   LayoutGrid,
   ListOrdered,
   Loader2,
-  MoreHorizontal,
   Printer,
   RotateCcw,
   SlidersHorizontal,
@@ -23,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  AttendanceByMonth,
   ClassSettings,
   DomainGradesByTerm,
   KHMER_MONTHS,
@@ -33,6 +36,7 @@ import {
   getMonthlyScoresMonthYear,
 } from '../types/gradebook';
 import { ScoreSheetReportView } from './ScoreSheetReportView';
+import { AttendanceReportView } from './AttendanceReportView';
 import { StudentPhotosMap } from '../services/studentPhotos';
 import {
   computeAnnualResults,
@@ -54,7 +58,16 @@ import {
   triggerExcelDownload,
 } from '../services/excelExport';
 
-export type MoreViewMode = 'overview' | 'reports-menu' | 'ranking' | 'honor' | 'score-sheet';
+export type MoreViewMode =
+  | 'overview'
+  | 'reports-menu'
+  | 'ranking'
+  | 'honor'
+  | 'score-sheet'
+  | 'attendance-reports-menu'
+  | 'attendance-monthly-summary'
+  | 'attendance-monthly-extract'
+  | 'attendance-annual';
 export type ReportPeriodType = 'monthly' | 'semester1' | 'semester2' | 'annual';
 
 interface MoreTabProps {
@@ -68,8 +81,10 @@ interface MoreTabProps {
   semester2Scores: ScoreMap;
   annualScores: ScoreMap;
   domainGradesByTerm?: DomainGradesByTerm;
+  attendanceByMonth?: AttendanceByMonth;
   remarks: RemarksMap;
   teacherDisplayName?: string;
+  userId?: string | null;
 }
 
 interface RankedStudentRow {
@@ -427,8 +442,10 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   semester2Scores,
   annualScores,
   domainGradesByTerm,
+  attendanceByMonth = {},
   remarks,
   teacherDisplayName,
+  userId = null,
 }) => {
   const defaultMonthlyPeriod = getMonthlyScoresMonthYear(settings);
   const [periodType, setPeriodType] = useState<ReportPeriodType>('monthly');
@@ -1449,11 +1466,51 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             </div>
           </button>
 
-          {/* Coming Soon Placeholder Card */}
-          <div className="rounded-2xl border-2 border-dashed border-slate-300/85 dark:border-slate-700/80 bg-white/45 dark:bg-slate-900/35 px-5 py-8 flex items-center justify-center gap-2.5 text-xs sm:text-sm font-medium text-slate-400 dark:text-slate-500">
-            <MoreHorizontal className="w-4 h-4 shrink-0" />
-            <span>មុខងារបន្ថែមនឹងមកដល់ឆាប់ៗ</span>
-          </div>
+          {/* Featured Gradient Card: របាយការណ៍វត្តមានសិស្ស */}
+          <button
+            type="button"
+            onClick={() => onChangeViewMode('attendance-reports-menu')}
+            className="group relative w-full overflow-hidden rounded-2xl bg-gradient-to-br from-[#0f766e] via-[#0d9488] to-[#06b6d4] p-5 sm:p-6 text-left text-white shadow-lg shadow-teal-700/20 dark:shadow-teal-950/50 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl active:scale-[0.99] cursor-pointer"
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-10 -top-10 w-40 h-40 rounded-full bg-white/10"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute right-14 -bottom-14 w-32 h-32 rounded-full bg-white/10"
+            />
+
+            <div className="relative flex items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5 sm:gap-4 min-w-0 flex-1">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/20 border border-white/25 backdrop-blur-xs flex items-center justify-center shrink-0">
+                  <ClipboardList className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-2.5">
+                  <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-white leading-snug">
+                    របាយការណ៍វត្តមានសិស្ស
+                  </h2>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/20 border border-white/25 text-[11px] sm:text-xs font-semibold text-white whitespace-nowrap">
+                      តារាងសរុបវត្តមានប្រចាំខែ
+                    </span>
+                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/20 border border-white/25 text-[11px] sm:text-xs font-semibold text-white whitespace-nowrap">
+                      តារាងស្រង់វត្តមានប្រចាំខែ
+                    </span>
+                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/20 border border-white/25 text-[11px] sm:text-xs font-semibold text-white whitespace-nowrap">
+                      តារាងស្រង់វត្តមានប្រចាំឆ្នាំ
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <span className="w-10 h-10 rounded-full bg-white text-[#0f766e] flex items-center justify-center shrink-0 shadow-sm transition-transform duration-200 group-hover:translate-x-0.5">
+                <ChevronRight className="w-5 h-5" />
+              </span>
+            </div>
+          </button>
         </div>
       </div>
     );
@@ -1589,6 +1646,148 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         domainGradesByTerm={domainGradesByTerm}
         remarks={remarks}
         teacherDisplayName={teacherDisplayName}
+      />
+    );
+  }
+
+  // ==================== VIEW 6: ATTENDANCE REPORTS MENU ("របាយការណ៍វត្តមានសិស្ស") ====================
+  if (viewMode === 'attendance-reports-menu') {
+    return (
+      <div className="w-full min-w-0 space-y-5">
+        {/* Sub-Header with Back Button */}
+        <div className="flex items-center gap-3 px-0.5">
+          <button
+            type="button"
+            onClick={() => onChangeViewMode('overview')}
+            aria-label="ត្រឡប់ទៅផ្សេងៗ"
+            className="w-10 h-10 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-xs flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">
+              របាយការណ៍វត្តមានសិស្ស
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+              {classDisplayLabel} · {settings.academicYear}
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <div className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 px-0.5">
+            ជ្រើសរើសប្រភេទតារាងវត្តមាន
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {/* Button 1: តារាងសរុបវត្តមានប្រចាំខែ */}
+            <button
+              type="button"
+              onClick={() => onChangeViewMode('attendance-monthly-summary')}
+              className="group w-full rounded-2xl border-2 border-sky-400/90 dark:border-sky-500/75 bg-white dark:bg-slate-900 hover:bg-sky-50/40 dark:hover:bg-sky-950/25 p-4 sm:p-5 text-left shadow-sm transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-12 h-12 rounded-2xl bg-sky-100/90 dark:bg-sky-950/70 border border-sky-200/80 dark:border-sky-800/70 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                  <ClipboardList className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug truncate">
+                    តារាងសរុបវត្តមានប្រចាំខែ
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                    បញ្ជីហៅឈ្មោះសិស្ស និងសរុបប្រចាំខែ
+                  </div>
+                </div>
+              </div>
+
+              <span className="w-9 h-9 rounded-full border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5">
+                <ChevronRight className="w-4 h-4" />
+              </span>
+            </button>
+
+            {/* Button 2: តារាងស្រង់វត្តមានប្រចាំខែ */}
+            <button
+              type="button"
+              onClick={() => onChangeViewMode('attendance-monthly-extract')}
+              className="group w-full rounded-2xl border-2 border-amber-400/90 dark:border-amber-500/75 bg-white dark:bg-slate-900 hover:bg-amber-50/40 dark:hover:bg-amber-950/25 p-4 sm:p-5 text-left shadow-sm transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-12 h-12 rounded-2xl bg-amber-100/90 dark:bg-amber-950/70 border border-amber-200/80 dark:border-amber-800/70 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <CalendarDays className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug truncate">
+                    តារាងស្រង់វត្តមានប្រចាំខែ
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                    សម្រង់អវត្តមាន និងថ្ងៃខែឆ្នាំកំណើត
+                  </div>
+                </div>
+              </div>
+
+              <span className="w-9 h-9 rounded-full border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5">
+                <ChevronRight className="w-4 h-4" />
+              </span>
+            </button>
+
+            {/* Button 3: តារាងស្រង់វត្តមានប្រចាំឆ្នាំ */}
+            <button
+              type="button"
+              onClick={() => onChangeViewMode('attendance-annual')}
+              className="group w-full rounded-2xl border-2 border-emerald-400/90 dark:border-emerald-500/75 bg-white dark:bg-slate-900 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/25 p-4 sm:p-5 text-left shadow-sm transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-100/90 dark:bg-emerald-950/70 border border-emerald-200/80 dark:border-emerald-800/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <FileSpreadsheet className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug truncate">
+                    តារាងស្រង់វត្តមានប្រចាំឆ្នាំ
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                    ចំនួនអវត្តមានសិស្សតាមខែនីមួយៗ
+                  </div>
+                </div>
+              </div>
+
+              <span className="w-9 h-9 rounded-full border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5">
+                <ChevronRight className="w-4 h-4" />
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Auto-calc Info Banner */}
+        <div className="rounded-2xl bg-teal-50/90 dark:bg-teal-950/35 border border-teal-200/75 dark:border-teal-800/60 px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm text-teal-800 dark:text-teal-200">
+          <FileText className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+          <span>ទិន្នន័យគណនាដោយស្វ័យប្រវត្តិពីបញ្ជីវត្តមានដែលបានស្រង់រួច</span>
+        </div>
+      </div>
+    );
+  }
+
+  // ==================== VIEW 7: OFFICIAL ATTENDANCE REPORT VIEWS ====================
+  if (
+    viewMode === 'attendance-monthly-summary' ||
+    viewMode === 'attendance-monthly-extract' ||
+    viewMode === 'attendance-annual'
+  ) {
+    const reportType =
+      viewMode === 'attendance-monthly-summary'
+        ? 'monthly-summary'
+        : viewMode === 'attendance-monthly-extract'
+        ? 'monthly-extract'
+        : 'annual';
+    return (
+      <AttendanceReportView
+        reportType={reportType}
+        onBack={() => onChangeViewMode('attendance-reports-menu')}
+        settings={settings}
+        students={students}
+        attendanceByMonth={attendanceByMonth}
+        remarks={remarks}
+        teacherDisplayName={teacherDisplayName}
+        userId={userId}
       />
     );
   }

@@ -1079,8 +1079,13 @@ async function renderHtmlToPdfWithPages(
       const fontWeight = node.getAttribute('data-font-weight') || '400';
       const color = node.getAttribute('data-color') || '#0f172a';
       const rect = node.getBoundingClientRect();
-      const w = Math.max(12, Math.floor(rect.width));
-      const h = Math.max(30, Math.floor(rect.height));
+      const fillRowspan = node.getAttribute('data-pdf-fill-rowspan') === '1';
+      const parentCell = fillRowspan ? (node.closest('td, th') as HTMLElement | null) : null;
+      const cellRect = parentCell ? parentCell.getBoundingClientRect() : null;
+      const rawW = cellRect ? cellRect.width - 2 : rect.width;
+      const rawH = cellRect ? cellRect.height - 4 : rect.height;
+      const w = Math.max(12, Math.floor(rawW));
+      const h = Math.max(30, Math.floor(rawH));
       const dpr = Math.min(3, Math.max(2, captureScale));
 
       const canvas = iframeDoc.createElement('canvas');
@@ -1129,7 +1134,7 @@ async function renderHtmlToPdfWithPages(
       }
       if (current) lines.push(current);
 
-      // Gently shrink font size only if an unbroken Khmer word is wider than maxTextWidth
+      // Gently shrink font size if an unbroken Khmer word is wider than maxTextWidth
       let maxMeasured = 0;
       for (const line of lines) {
         maxMeasured = Math.max(maxMeasured, ctx.measureText(line).width);
@@ -1139,7 +1144,31 @@ async function renderHtmlToPdfWithPages(
         setFont(drawFontSize);
       }
 
-      const lineHeight = drawFontSize * 1.28;
+      // Also ensure stacked multi-line vertical text fits within narrow column width (e.g. holiday columns)
+      const maxStackWidth = Math.max(10, w - 2);
+      const lineSpacingFactor = 1.24;
+      if (lines.length > 1 && lines.length * drawFontSize * lineSpacingFactor > maxStackWidth) {
+        setFont(fontSize);
+        const singleLineWidth = ctx.measureText(label).width;
+        const singleFontSize =
+          singleLineWidth > 0
+            ? Math.min(fontSize, Math.max(6.5, fontSize * (maxTextWidth / singleLineWidth)))
+            : fontSize;
+        const multiFontSize = Math.max(
+          6.0,
+          maxStackWidth / (lines.length * lineSpacingFactor)
+        );
+        if (singleFontSize >= multiFontSize && singleFontSize <= maxStackWidth) {
+          lines.length = 0;
+          lines.push(label);
+          drawFontSize = singleFontSize;
+        } else {
+          drawFontSize = multiFontSize;
+        }
+        setFont(drawFontSize);
+      }
+
+      const lineHeight = drawFontSize * lineSpacingFactor;
       const startY = -((lines.length - 1) * lineHeight) / 2;
       lines.forEach((line, idx) => {
         ctx.fillText(line, 0, startY + idx * lineHeight);

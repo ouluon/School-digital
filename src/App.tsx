@@ -4470,8 +4470,10 @@ export default function App() {
             semester2Scores={semesterScoresByTerm['2'] || {}}
             annualScores={semesterScoresByTerm['annual'] || {}}
             domainGradesByTerm={domainGradesByTerm}
+            attendanceByMonth={attendanceByMonth}
             remarks={remarks}
             teacherDisplayName={userProfile?.displayName || settings.teacherName}
+            userId={user?.uid || null}
           />
         )}
           </main>
