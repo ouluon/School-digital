@@ -1020,7 +1020,7 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
       : '<div></div>';
 
     return `
-      <div style="background:#ffffff;color:#0f172a;padding:6px 6px 28px 6px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
+      <div style="background:#ffffff;color:#0f172a;padding:6px 0 28px 0;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
         <div style="text-align:center;margin-bottom:4px;">
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>

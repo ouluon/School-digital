@@ -135,7 +135,10 @@ function getDefaultDocConfig(reportType: AttendanceReportType): AttendanceDocCon
   };
 }
 
-function loadDocConfig(reportType: AttendanceReportType): AttendanceDocConfig {
+function loadDocConfig(
+  reportType: AttendanceReportType,
+  persistMigration = true
+): AttendanceDocConfig {
   const defaults = getDefaultDocConfig(reportType);
   if (typeof window === 'undefined') return defaults;
   try {
@@ -194,7 +197,7 @@ function loadDocConfig(reportType: AttendanceReportType): AttendanceDocConfig {
       teacherNameGapPx: num(parsed.teacherNameGapPx, defaults.teacherNameGapPx, 10, 110),
       teacherNameOffsetX: num(parsed.teacherNameOffsetX, defaults.teacherNameOffsetX, -120, 120),
     };
-    if (needsPortraitMarginMigration) {
+    if (needsPortraitMarginMigration && persistMigration) {
       window.localStorage.setItem(`${STORAGE_KEY_PREFIX}${reportType}`, JSON.stringify(result));
       window.localStorage.setItem(`${STORAGE_KEY_PREFIX}portrait_lr15_v1`, '1');
     }
@@ -264,9 +267,21 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
   const isPortrait = reportType === 'monthly-extract';
   const initialAtt = getAttendanceMonthYear(settings);
   const [selectedMonth, setSelectedMonth] = useState<number>(initialAtt.month || 12);
-  const [docConfig, setDocConfig] = useState<AttendanceDocConfig>(() =>
-    loadDocConfig(reportType)
-  );
+  const [docConfigState, setDocConfigState] = useState<{
+    type: AttendanceReportType;
+    config: AttendanceDocConfig;
+  }>(() => ({ type: reportType, config: loadDocConfig(reportType, true) }));
+  const docConfig =
+    docConfigState.type === reportType ? docConfigState.config : loadDocConfig(reportType, false);
+  const setDocConfig = (
+    action: AttendanceDocConfig | ((prev: AttendanceDocConfig) => AttendanceDocConfig)
+  ) => {
+    setDocConfigState((prev) => {
+      const base = prev.type === reportType ? prev.config : loadDocConfig(reportType, false);
+      const next = typeof action === 'function' ? action(base) : action;
+      return { type: reportType, config: next };
+    });
+  };
   const [docEditorOpen, setDocEditorOpen] = useState(false);
   const [docEditorTab, setDocEditorTab] = useState<'table' | 'margins' | 'header-sign'>('table');
   const [holidaysByYear, setHolidaysByYear] = useState<Record<number, CambodiaHoliday[]>>({});
@@ -302,21 +317,26 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
 
   // Reload per-report persisted config when switching reportType
   useEffect(() => {
-    setDocConfig(loadDocConfig(reportType));
+    setDocConfigState((prev) =>
+      prev.type === reportType
+        ? prev
+        : { type: reportType, config: loadDocConfig(reportType, true) }
+    );
   }, [reportType]);
 
-  // Persist config changes
+  // Persist config changes only when state matches active reportType
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    if (docConfigState.type !== reportType) return;
     try {
       window.localStorage.setItem(
         `${STORAGE_KEY_PREFIX}${reportType}`,
-        JSON.stringify(docConfig)
+        JSON.stringify(docConfigState.config)
       );
     } catch {
       // Ignore storage quota errors
     }
-  }, [docConfig, reportType]);
+  }, [docConfigState, reportType]);
 
   // Cleanup blob URL on unmount
   useEffect(() => {
@@ -785,7 +805,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
       `;
 
       return `
-        <div style="background:#ffffff;color:#0f172a;padding:6px 6px 32px 6px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
+        <div style="background:#ffffff;color:#0f172a;padding:6px 0 32px 0;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
           <div style="text-align:center;margin-bottom:4px;">
             <div style="${moulStyle}font-size:14px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
             <div style="${moulStyle}font-size:13px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
@@ -1072,7 +1092,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
     `;
 
     return `
-      <div style="background:#ffffff;color:#0f172a;padding:6px 6px 32px 6px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
+      <div style="background:#ffffff;color:#0f172a;padding:6px 0 32px 0;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
         <div style="text-align:center;margin-bottom:4px;">
           <div style="${moulStyle}font-size:14px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
           <div style="${moulStyle}font-size:13px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
