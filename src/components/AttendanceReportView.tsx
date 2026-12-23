@@ -53,6 +53,8 @@ import {
   shareFileViaNativeSheet,
   triggerExcelDownload,
 } from '../services/excelExport';
+import { DocConfigId } from '../services/docConfigsCloud';
+import { useCloudDocConfigSync } from '../hooks/useCloudDocConfigSync';
 
 export type AttendanceReportType = 'monthly-summary' | 'monthly-extract' | 'annual';
 
@@ -207,6 +209,63 @@ function getDefaultDocConfig(reportType: AttendanceReportType): AttendanceDocCon
   };
 }
 
+function normalizeAttendanceDocConfig(
+  reportType: AttendanceReportType,
+  parsed: Partial<AttendanceDocConfig>,
+  needsPortraitMarginMigration = false
+): AttendanceDocConfig {
+  const defaults = getDefaultDocConfig(reportType);
+  const num = (val: unknown, fallback: number, min: number, max: number) =>
+    typeof val === 'number' && Number.isFinite(val)
+      ? Math.min(max, Math.max(min, val))
+      : fallback;
+  const str = (val: unknown, fallback: string) =>
+    typeof val === 'string' ? val : fallback;
+  return {
+    rowPadY: num(parsed.rowPadY, defaults.rowPadY, 2, 16),
+    tableFontSize: num(parsed.tableFontSize, defaults.tableFontSize, 8, 15),
+    footerFontSize: num(parsed.footerFontSize, defaults.footerFontSize, 8.5, 14.5),
+    marginTopMm: num(parsed.marginTopMm, defaults.marginTopMm, 3, 25),
+    marginBottomMm: num(parsed.marginBottomMm, defaults.marginBottomMm, 3, 25),
+    marginLeftMm: needsPortraitMarginMigration
+      ? 15
+      : num(parsed.marginLeftMm, defaults.marginLeftMm, 3, 25),
+    marginRightMm: needsPortraitMarginMigration
+      ? 15
+      : num(parsed.marginRightMm, defaults.marginRightMm, 3, 25),
+    showDirectorBlock:
+      typeof parsed.showDirectorBlock === 'boolean'
+        ? parsed.showDirectorBlock
+        : defaults.showDirectorBlock,
+    showRemarksColumn:
+      typeof parsed.showRemarksColumn === 'boolean'
+        ? parsed.showRemarksColumn
+        : defaults.showRemarksColumn,
+    showClusterLine:
+      typeof parsed.showClusterLine === 'boolean'
+        ? parsed.showClusterLine
+        : defaults.showClusterLine,
+    customTitle: str(parsed.customTitle, defaults.customTitle),
+    customAcademicYear: str(parsed.customAcademicYear, defaults.customAcademicYear),
+    customDistrictLine: str(parsed.customDistrictLine, defaults.customDistrictLine),
+    customOfficeLine: str(parsed.customOfficeLine, defaults.customOfficeLine),
+    customClusterLine: str(parsed.customClusterLine, defaults.customClusterLine),
+    customSchoolLine: str(parsed.customSchoolLine, defaults.customSchoolLine),
+    customClassLine: str(parsed.customClassLine, defaults.customClassLine),
+    customLunarDate: str(parsed.customLunarDate, defaults.customLunarDate),
+    customSolarDate: str(parsed.customSolarDate, defaults.customSolarDate),
+    directorLine1: str(parsed.directorLine1, defaults.directorLine1),
+    directorTitle: str(parsed.directorTitle, defaults.directorTitle),
+    directorName: str(parsed.directorName, defaults.directorName),
+    directorNameGapPx: num(parsed.directorNameGapPx, defaults.directorNameGapPx, 10, 110),
+    directorNameOffsetX: num(parsed.directorNameOffsetX, defaults.directorNameOffsetX, -120, 120),
+    teacherTitle: str(parsed.teacherTitle, defaults.teacherTitle),
+    customTeacherName: str(parsed.customTeacherName, defaults.customTeacherName),
+    teacherNameGapPx: num(parsed.teacherNameGapPx, defaults.teacherNameGapPx, 10, 110),
+    teacherNameOffsetX: num(parsed.teacherNameOffsetX, defaults.teacherNameOffsetX, -120, 120),
+  };
+}
+
 function loadDocConfig(
   reportType: AttendanceReportType,
   persistMigration = true
@@ -217,58 +276,10 @@ function loadDocConfig(
     const raw = window.localStorage.getItem(`${STORAGE_KEY_PREFIX}${reportType}`);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<AttendanceDocConfig>;
-    const num = (val: unknown, fallback: number, min: number, max: number) =>
-      typeof val === 'number' && Number.isFinite(val)
-        ? Math.min(max, Math.max(min, val))
-        : fallback;
-    const str = (val: unknown, fallback: string) =>
-      typeof val === 'string' ? val : fallback;
     const needsPortraitMarginMigration =
       reportType === 'monthly-extract' &&
       !window.localStorage.getItem(`${STORAGE_KEY_PREFIX}portrait_lr15_v1`);
-    const result: AttendanceDocConfig = {
-      rowPadY: num(parsed.rowPadY, defaults.rowPadY, 2, 16),
-      tableFontSize: num(parsed.tableFontSize, defaults.tableFontSize, 8, 15),
-      footerFontSize: num(parsed.footerFontSize, defaults.footerFontSize, 8.5, 14.5),
-      marginTopMm: num(parsed.marginTopMm, defaults.marginTopMm, 3, 25),
-      marginBottomMm: num(parsed.marginBottomMm, defaults.marginBottomMm, 3, 25),
-      marginLeftMm: needsPortraitMarginMigration
-        ? 15
-        : num(parsed.marginLeftMm, defaults.marginLeftMm, 3, 25),
-      marginRightMm: needsPortraitMarginMigration
-        ? 15
-        : num(parsed.marginRightMm, defaults.marginRightMm, 3, 25),
-      showDirectorBlock:
-        typeof parsed.showDirectorBlock === 'boolean'
-          ? parsed.showDirectorBlock
-          : defaults.showDirectorBlock,
-      showRemarksColumn:
-        typeof parsed.showRemarksColumn === 'boolean'
-          ? parsed.showRemarksColumn
-          : defaults.showRemarksColumn,
-      showClusterLine:
-        typeof parsed.showClusterLine === 'boolean'
-          ? parsed.showClusterLine
-          : defaults.showClusterLine,
-      customTitle: str(parsed.customTitle, defaults.customTitle),
-      customAcademicYear: str(parsed.customAcademicYear, defaults.customAcademicYear),
-      customDistrictLine: str(parsed.customDistrictLine, defaults.customDistrictLine),
-      customOfficeLine: str(parsed.customOfficeLine, defaults.customOfficeLine),
-      customClusterLine: str(parsed.customClusterLine, defaults.customClusterLine),
-      customSchoolLine: str(parsed.customSchoolLine, defaults.customSchoolLine),
-      customClassLine: str(parsed.customClassLine, defaults.customClassLine),
-      customLunarDate: str(parsed.customLunarDate, defaults.customLunarDate),
-      customSolarDate: str(parsed.customSolarDate, defaults.customSolarDate),
-      directorLine1: str(parsed.directorLine1, defaults.directorLine1),
-      directorTitle: str(parsed.directorTitle, defaults.directorTitle),
-      directorName: str(parsed.directorName, defaults.directorName),
-      directorNameGapPx: num(parsed.directorNameGapPx, defaults.directorNameGapPx, 10, 110),
-      directorNameOffsetX: num(parsed.directorNameOffsetX, defaults.directorNameOffsetX, -120, 120),
-      teacherTitle: str(parsed.teacherTitle, defaults.teacherTitle),
-      customTeacherName: str(parsed.customTeacherName, defaults.customTeacherName),
-      teacherNameGapPx: num(parsed.teacherNameGapPx, defaults.teacherNameGapPx, 10, 110),
-      teacherNameOffsetX: num(parsed.teacherNameOffsetX, defaults.teacherNameOffsetX, -120, 120),
-    };
+    const result = normalizeAttendanceDocConfig(reportType, parsed, needsPortraitMarginMigration);
     if (needsPortraitMarginMigration && persistMigration) {
       window.localStorage.setItem(`${STORAGE_KEY_PREFIX}${reportType}`, JSON.stringify(result));
       window.localStorage.setItem(`${STORAGE_KEY_PREFIX}portrait_lr15_v1`, '1');
@@ -409,6 +420,26 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
       // Ignore storage quota errors
     }
   }, [docConfigState, reportType]);
+
+  const cloudConfigId: DocConfigId =
+    reportType === 'monthly-extract'
+      ? 'attendance_monthly_extract'
+      : reportType === 'monthly-summary'
+      ? 'attendance_monthly_summary'
+      : 'attendance_annual';
+  const defaultReportConfig = useMemo(() => getDefaultDocConfig(reportType), [reportType]);
+
+  useCloudDocConfigSync<AttendanceDocConfig>({
+    userId,
+    configId: cloudConfigId,
+    config: docConfig,
+    defaultConfig: defaultReportConfig,
+    enabled: Boolean(userId) && docConfigState.type === reportType,
+    normalize: (raw) => normalizeAttendanceDocConfig(reportType, raw, false),
+    onApplyRemote: (next) => {
+      setDocConfigState({ type: reportType, config: next });
+    },
+  });
 
   // Cleanup blob URL on unmount
   useEffect(() => {

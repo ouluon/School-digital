@@ -47,6 +47,7 @@ import {
   shareFileViaNativeSheet,
   triggerExcelDownload,
 } from '../services/excelExport';
+import { useCloudDocConfigSync } from '../hooks/useCloudDocConfigSync';
 
 export type ScoreSheetPeriodType = 'monthly' | 'semester1' | 'semester2';
 
@@ -61,6 +62,7 @@ interface ScoreSheetReportViewProps {
   domainGradesByTerm?: DomainGradesByTerm;
   remarks: RemarksMap;
   teacherDisplayName?: string;
+  userId?: string | null;
 }
 
 interface ScoreSheetDocConfig {
@@ -134,82 +136,87 @@ function clampNum(val: unknown, min: number, max: number, fallback: number): num
   return Math.max(min, Math.min(max, val));
 }
 
+function normalizeScoreSheetConfig(
+  parsed: Partial<ScoreSheetDocConfig>
+): ScoreSheetDocConfig {
+  return {
+    rowPaddingY: clampNum(parsed.rowPaddingY, 2, 12, DEFAULT_CONFIG.rowPaddingY),
+    headerHeightPx: clampNum(parsed.headerHeightPx, 68, 130, DEFAULT_CONFIG.headerHeightPx),
+    tableFontSize: clampNum(parsed.tableFontSize, 8, 13, DEFAULT_CONFIG.tableFontSize),
+    headerBgMode: parsed.headerBgMode === 'tinted' ? 'tinted' : 'white',
+    marginTopMm: clampNum(parsed.marginTopMm, 3, 22, DEFAULT_CONFIG.marginTopMm),
+    marginBottomMm: clampNum(parsed.marginBottomMm, 3, 22, DEFAULT_CONFIG.marginBottomMm),
+    marginLeftMm: clampNum(parsed.marginLeftMm, 3, 22, DEFAULT_CONFIG.marginLeftMm),
+    marginRightMm: clampNum(parsed.marginRightMm, 3, 22, DEFAULT_CONFIG.marginRightMm),
+    customTitle: typeof parsed.customTitle === 'string' ? parsed.customTitle : '',
+    customAcademicYear:
+      typeof parsed.customAcademicYear === 'string' ? parsed.customAcademicYear : '',
+    customDistrictLine:
+      typeof parsed.customDistrictLine === 'string' ? parsed.customDistrictLine : '',
+    customOfficeLine:
+      typeof parsed.customOfficeLine === 'string' ? parsed.customOfficeLine : '',
+    customSchoolLine:
+      typeof parsed.customSchoolLine === 'string' ? parsed.customSchoolLine : '',
+    customClassLine: typeof parsed.customClassLine === 'string' ? parsed.customClassLine : '',
+    customLunarDate: typeof parsed.customLunarDate === 'string' ? parsed.customLunarDate : '',
+    customSolarDate: typeof parsed.customSolarDate === 'string' ? parsed.customSolarDate : '',
+    showDistribution:
+      typeof parsed.showDistribution === 'boolean'
+        ? parsed.showDistribution
+        : DEFAULT_CONFIG.showDistribution,
+    showDirectorBlock:
+      typeof parsed.showDirectorBlock === 'boolean'
+        ? parsed.showDirectorBlock
+        : DEFAULT_CONFIG.showDirectorBlock,
+    directorLine1:
+      typeof parsed.directorLine1 === 'string'
+        ? parsed.directorLine1
+        : DEFAULT_CONFIG.directorLine1,
+    directorTitle:
+      typeof parsed.directorTitle === 'string'
+        ? parsed.directorTitle
+        : DEFAULT_CONFIG.directorTitle,
+    directorName: typeof parsed.directorName === 'string' ? parsed.directorName : '',
+    teacherTitle:
+      typeof parsed.teacherTitle === 'string'
+        ? parsed.teacherTitle
+        : DEFAULT_CONFIG.teacherTitle,
+    customTeacherName:
+      typeof parsed.customTeacherName === 'string' ? parsed.customTeacherName : '',
+    directorNameGapPx: clampNum(
+      parsed.directorNameGapPx,
+      8,
+      110,
+      DEFAULT_CONFIG.directorNameGapPx
+    ),
+    directorNameOffsetX: clampNum(
+      parsed.directorNameOffsetX,
+      -100,
+      100,
+      DEFAULT_CONFIG.directorNameOffsetX
+    ),
+    teacherNameGapPx: clampNum(
+      parsed.teacherNameGapPx,
+      8,
+      110,
+      DEFAULT_CONFIG.teacherNameGapPx
+    ),
+    teacherNameOffsetX: clampNum(
+      parsed.teacherNameOffsetX,
+      -100,
+      100,
+      DEFAULT_CONFIG.teacherNameOffsetX
+    ),
+    footerFontSize: clampNum(parsed.footerFontSize, 10, 15, DEFAULT_CONFIG.footerFontSize),
+  };
+}
+
 function loadConfig(): ScoreSheetDocConfig {
   if (typeof window === 'undefined') return DEFAULT_CONFIG;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_CONFIG;
-    const parsed = JSON.parse(raw) as Partial<ScoreSheetDocConfig>;
-    return {
-      rowPaddingY: clampNum(parsed.rowPaddingY, 2, 12, DEFAULT_CONFIG.rowPaddingY),
-      headerHeightPx: clampNum(parsed.headerHeightPx, 68, 130, DEFAULT_CONFIG.headerHeightPx),
-      tableFontSize: clampNum(parsed.tableFontSize, 8, 13, DEFAULT_CONFIG.tableFontSize),
-      headerBgMode: parsed.headerBgMode === 'tinted' ? 'tinted' : 'white',
-      marginTopMm: clampNum(parsed.marginTopMm, 3, 22, DEFAULT_CONFIG.marginTopMm),
-      marginBottomMm: clampNum(parsed.marginBottomMm, 3, 22, DEFAULT_CONFIG.marginBottomMm),
-      marginLeftMm: clampNum(parsed.marginLeftMm, 3, 22, DEFAULT_CONFIG.marginLeftMm),
-      marginRightMm: clampNum(parsed.marginRightMm, 3, 22, DEFAULT_CONFIG.marginRightMm),
-      customTitle: typeof parsed.customTitle === 'string' ? parsed.customTitle : '',
-      customAcademicYear:
-        typeof parsed.customAcademicYear === 'string' ? parsed.customAcademicYear : '',
-      customDistrictLine:
-        typeof parsed.customDistrictLine === 'string' ? parsed.customDistrictLine : '',
-      customOfficeLine:
-        typeof parsed.customOfficeLine === 'string' ? parsed.customOfficeLine : '',
-      customSchoolLine:
-        typeof parsed.customSchoolLine === 'string' ? parsed.customSchoolLine : '',
-      customClassLine: typeof parsed.customClassLine === 'string' ? parsed.customClassLine : '',
-      customLunarDate: typeof parsed.customLunarDate === 'string' ? parsed.customLunarDate : '',
-      customSolarDate: typeof parsed.customSolarDate === 'string' ? parsed.customSolarDate : '',
-      showDistribution:
-        typeof parsed.showDistribution === 'boolean'
-          ? parsed.showDistribution
-          : DEFAULT_CONFIG.showDistribution,
-      showDirectorBlock:
-        typeof parsed.showDirectorBlock === 'boolean'
-          ? parsed.showDirectorBlock
-          : DEFAULT_CONFIG.showDirectorBlock,
-      directorLine1:
-        typeof parsed.directorLine1 === 'string'
-          ? parsed.directorLine1
-          : DEFAULT_CONFIG.directorLine1,
-      directorTitle:
-        typeof parsed.directorTitle === 'string'
-          ? parsed.directorTitle
-          : DEFAULT_CONFIG.directorTitle,
-      directorName: typeof parsed.directorName === 'string' ? parsed.directorName : '',
-      teacherTitle:
-        typeof parsed.teacherTitle === 'string'
-          ? parsed.teacherTitle
-          : DEFAULT_CONFIG.teacherTitle,
-      customTeacherName:
-        typeof parsed.customTeacherName === 'string' ? parsed.customTeacherName : '',
-      directorNameGapPx: clampNum(
-        parsed.directorNameGapPx,
-        8,
-        110,
-        DEFAULT_CONFIG.directorNameGapPx
-      ),
-      directorNameOffsetX: clampNum(
-        parsed.directorNameOffsetX,
-        -100,
-        100,
-        DEFAULT_CONFIG.directorNameOffsetX
-      ),
-      teacherNameGapPx: clampNum(
-        parsed.teacherNameGapPx,
-        8,
-        110,
-        DEFAULT_CONFIG.teacherNameGapPx
-      ),
-      teacherNameOffsetX: clampNum(
-        parsed.teacherNameOffsetX,
-        -100,
-        100,
-        DEFAULT_CONFIG.teacherNameOffsetX
-      ),
-      footerFontSize: clampNum(parsed.footerFontSize, 10, 15, DEFAULT_CONFIG.footerFontSize),
-    };
+    return normalizeScoreSheetConfig(JSON.parse(raw) as Partial<ScoreSheetDocConfig>);
   } catch {
     return DEFAULT_CONFIG;
   }
@@ -407,6 +414,7 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
   domainGradesByTerm = {},
   remarks,
   teacherDisplayName,
+  userId,
 }) => {
   const defaultMonthly = getMonthlyScoresMonthYear(settings);
   const [periodType, setPeriodType] = useState<ScoreSheetPeriodType>('monthly');
@@ -447,6 +455,16 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
       // Ignore storage quota errors
     }
   }, [docConfig]);
+
+  useCloudDocConfigSync<ScoreSheetDocConfig>({
+    userId,
+    configId: 'score_sheet',
+    config: docConfig,
+    defaultConfig: DEFAULT_CONFIG,
+    enabled: Boolean(userId),
+    normalize: normalizeScoreSheetConfig,
+    onApplyRemote: setDocConfig,
+  });
 
   useEffect(() => {
     setSelectedMonth(defaultMonthly.month);

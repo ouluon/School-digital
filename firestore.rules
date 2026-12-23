@@ -632,6 +632,32 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidUserDocConfig(data, userId, configId) {
+      return data.keys().hasAll(['userId', 'configId', 'config', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'configId', 'config', 'createdAt', 'updatedAt']) &&
+        data.userId is string &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.configId is string &&
+        data.configId.size() >= 1 &&
+        data.configId.size() <= 64 &&
+        data.configId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.configId == configId &&
+        data.configId in [
+          'ranking',
+          'honor',
+          'score_sheet',
+          'attendance_monthly_extract',
+          'attendance_monthly_summary',
+          'attendance_annual'
+        ] &&
+        data.config is map &&
+        data.config.keys().size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidSchoolClass(data, schoolId) {
       return data.keys().hasAll([
           'schoolId',
@@ -1027,6 +1053,51 @@ service cloud.firestore {
 
         allow delete: if isValidId(userId) &&
           isValidId(studentId) &&
+          isVerifiedOwner(userId) &&
+          existing().userId == request.auth.uid;
+      }
+
+      // Per-Teacher Report / Document Editor Configs (Strictly Owner-Isolated, Cross-Device Sync)
+      match /docConfigs/{configId} {
+        allow get: if isValidId(userId) &&
+          isValidId(configId) &&
+          configId in [
+            'ranking',
+            'honor',
+            'score_sheet',
+            'attendance_monthly_extract',
+            'attendance_monthly_summary',
+            'attendance_annual'
+          ] &&
+          isOwner(userId) &&
+          (resource == null || existing().userId == request.auth.uid);
+
+        allow list: if false;
+
+        allow create: if isValidId(userId) &&
+          isValidId(configId) &&
+          isVerifiedOwner(userId) &&
+          isValidUserDocConfig(incoming(), userId, configId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/users/$(userId)) &&
+          getAfter(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+
+        allow update: if isValidId(userId) &&
+          isValidId(configId) &&
+          isVerifiedOwner(userId) &&
+          isValidUserDocConfig(incoming(), userId, configId) &&
+          incoming().userId == existing().userId &&
+          incoming().configId == existing().configId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'config',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) &&
+          isValidId(configId) &&
           isVerifiedOwner(userId) &&
           existing().userId == request.auth.uid;
       }

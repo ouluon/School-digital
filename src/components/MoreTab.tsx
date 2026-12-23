@@ -38,6 +38,7 @@ import {
 import { ScoreSheetReportView } from './ScoreSheetReportView';
 import { AttendanceReportView } from './AttendanceReportView';
 import { StudentPhotosMap } from '../services/studentPhotos';
+import { useCloudDocConfigSync } from '../hooks/useCloudDocConfigSync';
 import {
   computeAnnualResults,
   computeCombinedMonthlyResults,
@@ -164,104 +165,107 @@ function clampNumber(val: unknown, min: number, max: number, fallback: number): 
   return Math.max(min, Math.min(max, val));
 }
 
+function normalizeRankingDocConfig(parsed: Partial<RankingDocConfig>): RankingDocConfig {
+  return {
+    rowPaddingY: clampNumber(parsed.rowPaddingY, 2, 14, DEFAULT_RANKING_DOC_CONFIG.rowPaddingY),
+    tableFontSize: clampNumber(
+      parsed.tableFontSize,
+      10,
+      15,
+      DEFAULT_RANKING_DOC_CONFIG.tableFontSize
+    ),
+    tableGapPx: clampNumber(parsed.tableGapPx, 0, 24, DEFAULT_RANKING_DOC_CONFIG.tableGapPx),
+    headerBgMode: parsed.headerBgMode === 'white' ? 'white' : 'tinted',
+    marginTopMm: clampNumber(parsed.marginTopMm, 3, 25, DEFAULT_RANKING_DOC_CONFIG.marginTopMm),
+    marginBottomMm: clampNumber(
+      parsed.marginBottomMm,
+      3,
+      25,
+      DEFAULT_RANKING_DOC_CONFIG.marginBottomMm
+    ),
+    marginLeftMm: clampNumber(
+      parsed.marginLeftMm,
+      3,
+      25,
+      DEFAULT_RANKING_DOC_CONFIG.marginLeftMm
+    ),
+    marginRightMm: clampNumber(
+      parsed.marginRightMm,
+      3,
+      25,
+      DEFAULT_RANKING_DOC_CONFIG.marginRightMm
+    ),
+    customTitle: typeof parsed.customTitle === 'string' ? parsed.customTitle : '',
+    customAcademicYear:
+      typeof parsed.customAcademicYear === 'string' ? parsed.customAcademicYear : '',
+    customClusterLine:
+      typeof parsed.customClusterLine === 'string' ? parsed.customClusterLine : '',
+    customSchoolLine: typeof parsed.customSchoolLine === 'string' ? parsed.customSchoolLine : '',
+    customClassLine: typeof parsed.customClassLine === 'string' ? parsed.customClassLine : '',
+    customLunarDate: typeof parsed.customLunarDate === 'string' ? parsed.customLunarDate : '',
+    customSolarDate: typeof parsed.customSolarDate === 'string' ? parsed.customSolarDate : '',
+    showSummary:
+      typeof parsed.showSummary === 'boolean'
+        ? parsed.showSummary
+        : DEFAULT_RANKING_DOC_CONFIG.showSummary,
+    showDirectorBlock:
+      typeof parsed.showDirectorBlock === 'boolean'
+        ? parsed.showDirectorBlock
+        : DEFAULT_RANKING_DOC_CONFIG.showDirectorBlock,
+    directorLine1:
+      typeof parsed.directorLine1 === 'string'
+        ? parsed.directorLine1
+        : DEFAULT_RANKING_DOC_CONFIG.directorLine1,
+    directorTitle:
+      typeof parsed.directorTitle === 'string'
+        ? parsed.directorTitle
+        : DEFAULT_RANKING_DOC_CONFIG.directorTitle,
+    directorName: typeof parsed.directorName === 'string' ? parsed.directorName : '',
+    teacherTitle:
+      typeof parsed.teacherTitle === 'string'
+        ? parsed.teacherTitle
+        : DEFAULT_RANKING_DOC_CONFIG.teacherTitle,
+    customTeacherName:
+      typeof parsed.customTeacherName === 'string' ? parsed.customTeacherName : '',
+    directorNameGapPx: clampNumber(
+      parsed.directorNameGapPx,
+      8,
+      120,
+      DEFAULT_RANKING_DOC_CONFIG.directorNameGapPx
+    ),
+    directorNameOffsetX: clampNumber(
+      parsed.directorNameOffsetX,
+      -100,
+      100,
+      DEFAULT_RANKING_DOC_CONFIG.directorNameOffsetX
+    ),
+    teacherNameGapPx: clampNumber(
+      parsed.teacherNameGapPx,
+      8,
+      120,
+      DEFAULT_RANKING_DOC_CONFIG.teacherNameGapPx
+    ),
+    teacherNameOffsetX: clampNumber(
+      parsed.teacherNameOffsetX,
+      -100,
+      100,
+      DEFAULT_RANKING_DOC_CONFIG.teacherNameOffsetX
+    ),
+    footerFontSize: clampNumber(
+      parsed.footerFontSize,
+      12,
+      17,
+      DEFAULT_RANKING_DOC_CONFIG.footerFontSize
+    ),
+  };
+}
+
 function loadRankingDocConfig(): RankingDocConfig {
   if (typeof window === 'undefined') return DEFAULT_RANKING_DOC_CONFIG;
   try {
     const raw = window.localStorage.getItem(RANKING_DOC_CONFIG_STORAGE_KEY);
     if (!raw) return DEFAULT_RANKING_DOC_CONFIG;
-    const parsed = JSON.parse(raw) as Partial<RankingDocConfig>;
-    return {
-      rowPaddingY: clampNumber(parsed.rowPaddingY, 2, 14, DEFAULT_RANKING_DOC_CONFIG.rowPaddingY),
-      tableFontSize: clampNumber(
-        parsed.tableFontSize,
-        10,
-        15,
-        DEFAULT_RANKING_DOC_CONFIG.tableFontSize
-      ),
-      tableGapPx: clampNumber(parsed.tableGapPx, 0, 24, DEFAULT_RANKING_DOC_CONFIG.tableGapPx),
-      headerBgMode: parsed.headerBgMode === 'white' ? 'white' : 'tinted',
-      marginTopMm: clampNumber(parsed.marginTopMm, 3, 25, DEFAULT_RANKING_DOC_CONFIG.marginTopMm),
-      marginBottomMm: clampNumber(
-        parsed.marginBottomMm,
-        3,
-        25,
-        DEFAULT_RANKING_DOC_CONFIG.marginBottomMm
-      ),
-      marginLeftMm: clampNumber(
-        parsed.marginLeftMm,
-        3,
-        25,
-        DEFAULT_RANKING_DOC_CONFIG.marginLeftMm
-      ),
-      marginRightMm: clampNumber(
-        parsed.marginRightMm,
-        3,
-        25,
-        DEFAULT_RANKING_DOC_CONFIG.marginRightMm
-      ),
-      customTitle: typeof parsed.customTitle === 'string' ? parsed.customTitle : '',
-      customAcademicYear:
-        typeof parsed.customAcademicYear === 'string' ? parsed.customAcademicYear : '',
-      customClusterLine:
-        typeof parsed.customClusterLine === 'string' ? parsed.customClusterLine : '',
-      customSchoolLine: typeof parsed.customSchoolLine === 'string' ? parsed.customSchoolLine : '',
-      customClassLine: typeof parsed.customClassLine === 'string' ? parsed.customClassLine : '',
-      customLunarDate: typeof parsed.customLunarDate === 'string' ? parsed.customLunarDate : '',
-      customSolarDate: typeof parsed.customSolarDate === 'string' ? parsed.customSolarDate : '',
-      showSummary:
-        typeof parsed.showSummary === 'boolean'
-          ? parsed.showSummary
-          : DEFAULT_RANKING_DOC_CONFIG.showSummary,
-      showDirectorBlock:
-        typeof parsed.showDirectorBlock === 'boolean'
-          ? parsed.showDirectorBlock
-          : DEFAULT_RANKING_DOC_CONFIG.showDirectorBlock,
-      directorLine1:
-        typeof parsed.directorLine1 === 'string'
-          ? parsed.directorLine1
-          : DEFAULT_RANKING_DOC_CONFIG.directorLine1,
-      directorTitle:
-        typeof parsed.directorTitle === 'string'
-          ? parsed.directorTitle
-          : DEFAULT_RANKING_DOC_CONFIG.directorTitle,
-      directorName: typeof parsed.directorName === 'string' ? parsed.directorName : '',
-      teacherTitle:
-        typeof parsed.teacherTitle === 'string'
-          ? parsed.teacherTitle
-          : DEFAULT_RANKING_DOC_CONFIG.teacherTitle,
-      customTeacherName:
-        typeof parsed.customTeacherName === 'string' ? parsed.customTeacherName : '',
-      directorNameGapPx: clampNumber(
-        parsed.directorNameGapPx,
-        8,
-        120,
-        DEFAULT_RANKING_DOC_CONFIG.directorNameGapPx
-      ),
-      directorNameOffsetX: clampNumber(
-        parsed.directorNameOffsetX,
-        -100,
-        100,
-        DEFAULT_RANKING_DOC_CONFIG.directorNameOffsetX
-      ),
-      teacherNameGapPx: clampNumber(
-        parsed.teacherNameGapPx,
-        8,
-        120,
-        DEFAULT_RANKING_DOC_CONFIG.teacherNameGapPx
-      ),
-      teacherNameOffsetX: clampNumber(
-        parsed.teacherNameOffsetX,
-        -100,
-        100,
-        DEFAULT_RANKING_DOC_CONFIG.teacherNameOffsetX
-      ),
-      footerFontSize: clampNumber(
-        parsed.footerFontSize,
-        12,
-        17,
-        DEFAULT_RANKING_DOC_CONFIG.footerFontSize
-      ),
-    };
+    return normalizeRankingDocConfig(JSON.parse(raw) as Partial<RankingDocConfig>);
   } catch {
     return DEFAULT_RANKING_DOC_CONFIG;
   }
@@ -329,90 +333,93 @@ const DEFAULT_HONOR_DOC_CONFIG: HonorDocConfig = {
   footerFontSize: 12,
 };
 
+function normalizeHonorDocConfig(parsed: Partial<HonorDocConfig>): HonorDocConfig {
+  const str = (val: unknown, fallback = '') => (typeof val === 'string' ? val : fallback);
+  return {
+    nameFontSize: clampNumber(parsed.nameFontSize, 12, 22, DEFAULT_HONOR_DOC_CONFIG.nameFontSize),
+    nameBoxWidth: clampNumber(
+      parsed.nameBoxWidth,
+      220,
+      345,
+      DEFAULT_HONOR_DOC_CONFIG.nameBoxWidth
+    ),
+    photoWidth: clampNumber(parsed.photoWidth, 72, 124, DEFAULT_HONOR_DOC_CONFIG.photoWidth),
+    photoNameGapPx: clampNumber(
+      parsed.photoNameGapPx,
+      8,
+      36,
+      DEFAULT_HONOR_DOC_CONFIG.photoNameGapPx
+    ),
+    rowGapPx: clampNumber(parsed.rowGapPx, 28, 68, DEFAULT_HONOR_DOC_CONFIG.rowGapPx),
+    marginTopMm: clampNumber(parsed.marginTopMm, 3, 25, DEFAULT_HONOR_DOC_CONFIG.marginTopMm),
+    marginBottomMm: clampNumber(
+      parsed.marginBottomMm,
+      3,
+      25,
+      DEFAULT_HONOR_DOC_CONFIG.marginBottomMm
+    ),
+    marginLeftMm: clampNumber(parsed.marginLeftMm, 3, 25, DEFAULT_HONOR_DOC_CONFIG.marginLeftMm),
+    marginRightMm: clampNumber(
+      parsed.marginRightMm,
+      3,
+      25,
+      DEFAULT_HONOR_DOC_CONFIG.marginRightMm
+    ),
+    customTitle: str(parsed.customTitle),
+    customAcademicYear: str(parsed.customAcademicYear),
+    customClusterLine: str(parsed.customClusterLine),
+    customSchoolLine: str(parsed.customSchoolLine),
+    customClassLine: str(parsed.customClassLine),
+    customLunarDate: str(parsed.customLunarDate),
+    customSolarDate: str(parsed.customSolarDate),
+    showDirectorBlock:
+      typeof parsed.showDirectorBlock === 'boolean'
+        ? parsed.showDirectorBlock
+        : DEFAULT_HONOR_DOC_CONFIG.showDirectorBlock,
+    directorLine1: str(parsed.directorLine1, DEFAULT_HONOR_DOC_CONFIG.directorLine1),
+    directorTitle: str(parsed.directorTitle, DEFAULT_HONOR_DOC_CONFIG.directorTitle),
+    directorName: str(parsed.directorName),
+    directorNameGapPx: clampNumber(
+      parsed.directorNameGapPx,
+      8,
+      120,
+      DEFAULT_HONOR_DOC_CONFIG.directorNameGapPx
+    ),
+    directorNameOffsetX: clampNumber(
+      parsed.directorNameOffsetX,
+      -100,
+      100,
+      DEFAULT_HONOR_DOC_CONFIG.directorNameOffsetX
+    ),
+    teacherTitle: str(parsed.teacherTitle, DEFAULT_HONOR_DOC_CONFIG.teacherTitle),
+    customTeacherName: str(parsed.customTeacherName),
+    teacherNameGapPx: clampNumber(
+      parsed.teacherNameGapPx,
+      8,
+      120,
+      DEFAULT_HONOR_DOC_CONFIG.teacherNameGapPx
+    ),
+    teacherNameOffsetX: clampNumber(
+      parsed.teacherNameOffsetX,
+      -100,
+      100,
+      DEFAULT_HONOR_DOC_CONFIG.teacherNameOffsetX
+    ),
+    footerFontSize: clampNumber(
+      parsed.footerFontSize,
+      9.5,
+      15,
+      DEFAULT_HONOR_DOC_CONFIG.footerFontSize
+    ),
+  };
+}
+
 function loadHonorDocConfig(): HonorDocConfig {
   if (typeof window === 'undefined') return DEFAULT_HONOR_DOC_CONFIG;
   try {
     const raw = window.localStorage.getItem(HONOR_DOC_CONFIG_STORAGE_KEY);
     if (!raw) return DEFAULT_HONOR_DOC_CONFIG;
-    const parsed = JSON.parse(raw) as Partial<HonorDocConfig>;
-    const str = (val: unknown, fallback = '') => (typeof val === 'string' ? val : fallback);
-    return {
-      nameFontSize: clampNumber(parsed.nameFontSize, 12, 22, DEFAULT_HONOR_DOC_CONFIG.nameFontSize),
-      nameBoxWidth: clampNumber(
-        parsed.nameBoxWidth,
-        220,
-        345,
-        DEFAULT_HONOR_DOC_CONFIG.nameBoxWidth
-      ),
-      photoWidth: clampNumber(parsed.photoWidth, 72, 124, DEFAULT_HONOR_DOC_CONFIG.photoWidth),
-      photoNameGapPx: clampNumber(
-        parsed.photoNameGapPx,
-        8,
-        36,
-        DEFAULT_HONOR_DOC_CONFIG.photoNameGapPx
-      ),
-      rowGapPx: clampNumber(parsed.rowGapPx, 28, 68, DEFAULT_HONOR_DOC_CONFIG.rowGapPx),
-      marginTopMm: clampNumber(parsed.marginTopMm, 3, 25, DEFAULT_HONOR_DOC_CONFIG.marginTopMm),
-      marginBottomMm: clampNumber(
-        parsed.marginBottomMm,
-        3,
-        25,
-        DEFAULT_HONOR_DOC_CONFIG.marginBottomMm
-      ),
-      marginLeftMm: clampNumber(parsed.marginLeftMm, 3, 25, DEFAULT_HONOR_DOC_CONFIG.marginLeftMm),
-      marginRightMm: clampNumber(
-        parsed.marginRightMm,
-        3,
-        25,
-        DEFAULT_HONOR_DOC_CONFIG.marginRightMm
-      ),
-      customTitle: str(parsed.customTitle),
-      customAcademicYear: str(parsed.customAcademicYear),
-      customClusterLine: str(parsed.customClusterLine),
-      customSchoolLine: str(parsed.customSchoolLine),
-      customClassLine: str(parsed.customClassLine),
-      customLunarDate: str(parsed.customLunarDate),
-      customSolarDate: str(parsed.customSolarDate),
-      showDirectorBlock:
-        typeof parsed.showDirectorBlock === 'boolean'
-          ? parsed.showDirectorBlock
-          : DEFAULT_HONOR_DOC_CONFIG.showDirectorBlock,
-      directorLine1: str(parsed.directorLine1, DEFAULT_HONOR_DOC_CONFIG.directorLine1),
-      directorTitle: str(parsed.directorTitle, DEFAULT_HONOR_DOC_CONFIG.directorTitle),
-      directorName: str(parsed.directorName),
-      directorNameGapPx: clampNumber(
-        parsed.directorNameGapPx,
-        8,
-        120,
-        DEFAULT_HONOR_DOC_CONFIG.directorNameGapPx
-      ),
-      directorNameOffsetX: clampNumber(
-        parsed.directorNameOffsetX,
-        -100,
-        100,
-        DEFAULT_HONOR_DOC_CONFIG.directorNameOffsetX
-      ),
-      teacherTitle: str(parsed.teacherTitle, DEFAULT_HONOR_DOC_CONFIG.teacherTitle),
-      customTeacherName: str(parsed.customTeacherName),
-      teacherNameGapPx: clampNumber(
-        parsed.teacherNameGapPx,
-        8,
-        120,
-        DEFAULT_HONOR_DOC_CONFIG.teacherNameGapPx
-      ),
-      teacherNameOffsetX: clampNumber(
-        parsed.teacherNameOffsetX,
-        -100,
-        100,
-        DEFAULT_HONOR_DOC_CONFIG.teacherNameOffsetX
-      ),
-      footerFontSize: clampNumber(
-        parsed.footerFontSize,
-        9.5,
-        15,
-        DEFAULT_HONOR_DOC_CONFIG.footerFontSize
-      ),
-    };
+    return normalizeHonorDocConfig(JSON.parse(raw) as Partial<HonorDocConfig>);
   } catch {
     return DEFAULT_HONOR_DOC_CONFIG;
   }
@@ -709,6 +716,26 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       // Ignore storage quota errors
     }
   }, [honorDocConfig]);
+
+  useCloudDocConfigSync<RankingDocConfig>({
+    userId,
+    configId: 'ranking',
+    config: docConfig,
+    defaultConfig: DEFAULT_RANKING_DOC_CONFIG,
+    enabled: Boolean(userId) && viewMode === 'ranking',
+    normalize: normalizeRankingDocConfig,
+    onApplyRemote: setDocConfig,
+  });
+
+  useCloudDocConfigSync<HonorDocConfig>({
+    userId,
+    configId: 'honor',
+    config: honorDocConfig,
+    defaultConfig: DEFAULT_HONOR_DOC_CONFIG,
+    enabled: Boolean(userId) && viewMode === 'honor',
+    normalize: normalizeHonorDocConfig,
+    onApplyRemote: setHonorDocConfig,
+  });
 
   useEffect(() => {
     setSelectedMonth(defaultMonthlyPeriod.month);
@@ -1975,6 +2002,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         domainGradesByTerm={domainGradesByTerm}
         remarks={remarks}
         teacherDisplayName={teacherDisplayName}
+        userId={userId}
       />
     );
   }

@@ -968,6 +968,50 @@
         }
       },
       "required": ["schoolId", "title", "taskType", "targetScope", "dueDate", "dueTime", "notifyImmediately", "remindBefore1Day", "completedTeacherUids", "status", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "UserDocConfig": {
+      "title": "UserDocConfig",
+      "description": "Per-teacher document/report layout and header/signature configuration synced across devices (desktop, tablet, phone) for a specific report type.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner teacher Firebase Auth UID matching request.auth.uid.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "configId": {
+          "type": "string",
+          "description": "Fixed report configuration identifier matching the document ID.",
+          "enum": [
+            "ranking",
+            "honor",
+            "score_sheet",
+            "attendance_monthly_extract",
+            "attendance_monthly_summary",
+            "attendance_annual"
+          ],
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "config": {
+          "type": "object",
+          "description": "Native flat map of report editor settings (max 40 keys: strings, finite numbers, booleans)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the document config record was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the document config record was last updated."
+        }
+      },
+      "required": ["userId", "configId", "config", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -994,6 +1038,10 @@
     "/users/{userId}/studentPhotos/{studentId}": {
       "schema": { "$ref": "#/entities/StudentPhoto" },
       "description": "Strictly owner-isolated per-student compressed roster photos stored outside gradebooks to avoid 1MB limit and write amplification."
+    },
+    "/users/{userId}/docConfigs/{configId}": {
+      "schema": { "$ref": "#/entities/UserDocConfig" },
+      "description": "Strictly owner-isolated per-report document editor settings synced in real time across teacher devices."
     },
     "/systemConfig/{configId}": {
       "schema": { "$ref": "#/entities/SystemSecurityConfig" },
