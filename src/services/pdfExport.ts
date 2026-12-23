@@ -1466,6 +1466,29 @@ async function renderHtmlToPdfWithPages(
       cell.appendChild(wrapper);
     });
 
+    // Auto-fit single-line labels marked with data-pdf-autofit="1" so long Khmer names
+    // never clip or overlap adjacent badges/rosettes in html2canvas output
+    const autoFitNodes = rootEl.querySelectorAll<HTMLElement>('[data-pdf-autofit="1"]');
+    autoFitNodes.forEach((node) => {
+      const parent = node.parentElement;
+      if (!parent || !win) return;
+      const pcs = win.getComputedStyle(parent);
+      const padL = parseFloat(pcs.paddingLeft) || 0;
+      const padR = parseFloat(pcs.paddingRight) || 0;
+      const availW = parent.clientWidth - padL - padR;
+      const neededW = node.scrollWidth;
+      if (availW > 0 && neededW > availW) {
+        const ncs = win.getComputedStyle(node);
+        const curSize = parseFloat(ncs.fontSize) || 14;
+        const nextSize = Math.max(10, Number(((curSize * availW) / neededW).toFixed(2)));
+        node.style.fontSize = `${nextSize}px`;
+        if (node.getAttribute('data-pdf-aligned') === '1') {
+          const isMoul = /moul|muol/i.test(ncs.fontFamily || '');
+          node.style.top = `${-(nextSize * (isMoul ? 0.34 : 0.42)).toFixed(2)}px`;
+        }
+      }
+    });
+
     fullCanvas = await html2canvas(rootEl, {
       scale: captureScale,
       backgroundColor: '#ffffff',

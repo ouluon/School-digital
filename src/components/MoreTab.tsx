@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Award,
@@ -269,6 +269,7 @@ function loadRankingDocConfig(): RankingDocConfig {
 
 interface HonorDocConfig {
   nameFontSize: number;
+  nameBoxWidth: number;
   photoWidth: number;
   photoNameGapPx: number;
   rowGapPx: number;
@@ -300,6 +301,7 @@ const HONOR_DOC_CONFIG_STORAGE_KEY = 'khmer_classbook_honor_doc_config_v1';
 
 const DEFAULT_HONOR_DOC_CONFIG: HonorDocConfig = {
   nameFontSize: 16.5,
+  nameBoxWidth: 290,
   photoWidth: 96,
   photoNameGapPx: 20,
   rowGapPx: 46,
@@ -336,6 +338,12 @@ function loadHonorDocConfig(): HonorDocConfig {
     const str = (val: unknown, fallback = '') => (typeof val === 'string' ? val : fallback);
     return {
       nameFontSize: clampNumber(parsed.nameFontSize, 12, 22, DEFAULT_HONOR_DOC_CONFIG.nameFontSize),
+      nameBoxWidth: clampNumber(
+        parsed.nameBoxWidth,
+        220,
+        345,
+        DEFAULT_HONOR_DOC_CONFIG.nameBoxWidth
+      ),
       photoWidth: clampNumber(parsed.photoWidth, 72, 124, DEFAULT_HONOR_DOC_CONFIG.photoWidth),
       photoNameGapPx: clampNumber(
         parsed.photoNameGapPx,
@@ -505,6 +513,65 @@ function buildHonorRosetteSvgString(rankText: string): string {
     )}</text>
   </svg>`;
 }
+
+const HonorAutoFitName: React.FC<{
+  name: string;
+  fontSize: number;
+  isLeft: boolean;
+}> = ({ name, fontSize, isLeft }) => {
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const textRef = useRef<HTMLSpanElement | null>(null);
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const textEl = textRef.current;
+    if (!box || !textEl) return;
+
+    const fit = () => {
+      textEl.style.fontSize = `${fontSize}px`;
+      const cs = window.getComputedStyle(box);
+      const padL = parseFloat(cs.paddingLeft) || 0;
+      const padR = parseFloat(cs.paddingRight) || 0;
+      const availW = box.clientWidth - padL - padR;
+      const neededW = textEl.scrollWidth;
+      if (availW > 0 && neededW > availW) {
+        const nextSize = Math.max(10, Number(((fontSize * availW) / neededW).toFixed(2)));
+        textEl.style.fontSize = `${nextSize}px`;
+      }
+    };
+
+    fit();
+    let cancelled = false;
+    if (document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) fit();
+      });
+    }
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
+    ro?.observe(box);
+    return () => {
+      cancelled = true;
+      ro?.disconnect();
+    };
+  }, [name, fontSize]);
+
+  return (
+    <div
+      ref={boxRef}
+      className={`flex-1 min-w-0 h-full flex items-center justify-center overflow-visible ${
+        isLeft ? 'pl-2.5 pr-14' : 'pl-14 pr-2.5'
+      }`}
+    >
+      <span
+        ref={textRef}
+        style={{ fontSize: `${fontSize}px`, lineHeight: 1.9 }}
+        className="text-center font-['Moul','Hanuman',serif] font-normal text-[#173673] whitespace-nowrap overflow-visible"
+      >
+        {name}
+      </span>
+    </div>
+  );
+};
 
 const ScaledRankingSheet: React.FC<{
   maxScale?: number;
@@ -1186,12 +1253,19 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     const rowGap = honorDocConfig.rowGapPx;
     const footerFs = honorDocConfig.footerFontSize;
 
+    const nameBoxW = honorDocConfig.nameBoxWidth;
+
     const renderHonorSlotHtml = (
       row: RankedStudentRow | undefined,
       orientation: 'center' | 'left' | 'right'
     ) => {
+      const slotWrapperStyle =
+        orientation === 'center'
+          ? `width:${nameBoxW}px;max-width:100%;`
+          : `flex:1;min-width:0;max-width:${nameBoxW}px;`;
+
       if (!row) {
-        return `<div style="width:310px;height:${photoH + photoGap + 38}px;"></div>`;
+        return `<div style="${slotWrapperStyle}height:${photoH + photoGap + 38}px;"></div>`;
       }
       const photoUrl = studentPhotos[row.student.id];
       const rankKh = toKhmerDigits(row.rank);
@@ -1206,9 +1280,9 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
       const namePill = `<div style="flex:1;min-width:0;height:100%;padding:${
         isLeft ? '0 58px 0 10px' : '0 10px 0 58px'
-      };display:flex;align-items:center;justify-content:center;text-align:center;"><span data-pdf-aligned="1" style="position:relative;top:${moulPdfOffsetPx.toFixed(
+      };display:flex;align-items:center;justify-content:center;text-align:center;overflow:visible;"><span data-pdf-aligned="1" data-pdf-autofit="1" style="position:relative;top:${moulPdfOffsetPx.toFixed(
         2
-      )}px;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${nameFontPx}px;line-height:1.4;color:#173673;white-space:nowrap;">${escapeHtml(
+      )}px;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${nameFontPx}px;line-height:1.9;color:#173673;white-space:nowrap;overflow:visible;">${escapeHtml(
         row.student.name
       )}</span></div>`;
 
@@ -1240,9 +1314,9 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         : `${namePill}${gradePill}`;
 
       return `
-        <div style="display:flex;flex-direction:column;align-items:center;width:310px;">
+        <div style="display:flex;flex-direction:column;align-items:center;${slotWrapperStyle}">
           ${photoBox}
-          <div style="margin-top:${photoGap}px;width:100%;height:38px;border-radius:10px;border:2px solid #dc2626;background:#ffffff;display:flex;align-items:center;position:relative;box-sizing:border-box;">
+          <div style="margin-top:${photoGap}px;width:100%;height:38px;border-radius:10px;border:2px solid #dc2626;background:#ffffff;display:flex;align-items:center;position:relative;box-sizing:border-box;overflow:visible;">
             ${bannerInner}
             ${medalOverlay}
           </div>
@@ -1306,7 +1380,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 </div>
                 ${
                   slot2 || slot3
-                    ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;width:100%;padding:0 12px;gap:24px;box-sizing:border-box;">
+                    ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;width:100%;padding:0 12px;gap:20px;box-sizing:border-box;">
                         ${renderHonorSlotHtml(slot2, 'left')}
                         ${renderHonorSlotHtml(slot3, 'right')}
                       </div>`
@@ -1314,7 +1388,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 }
                 ${
                   slot4 || slot5
-                    ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;width:100%;padding:0 12px;gap:24px;box-sizing:border-box;">
+                    ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;width:100%;padding:0 12px;gap:20px;box-sizing:border-box;">
                         ${renderHonorSlotHtml(slot4, 'left')}
                         ${renderHonorSlotHtml(slot5, 'right')}
                       </div>`
@@ -1567,8 +1641,20 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     row: RankedStudentRow | undefined,
     orientation: 'center' | 'left' | 'right'
   ) => {
+    const slotWidthClass =
+      orientation === 'center' ? 'w-full mx-auto' : 'flex-1 min-w-0';
+    const slotWidthStyle: React.CSSProperties = {
+      maxWidth: `${honorDocConfig.nameBoxWidth}px`,
+    };
+
     if (!row) {
-      return <div className="hidden sm:block w-full max-w-[310px]" aria-hidden="true" />;
+      return (
+        <div
+          style={slotWidthStyle}
+          className={`hidden sm:block ${slotWidthClass}`}
+          aria-hidden="true"
+        />
+      );
     }
     const photoUrl = studentPhotos[row.student.id];
     const rankKh = toKhmerDigits(row.rank);
@@ -1595,22 +1681,15 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     );
 
     const nameEl = (
-      <div
-        className={`flex-1 min-w-0 h-full flex items-center justify-center ${
-          isLeft ? 'pl-2.5 pr-14' : 'pl-14 pr-2.5'
-        }`}
-      >
-        <span
-          style={{ fontSize: `${honorDocConfig.nameFontSize}px` }}
-          className="text-center font-['Moul','Hanuman',serif] font-normal leading-none text-[#173673] truncate"
-        >
-          {row.student.name}
-        </span>
-      </div>
+      <HonorAutoFitName
+        name={row.student.name}
+        fontSize={honorDocConfig.nameFontSize}
+        isLeft={isLeft}
+      />
     );
 
     return (
-      <div className="flex flex-col items-center w-full max-w-[310px] mx-auto">
+      <div style={slotWidthStyle} className={`flex flex-col items-center ${slotWidthClass}`}>
         <div
           className={`w-full flex justify-center ${
             orientation === 'left'
@@ -1638,7 +1717,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         </div>
         <div
           style={{ marginTop: `${honorDocConfig.photoNameGapPx}px` }}
-          className="relative z-10 w-full h-[38px] rounded-[10px] border-2 border-[#dc2626] bg-white flex items-center shadow-sm"
+          className="relative z-10 w-full h-[38px] rounded-[10px] border-2 border-[#dc2626] bg-white flex items-center shadow-sm overflow-visible"
         >
           {isLeft ? (
             <>
@@ -3164,6 +3243,15 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               unit: 'px',
             },
             {
+              key: 'nameBoxWidth' as const,
+              label: 'ប្រវែងប្រអប់ឈ្មោះសិស្ស',
+              value: honorDocConfig.nameBoxWidth,
+              min: 220,
+              max: 345,
+              step: 5,
+              unit: 'px',
+            },
+            {
               key: 'photoWidth' as const,
               label: 'ទំហំរូបថតសិស្ស',
               value: honorDocConfig.photoWidth,
@@ -3852,7 +3940,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
           {/* Row 2: Rank 2 & Rank 3 */}
           {(topFiveHonorRows[1] || topFiveHonorRows[2]) && (
-            <div className="flex justify-between items-start w-full px-3 gap-6">
+            <div className="flex justify-between items-start w-full px-3 gap-5">
               {renderHonorSlot(topFiveHonorRows[1], 'left')}
               {renderHonorSlot(topFiveHonorRows[2], 'right')}
             </div>
@@ -3860,7 +3948,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
           {/* Row 3: Rank 4 & Rank 5 */}
           {(topFiveHonorRows[3] || topFiveHonorRows[4]) && (
-            <div className="flex justify-between items-start w-full px-3 gap-6">
+            <div className="flex justify-between items-start w-full px-3 gap-5">
               {renderHonorSlot(topFiveHonorRows[3], 'left')}
               {renderHonorSlot(topFiveHonorRows[4], 'right')}
             </div>
