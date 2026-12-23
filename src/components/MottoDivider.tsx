@@ -102,7 +102,7 @@ export function getMottoDividerHtml(options: MottoDividerOptions = {}): string {
     height = 9.2,
     color = MOTTO_DIVIDER_COLOR,
     innerBg = '#ffffff',
-    marginTop = 6,
+    marginTop = 12,
     marginBottom = 0,
   } = options;
   return `<div style="display:flex;justify-content:center;align-items:center;margin-top:${marginTop}px;margin-bottom:${marginBottom}px;line-height:0;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 16" width="${width}" height="${height}" style="display:block;max-width:100%;" aria-hidden="true">${buildMottoDividerInnerPaths(color, innerBg)}</svg></div>`;

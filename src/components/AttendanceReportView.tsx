@@ -913,7 +913,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
           <div style="text-align:center;margin-bottom:4px;">
             <div style="${moulStyle}font-size:14px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
             <div style="${moulStyle}font-size:13px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-            ${getMottoDividerHtml({ width: 132, height: 8.8, marginTop: 6 })}
+            ${getMottoDividerHtml({ width: 132, height: 8.8, marginTop: 12 })}
           </div>
 
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;">
@@ -1045,7 +1045,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
           <div style="text-align:center;margin-bottom:6px;">
             <div style="${moulStyle}font-size:14.5px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
             <div style="${moulStyle}font-size:13.5px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-            ${getMottoDividerHtml({ width: 138, height: 9.2, marginTop: 6 })}
+            ${getMottoDividerHtml({ width: 138, height: 9.2, marginTop: 12 })}
           </div>
 
           <div style="text-align:left;${moulStyle}font-size:11px;line-height:1.85;margin-bottom:8px;">
@@ -1200,7 +1200,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
         <div style="text-align:center;margin-bottom:4px;">
           <div style="${moulStyle}font-size:14px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
           <div style="${moulStyle}font-size:13px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-          ${getMottoDividerHtml({ width: 132, height: 8.8, marginTop: 6 })}
+          ${getMottoDividerHtml({ width: 132, height: 8.8, marginTop: 12 })}
         </div>
 
         <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:8px;">

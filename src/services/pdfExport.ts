@@ -242,7 +242,7 @@ function buildAttendanceReportHtml(
       <div style="text-align:center;margin-bottom:8px;">
         <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:15px;line-height:1.6;">ព្រះរាជាណាចក្រកម្ពុជា</div>
         <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-        ${getMottoDividerHtml({ width: 138, height: 9.2, marginTop: 6 })}
+        ${getMottoDividerHtml({ width: 138, height: 9.2, marginTop: 12 })}
       </div>
 
       <div style="text-align:left;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11.5px;line-height:1.75;margin-bottom:6px;">

@@ -1225,7 +1225,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         <div style="text-align:center;margin-bottom:6px;">
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14.5px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13.5px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-          ${getMottoDividerHtml({ width: 138, height: 9.2, marginTop: 6 })}
+          ${getMottoDividerHtml({ width: 138, height: 9.2, marginTop: 12 })}
         </div>
 
         <div style="text-align:left;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11px;line-height:1.85;margin-bottom:8px;">
@@ -1381,7 +1381,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         <div style="text-align:center;margin-bottom:4px;">
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:15px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-          ${getMottoDividerHtml({ width: 142, height: 9.5, marginTop: 6 })}
+          ${getMottoDividerHtml({ width: 142, height: 9.5, marginTop: 12 })}
         </div>
 
         <div style="text-align:left;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11.5px;line-height:1.85;margin-bottom:4px;">
