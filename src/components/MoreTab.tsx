@@ -1436,27 +1436,19 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             />
 
             <div className="relative flex items-center justify-between gap-4">
-              <div className="flex items-start gap-3.5 sm:gap-4 min-w-0 flex-1">
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
                 <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/20 border border-white/25 backdrop-blur-xs flex items-center justify-center shrink-0">
                   <BarChart3 className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
                 </div>
 
-                <div className="min-w-0 flex-1 space-y-2.5">
+                <div className="min-w-0 flex-1 space-y-1">
                   <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-white leading-snug">
                     របាយការណ៍ពិន្ទុសិស្ស
                   </h2>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/20 border border-white/25 text-[11px] sm:text-xs font-semibold text-white whitespace-nowrap">
-                      តារាងចំណាត់ថ្នាក់
-                    </span>
-                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/20 border border-white/25 text-[11px] sm:text-xs font-semibold text-white whitespace-nowrap">
-                      តារាងកិត្តិយស
-                    </span>
-                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/20 border border-white/25 text-[11px] sm:text-xs font-semibold text-white whitespace-nowrap">
-                      តារាងស្រង់ពិន្ទុ
-                    </span>
-                  </div>
+                  <p className="text-xs sm:text-sm font-medium text-white/90 leading-snug">
+                    របាយការណ៍ទាក់ទងនឹងពិន្ទុសិស្សមានចំនួន៣
+                  </p>
                 </div>
               </div>
 
@@ -1482,27 +1474,19 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             />
 
             <div className="relative flex items-center justify-between gap-4">
-              <div className="flex items-start gap-3.5 sm:gap-4 min-w-0 flex-1">
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
                 <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/20 border border-white/25 backdrop-blur-xs flex items-center justify-center shrink-0">
                   <ClipboardList className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
                 </div>
 
-                <div className="min-w-0 flex-1 space-y-2.5">
+                <div className="min-w-0 flex-1 space-y-1">
                   <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-white leading-snug">
                     របាយការណ៍វត្តមានសិស្ស
                   </h2>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/20 border border-white/25 text-[11px] sm:text-xs font-semibold text-white whitespace-nowrap">
-                      តារាងសរុបវត្តមានប្រចាំខែ
-                    </span>
-                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/20 border border-white/25 text-[11px] sm:text-xs font-semibold text-white whitespace-nowrap">
-                      តារាងស្រង់វត្តមានប្រចាំខែ
-                    </span>
-                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/20 border border-white/25 text-[11px] sm:text-xs font-semibold text-white whitespace-nowrap">
-                      តារាងស្រង់វត្តមានប្រចាំឆ្នាំ
-                    </span>
-                  </div>
+                  <p className="text-xs sm:text-sm font-medium text-white/90 leading-snug">
+                    របាយការណ៍ទាក់ទងនឹងវត្តមានសិស្សមានចំនួន៣
+                  </p>
                 </div>
               </div>
 
