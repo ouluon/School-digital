@@ -101,6 +101,78 @@ interface AttendanceDocConfig {
 const STORAGE_KEY_PREFIX = 'khmer_classbook_attendance_report_cfg_v1_';
 const ACADEMIC_MONTHS_ORDER = [11, 12, 1, 2, 3, 4, 5, 6, 7, 8];
 
+const ScaledPortraitSheet: React.FC<{
+  sheetWidth?: number;
+  maxScale?: number;
+  children: React.ReactNode;
+}> = ({ sheetWidth = 794, maxScale = 1, children }) => {
+  const outerRef = useRef<HTMLDivElement | null>(null);
+  const innerRef = useRef<HTMLDivElement | null>(null);
+  const [metrics, setMetrics] = useState<{ scale: number; height: number }>({
+    scale: 1,
+    height: 900,
+  });
+
+  useEffect(() => {
+    const outer = outerRef.current;
+    const inner = innerRef.current;
+    if (!outer || !inner) return;
+
+    const update = () => {
+      const availW = outer.clientWidth;
+      const contentH = inner.scrollHeight || 900;
+      if (availW <= 0) return;
+      const nextScale = Math.min(maxScale, Math.max(0.25, availW / sheetWidth));
+      setMetrics((prev) =>
+        Math.abs(prev.scale - nextScale) < 0.005 && Math.abs(prev.height - contentH) < 2
+          ? prev
+          : { scale: nextScale, height: contentH }
+      );
+    };
+
+    update();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    if (ro) {
+      ro.observe(outer);
+      ro.observe(inner);
+    }
+    window.addEventListener('resize', update);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, [sheetWidth, maxScale]);
+
+  const scaledW = Math.round(sheetWidth * metrics.scale);
+  const scaledH = Math.round(metrics.height * metrics.scale);
+
+  return (
+    <div ref={outerRef} className="w-full overflow-hidden flex justify-center">
+      <div
+        style={{
+          width: `${scaledW}px`,
+          height: `${scaledH}px`,
+          position: 'relative',
+        }}
+      >
+        <div
+          ref={innerRef}
+          style={{
+            width: `${sheetWidth}px`,
+            transform: `scale(${metrics.scale})`,
+            transformOrigin: 'top left',
+            position: 'absolute',
+            top: 0,
+            left: 0,
+          }}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 function getDefaultDocConfig(reportType: AttendanceReportType): AttendanceDocConfig {
   const isPortrait = reportType === 'monthly-extract';
   return {
@@ -1475,9 +1547,9 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
         paddingBottom: `${docConfig.marginBottomMm * 2 + 12}px`,
         paddingLeft: `${docConfig.marginLeftMm * 2}px`,
         paddingRight: `${docConfig.marginRightMm * 2}px`,
-        minWidth: isPortrait ? '740px' : '1060px',
+        ...(isPortrait ? { width: '794px' } : { minWidth: '1060px' }),
       }}
-      className="bg-white text-slate-900 rounded-xl border border-slate-200 shadow-sm font-['Hanuman',sans-serif]"
+      className="bg-white text-slate-900 rounded-xl border border-slate-200 shadow-sm font-['Hanuman',sans-serif] box-border"
     >
       {/* Kingdom Header */}
       <div className="text-center mb-1.5">
@@ -2935,13 +3007,17 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
       <div className="flex flex-col lg:flex-row items-start gap-4 min-w-0">
         <div
           ref={paperWrapRef}
-          className={`w-full min-w-0 flex-1 overflow-x-auto pb-2 ${
+          className={`w-full min-w-0 flex-1 pb-2 ${
+            isPortrait ? 'overflow-hidden' : 'overflow-x-auto'
+          } ${
             docEditorOpen ? 'max-h-[42vh] overflow-y-auto lg:max-h-none lg:overflow-y-visible' : ''
           }`}
         >
-          <div className={isPortrait ? 'max-w-[820px] mx-auto' : 'w-full'}>
-            {liveSheetPaper}
-          </div>
+          {isPortrait ? (
+            <ScaledPortraitSheet sheetWidth={794}>{liveSheetPaper}</ScaledPortraitSheet>
+          ) : (
+            <div className="w-full">{liveSheetPaper}</div>
+          )}
         </div>
 
         {/* Desktop Right Side Editor */}

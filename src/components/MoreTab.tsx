@@ -4135,17 +4135,11 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           } text-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-sm overflow-hidden min-w-0`}
         >
           <div className="p-2 sm:p-4">
-            {isDocEditorOpen ? (
-              <ScaledRankingSheet>
+            <ScaledRankingSheet>
+              <div className="w-[780px] bg-white rounded-xl shadow-xs overflow-hidden">
                 {isHonorView ? honorSheetPaper : rankingSheetPaper}
-              </ScaledRankingSheet>
-            ) : (
-              <div className="overflow-x-auto">
-                <div className="w-[780px] mx-auto bg-white rounded-xl shadow-xs overflow-hidden">
-                  {isHonorView ? honorSheetPaper : rankingSheetPaper}
-                </div>
               </div>
-            )}
+            </ScaledRankingSheet>
           </div>
         </div>
 
