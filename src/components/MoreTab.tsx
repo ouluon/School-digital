@@ -318,26 +318,26 @@ function buildGoldSealPath(
   return `${coords.join(' ')} Z`;
 }
 
-const GOLD_SEAL_PATH = buildGoldSealPath(28, 26, 23, 19.8, 22);
+const GOLD_SEAL_PATH = buildGoldSealPath(36, 34, 31, 26.8, 26);
 
 const HonorRosetteSvg: React.FC<{ rankText: string; className?: string }> = ({
   rankText,
-  className = 'w-12 h-14',
+  className = 'w-[72px] h-[92px]',
 }) => (
-  <svg viewBox="0 0 56 66" className={className} aria-hidden="true">
+  <svg viewBox="0 0 72 92" className={className} aria-hidden="true">
     {/* Red ribbon tails */}
-    <path d="M19 37 L13 62 L21 56 L26 62 L28 40 Z" fill="#dc2626" />
-    <path d="M37 37 L43 62 L35 56 L30 62 L28 40 Z" fill="#b91c1c" />
+    <path d="M23 52 L17 89 L27.5 79.5 L36 88 L36 52 Z" fill="#dc2626" />
+    <path d="M49 52 L55 89 L44.5 79.5 L36 88 L36 52 Z" fill="#b91c1c" />
     {/* Serrated gold rosette */}
-    <path d={GOLD_SEAL_PATH} fill="#facc15" stroke="#ca8a04" strokeWidth="1.2" />
-    <circle cx="28" cy="26" r="16.5" fill="#fde047" stroke="#eab308" strokeWidth="1.2" />
-    <circle cx="28" cy="26" r="13.5" fill="none" stroke="#ca8a04" strokeWidth="0.9" opacity="0.7" />
+    <path d={GOLD_SEAL_PATH} fill="#facc15" stroke="#b45309" strokeWidth="1.2" />
+    <circle cx="36" cy="34" r="22.5" fill="#fde047" stroke="#ca8a04" strokeWidth="1.2" />
+    <circle cx="36" cy="34" r="18.5" fill="none" stroke="#92400e" strokeWidth="0.9" opacity="0.65" />
     <text
-      x="28"
-      y="32"
+      x="36"
+      y="43"
       textAnchor="middle"
       fill="#1e3a8a"
-      fontSize="16"
+      fontSize="24"
       fontWeight="800"
       fontFamily="'Hanuman', 'Teachers', serif"
     >
@@ -347,13 +347,13 @@ const HonorRosetteSvg: React.FC<{ rankText: string; className?: string }> = ({
 );
 
 function buildHonorRosetteSvgString(rankText: string): string {
-  return `<svg viewBox="0 0 56 66" width="46" height="54" style="display:block;flex-shrink:0;">
-    <path d="M19 37 L13 62 L21 56 L26 62 L28 40 Z" fill="#dc2626" />
-    <path d="M37 37 L43 62 L35 56 L30 62 L28 40 Z" fill="#b91c1c" />
-    <path d="${GOLD_SEAL_PATH}" fill="#facc15" stroke="#ca8a04" stroke-width="1.2" />
-    <circle cx="28" cy="26" r="16.5" fill="#fde047" stroke="#eab308" stroke-width="1.2" />
-    <circle cx="28" cy="26" r="13.5" fill="none" stroke="#ca8a04" stroke-width="0.9" opacity="0.7" />
-    <text x="28" y="32" text-anchor="middle" fill="#1e3a8a" font-size="16" font-weight="800" font-family="'Hanuman','Teachers',serif">${escapeHtml(
+  return `<svg viewBox="0 0 72 92" width="72" height="92" style="display:block;overflow:visible;">
+    <path d="M23 52 L17 89 L27.5 79.5 L36 88 L36 52 Z" fill="#dc2626" />
+    <path d="M49 52 L55 89 L44.5 79.5 L36 88 L36 52 Z" fill="#b91c1c" />
+    <path d="${GOLD_SEAL_PATH}" fill="#facc15" stroke="#b45309" stroke-width="1.2" />
+    <circle cx="36" cy="34" r="22.5" fill="#fde047" stroke="#ca8a04" stroke-width="1.2" />
+    <circle cx="36" cy="34" r="18.5" fill="none" stroke="#92400e" stroke-width="0.9" opacity="0.65" />
+    <text x="36" y="43" text-anchor="middle" fill="#1e3a8a" font-size="24" font-weight="800" font-family="'Hanuman','Teachers',serif">${escapeHtml(
       rankText
     )}</text>
   </svg>`;
@@ -990,47 +990,68 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
   const buildHonorExportHtml = (): string => {
     const titleText = `តារាងកិត្តិយស${periodSubtitleLabel}`;
+    const nameFontPx = 16.5;
+    const moulPdfOffsetPx = -(nameFontPx * 0.34);
 
     const renderHonorSlotHtml = (
       row: RankedStudentRow | undefined,
       orientation: 'center' | 'left' | 'right'
     ) => {
       if (!row) {
-        return `<div style="width:280px;height:170px;"></div>`;
+        return `<div style="width:310px;height:178px;"></div>`;
       }
       const photoUrl = studentPhotos[row.student.id];
       const rankKh = toKhmerDigits(row.rank);
       const medalSvg = buildHonorRosetteSvgString(rankKh);
-      const gradeHex = getGradeBadgeHex(row.grade);
-      const gradePill = `<div style="width:34px;height:34px;border-radius:8px;background:${gradeHex};color:#ffffff;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(
-        row.grade
-      )}</div>`;
-      const namePill = `<div style="flex:1;min-width:130px;padding:4px 12px;text-align:center;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13.5px;color:#173673;white-space:nowrap;">${escapeHtml(
-        row.student.name
-      )}</div>`;
+      const isLeft = orientation === 'left';
 
-      const photoBox = `<div style="width:104px;height:130px;border-radius:10px;border:2px solid #1e3a8a;background:#ffffff;overflow:hidden;display:flex;align-items:center;justify-content:center;margin:0 auto;">
-        ${
-          photoUrl
-            ? `<img src="${escapeHtml(
-                photoUrl
-              )}" alt="${escapeHtml(
-                row.student.name
-              )}" style="width:100%;height:100%;object-fit:cover;" />`
-            : ''
-        }
+      const gradePill = `<div style="width:40px;height:100%;border-radius:${
+        isLeft ? '7px 0 0 7px' : '0 7px 7px 0'
+      };background:#dc2626;color:#ffffff;font-weight:800;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span style="position:relative;top:-1px;display:block;line-height:1;">${escapeHtml(
+        row.grade
+      )}</span></div>`;
+
+      const namePill = `<div style="flex:1;min-width:0;height:100%;padding:${
+        isLeft ? '0 58px 0 10px' : '0 10px 0 58px'
+      };display:flex;align-items:center;justify-content:center;text-align:center;"><span data-pdf-aligned="1" style="position:relative;top:${moulPdfOffsetPx.toFixed(
+        2
+      )}px;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${nameFontPx}px;line-height:1.4;color:#173673;white-space:nowrap;">${escapeHtml(
+        row.student.name
+      )}</span></div>`;
+
+      const medalOverlay = `<div style="position:absolute;top:-15px;${
+        isLeft ? 'right:-12px;' : 'left:-12px;'
+      }width:72px;height:92px;z-index:2;pointer-events:none;">${medalSvg}</div>`;
+
+      const photoPad =
+        orientation === 'left'
+          ? 'padding-right:24px;'
+          : orientation === 'right'
+          ? 'padding-left:24px;'
+          : '';
+
+      const photoBox = `<div style="width:100%;display:flex;justify-content:center;${photoPad}">
+        <div style="width:96px;height:120px;border-radius:10px;border:2px solid #1e3a8a;background:#ffffff;overflow:hidden;display:flex;align-items:center;justify-content:center;">
+          ${
+            photoUrl
+              ? `<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(
+                  row.student.name
+                )}" style="width:100%;height:100%;object-fit:cover;display:block;" />`
+              : ''
+          }
+        </div>
       </div>`;
 
-      const bannerInner =
-        orientation === 'left'
-          ? `${gradePill}${namePill}${medalSvg}`
-          : `${medalSvg}${namePill}${gradePill}`;
+      const bannerInner = isLeft
+        ? `${gradePill}${namePill}`
+        : `${namePill}${gradePill}`;
 
       return `
-        <div style="display:flex;flex-direction:column;align-items:center;width:295px;">
+        <div style="display:flex;flex-direction:column;align-items:center;width:310px;">
           ${photoBox}
-          <div style="margin-top:-4px;width:100%;height:38px;border-radius:10px;border:2px solid #dc2626;background:#ffffff;display:flex;align-items:center;justify-content:space-between;padding:0 2px;box-shadow:0 2px 6px rgba(15,23,42,0.08);position:relative;">
+          <div style="margin-top:20px;width:100%;height:38px;border-radius:10px;border:2px solid #dc2626;background:#ffffff;display:flex;align-items:center;position:relative;box-sizing:border-box;">
             ${bannerInner}
+            ${medalOverlay}
           </div>
         </div>
       `;
@@ -1043,24 +1064,24 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     const slot5 = topFiveHonorRows[4];
 
     return `
-      <div style="background:#ffffff;color:#0f172a;padding:24px 28px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
-        <div style="text-align:center;margin-bottom:6px;">
+      <div style="background:#ffffff;color:#0f172a;padding:18px 20px 14px 20px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
+        <div style="text-align:center;margin-bottom:4px;">
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:15px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-          <div style="font-size:11px;color:#334155;letter-spacing:1px;margin-top:2px;">────────── ❖ ──────────</div>
+          <div style="font-size:11px;color:#334155;letter-spacing:1px;margin-top:1px;">────────── ❖ ──────────</div>
         </div>
 
-        <div style="text-align:left;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11.5px;line-height:1.85;margin-bottom:8px;">
+        <div style="text-align:left;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11.5px;line-height:1.85;margin-bottom:4px;">
           <div>${escapeHtml(clusterOrDistrictLine)}</div>
           <div>${escapeHtml(schoolLine)}</div>
           <div>${escapeHtml(classDisplayLabel)}</div>
         </div>
 
-        <div style="text-align:center;margin:6px 0 18px 0;">
+        <div style="text-align:center;margin:2px 0 18px 0;">
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:21px;color:#173673;line-height:1.5;">${escapeHtml(
             titleText
           )}</div>
-          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13px;color:#173673;margin-top:4px;">ឆ្នាំសិក្សា ${escapeHtml(
+          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13px;color:#173673;margin-top:3px;">ឆ្នាំសិក្សា ${escapeHtml(
             academicYearKhmer
           )}</div>
         </div>
@@ -1068,13 +1089,13 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         ${
           topFiveHonorRows.length === 0
             ? `<div style="padding:48px 16px;text-align:center;font-size:13px;color:#64748b;">មិនទាន់មានទិន្នន័យសិស្សសម្រាប់បង្ហាញតារាងកិត្តិយសទេ</div>`
-            : `<div style="display:flex;flex-direction:column;align-items:center;gap:22px;">
+            : `<div style="display:flex;flex-direction:column;align-items:center;gap:46px;padding-bottom:34px;">
                 <div style="display:flex;justify-content:center;width:100%;">
                   ${renderHonorSlotHtml(slot1, 'center')}
                 </div>
                 ${
                   slot2 || slot3
-                    ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;width:100%;padding:0 16px;gap:28px;">
+                    ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;width:100%;padding:0 12px;gap:24px;box-sizing:border-box;">
                         ${renderHonorSlotHtml(slot2, 'left')}
                         ${renderHonorSlotHtml(slot3, 'right')}
                       </div>`
@@ -1082,7 +1103,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 }
                 ${
                   slot4 || slot5
-                    ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;width:100%;padding:0 16px;gap:28px;">
+                    ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;width:100%;padding:0 12px;gap:24px;box-sizing:border-box;">
                         ${renderHonorSlotHtml(slot4, 'left')}
                         ${renderHonorSlotHtml(slot5, 'right')}
                       </div>`
@@ -1091,7 +1112,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               </div>`
         }
 
-        <div class="pdf-keep-together" style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:34px;padding:0 36px 24px 36px;">
+        <div class="pdf-keep-together" style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:16px;padding:0 36px 20px 36px;">
           <div style="text-align:center;min-width:210px;padding-top:30px;padding-bottom:6px;">
             <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:12px;line-height:1.65;">បានឃើញ និងឯកភាព</div>
             <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:12px;line-height:1.65;margin-top:4px;">នាយកសាលា</div>
@@ -1334,58 +1355,78 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     orientation: 'center' | 'left' | 'right'
   ) => {
     if (!row) {
-      return <div className="hidden sm:block w-full max-w-[270px]" aria-hidden="true" />;
+      return <div className="hidden sm:block w-full max-w-[310px]" aria-hidden="true" />;
     }
     const photoUrl = studentPhotos[row.student.id];
     const rankKh = toKhmerDigits(row.rank);
-    const gradeHex = getGradeBadgeHex(row.grade);
+    const isLeft = orientation === 'left';
 
     const gradeEl = (
       <span
-        style={{ backgroundColor: gradeHex }}
-        className="w-8 h-8 rounded-md text-white font-extrabold text-sm flex items-center justify-center shrink-0 shadow-xs"
+        className={`w-10 h-full bg-[#dc2626] text-white font-extrabold text-[19px] leading-none flex items-center justify-center shrink-0 ${
+          isLeft ? 'rounded-l-[7px]' : 'rounded-r-[7px]'
+        }`}
       >
         {row.grade}
       </span>
     );
 
     const medalEl = (
-      <div className="shrink-0 -my-2">
-        <HonorRosetteSvg rankText={rankKh} className="w-11 h-[54px]" />
+      <div
+        className={`absolute -top-[15px] w-[72px] h-[92px] z-10 pointer-events-none ${
+          isLeft ? '-right-3' : '-left-3'
+        }`}
+      >
+        <HonorRosetteSvg rankText={rankKh} className="w-[72px] h-[92px]" />
       </div>
     );
 
     const nameEl = (
-      <span className="flex-1 min-w-0 px-2 text-center font-['Moul','Hanuman',serif] font-normal text-xs sm:text-[13px] text-[#173673] truncate">
-        {row.student.name}
-      </span>
+      <div
+        className={`flex-1 min-w-0 h-full flex items-center justify-center ${
+          isLeft ? 'pl-2.5 pr-14' : 'pl-14 pr-2.5'
+        }`}
+      >
+        <span className="text-center font-['Moul','Hanuman',serif] font-normal text-[15px] sm:text-[16.5px] leading-none text-[#173673] truncate">
+          {row.student.name}
+        </span>
+      </div>
     );
 
     return (
-      <div className="flex flex-col items-center w-full max-w-[270px] mx-auto">
-        <div className="w-[96px] h-[120px] sm:w-[106px] sm:h-[132px] rounded-xl border-2 border-[#1e3a8a] bg-white overflow-hidden flex items-center justify-center shadow-xs">
-          {photoUrl ? (
-            <img
-              src={photoUrl}
-              alt={row.student.name}
-              className="w-full h-full object-cover"
-            />
-          ) : null}
+      <div className="flex flex-col items-center w-full max-w-[310px] mx-auto">
+        <div
+          className={`w-full flex justify-center ${
+            orientation === 'left'
+              ? 'pr-6'
+              : orientation === 'right'
+              ? 'pl-6'
+              : ''
+          }`}
+        >
+          <div className="w-[90px] h-[112px] sm:w-[96px] sm:h-[120px] rounded-[10px] border-2 border-[#1e3a8a] bg-white overflow-hidden flex items-center justify-center shadow-xs">
+            {photoUrl ? (
+              <img
+                src={photoUrl}
+                alt={row.student.name}
+                className="w-full h-full object-cover"
+              />
+            ) : null}
+          </div>
         </div>
-        <div className="-mt-1 relative z-10 w-full h-9 rounded-lg border-2 border-red-600 bg-white flex items-center justify-between px-0.5 shadow-sm">
-          {orientation === 'left' ? (
+        <div className="mt-5 relative z-10 w-full h-[38px] rounded-[10px] border-2 border-[#dc2626] bg-white flex items-center shadow-sm">
+          {isLeft ? (
             <>
               {gradeEl}
               {nameEl}
-              {medalEl}
             </>
           ) : (
             <>
-              {medalEl}
               {nameEl}
               {gradeEl}
             </>
           )}
+          {medalEl}
         </div>
       </div>
     );
@@ -3161,7 +3202,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 <span>មិនទាន់មានទិន្នន័យសិស្សសម្រាប់បង្ហាញតារាងកិត្តិយសទេ</span>
               </div>
             ) : (
-              <div className="space-y-6 mt-5">
+              <div className="space-y-12 mt-5 pb-9">
                 {/* Row 1: Rank 1 Centered */}
                 <div className="flex justify-center">
                   {renderHonorSlot(topFiveHonorRows[0], 'center')}
@@ -3169,7 +3210,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
                 {/* Row 2: Rank 2 & Rank 3 */}
                 {(topFiveHonorRows[1] || topFiveHonorRows[2]) && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8 items-start">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-12 sm:gap-10 items-start px-3 sm:px-6">
                     {renderHonorSlot(topFiveHonorRows[1], 'left')}
                     {renderHonorSlot(topFiveHonorRows[2], 'right')}
                   </div>
@@ -3177,7 +3218,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
                 {/* Row 3: Rank 4 & Rank 5 */}
                 {(topFiveHonorRows[3] || topFiveHonorRows[4]) && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8 items-start">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-12 sm:gap-10 items-start px-3 sm:px-6">
                     {renderHonorSlot(topFiveHonorRows[3], 'left')}
                     {renderHonorSlot(topFiveHonorRows[4], 'right')}
                   </div>
