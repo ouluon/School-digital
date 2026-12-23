@@ -37,6 +37,7 @@ import {
 } from '../types/gradebook';
 import { ScoreSheetReportView } from './ScoreSheetReportView';
 import { AttendanceReportView } from './AttendanceReportView';
+import { MottoDivider, getMottoDividerHtml } from './MottoDivider';
 import { StudentPhotosMap } from '../services/studentPhotos';
 import { useCloudDocConfigSync } from '../hooks/useCloudDocConfigSync';
 import {
@@ -1224,7 +1225,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         <div style="text-align:center;margin-bottom:6px;">
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14.5px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13.5px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-          <div style="font-size:11px;color:#334155;letter-spacing:1px;margin-top:2px;">────────── ❖ ──────────</div>
+          ${getMottoDividerHtml({ width: 138, height: 9.2, marginTop: 6 })}
         </div>
 
         <div style="text-align:left;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11px;line-height:1.85;margin-bottom:8px;">
@@ -1380,7 +1381,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         <div style="text-align:center;margin-bottom:4px;">
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:15px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-          <div style="font-size:11px;color:#334155;letter-spacing:1px;margin-top:1px;">────────── ❖ ──────────</div>
+          ${getMottoDividerHtml({ width: 142, height: 9.5, marginTop: 6 })}
         </div>
 
         <div style="text-align:left;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11.5px;line-height:1.85;margin-bottom:4px;">
@@ -2921,9 +2922,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         <div className="font-['Moul','Hanuman',serif] font-normal text-[14px] leading-relaxed">
           ជាតិ សាសនា ព្រះមហាក្សត្រ
         </div>
-        <div className="text-[11px] text-slate-600 tracking-widest mt-0.5">
-          ────────── ❖ ──────────
-        </div>
+        <MottoDivider width={162} height={11} className="mt-1" />
       </div>
 
       {/* Left Admin Header */}
@@ -3928,9 +3927,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         <div className="font-['Moul','Hanuman',serif] font-normal text-[14px] leading-relaxed">
           ជាតិ សាសនា ព្រះមហាក្សត្រ
         </div>
-        <div className="text-[11px] text-slate-600 tracking-widest mt-0.5">
-          ────────── ❖ ──────────
-        </div>
+        <MottoDivider width={166} height={11} className="mt-1" />
       </div>
 
       {/* Left Admin Header */}

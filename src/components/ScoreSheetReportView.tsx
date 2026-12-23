@@ -41,6 +41,7 @@ import {
   toKhmerDigits,
 } from '../utils/khmerCalendar';
 import { PdfMarginsMm, renderCustomHtmlPdfPreview } from '../services/pdfExport';
+import { MottoDivider, getMottoDividerHtml } from './MottoDivider';
 import {
   isIosDevice,
   isIosThirdPartyBrowser,
@@ -1042,7 +1043,7 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
         <div style="text-align:center;margin-bottom:4px;">
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-          <div style="font-size:10px;color:#334155;letter-spacing:1px;line-height:1.3;">──────── ❖ ────────</div>
+          ${getMottoDividerHtml({ width: 132, height: 8.8, marginTop: 6 })}
         </div>
 
         <div style="display:grid;grid-template-columns:270px minmax(0,1fr) 270px;align-items:center;gap:12px;margin-bottom:8px;">
@@ -1321,9 +1322,7 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
         <div className="font-['Moul','Hanuman',serif] font-normal text-[13px] leading-[1.65]">
           ជាតិ សាសនា ព្រះមហាក្សត្រ
         </div>
-        <div className="text-[10px] text-slate-600 tracking-widest leading-tight">
-          ──────── ❖ ────────
-        </div>
+        <MottoDivider width={154} height={10} className="mt-1" />
       </div>
 
       {/* Admin Info + Dead-Centered Title */}

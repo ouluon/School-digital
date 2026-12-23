@@ -38,6 +38,7 @@ import {
   getShortSchoolLocationName,
   toKhmerDigits,
 } from '../utils/khmerCalendar';
+import { MottoDivider, getMottoDividerHtml } from './MottoDivider';
 import {
   CambodiaHoliday,
   fetchCambodiaHolidays,
@@ -912,7 +913,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
           <div style="text-align:center;margin-bottom:4px;">
             <div style="${moulStyle}font-size:14px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
             <div style="${moulStyle}font-size:13px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-            <div style="font-size:10px;color:#334155;letter-spacing:1px;line-height:1.3;">──────── ❖ ────────</div>
+            ${getMottoDividerHtml({ width: 132, height: 8.8, marginTop: 6 })}
           </div>
 
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;">
@@ -1044,7 +1045,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
           <div style="text-align:center;margin-bottom:6px;">
             <div style="${moulStyle}font-size:14.5px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
             <div style="${moulStyle}font-size:13.5px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-            <div style="font-size:10px;color:#334155;letter-spacing:1px;line-height:1.3;">──────── ❖ ────────</div>
+            ${getMottoDividerHtml({ width: 138, height: 9.2, marginTop: 6 })}
           </div>
 
           <div style="text-align:left;${moulStyle}font-size:11px;line-height:1.85;margin-bottom:8px;">
@@ -1199,7 +1200,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
         <div style="text-align:center;margin-bottom:4px;">
           <div style="${moulStyle}font-size:14px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
           <div style="${moulStyle}font-size:13px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-          <div style="font-size:10px;color:#334155;letter-spacing:1px;line-height:1.3;">──────── ❖ ────────</div>
+          ${getMottoDividerHtml({ width: 132, height: 8.8, marginTop: 6 })}
         </div>
 
         <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:8px;">
@@ -1590,9 +1591,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
         <div className="font-['Moul','Hanuman',serif] font-normal text-[13px] leading-relaxed">
           ជាតិ សាសនា ព្រះមហាក្សត្រ
         </div>
-        <div className="text-[10px] text-slate-700 tracking-wider leading-tight">
-          ──────── ❖ ────────
-        </div>
+        <MottoDivider width={reportType === 'monthly-extract' ? 162 : 154} height={reportType === 'monthly-extract' ? 11 : 10} className="mt-1" />
       </div>
 
       {reportType === 'monthly-summary' && (
