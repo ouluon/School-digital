@@ -988,6 +988,7 @@
             "ranking",
             "honor",
             "score_sheet",
+            "study_tracking_book",
             "attendance_monthly_extract",
             "attendance_monthly_summary",
             "attendance_annual"

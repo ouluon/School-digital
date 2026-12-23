@@ -1716,6 +1716,229 @@ export async function renderCustomHtmlPdfPreview(params: {
   );
 }
 
+/**
+ * Renders an array of pre-composed HTML pages into a single multi-page PDF where
+ * every element in `pagesHtml` becomes exactly one PDF page (ideal for printing
+ * a whole class of foldable student study tracking booklets).
+ */
+export async function renderCustomHtmlPagesPdfPreview(params: {
+  pagesHtml: string[];
+  widthPx: number;
+  orientation?: 'portrait' | 'landscape';
+  marginsMm?: PdfMarginsMm;
+  onProgress?: (done: number, total: number) => void;
+}): Promise<{ blob: Blob; pageDataUrls: string[] }> {
+  const { pagesHtml, widthPx, orientation = 'landscape', marginsMm, onProgress } = params;
+  if (pagesHtml.length === 0) {
+    throw new Error('មិនមានទិន្នន័យសិស្សសម្រាប់បង្កើត PDF ទេ។');
+  }
+
+  const pdf = new jsPDF({
+    orientation,
+    unit: 'mm',
+    format: 'a4',
+    compress: true,
+  });
+
+  const pageWidthMm = pdf.internal.pageSize.getWidth();
+  const pageHeightMm = pdf.internal.pageSize.getHeight();
+  const topMarginMm = clampPdfMarginMm(marginsMm?.top, 6);
+  const rightMarginMm = clampPdfMarginMm(marginsMm?.right, 6);
+  const bottomMarginMm = clampPdfMarginMm(marginsMm?.bottom, 6);
+  const leftMarginMm = clampPdfMarginMm(marginsMm?.left, 6);
+  const printableWidthMm = Math.max(40, pageWidthMm - leftMarginMm - rightMarginMm);
+  const printableHeightMm = Math.max(40, pageHeightMm - topMarginMm - bottomMarginMm);
+
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.left = '0';
+  iframe.style.top = '0';
+  iframe.style.width = `${widthPx}px`;
+  iframe.style.height = '1200px';
+  iframe.style.border = '0';
+  iframe.style.opacity = '0.001';
+  iframe.style.pointerEvents = 'none';
+  iframe.style.zIndex = '-9999';
+  document.body.appendChild(iframe);
+
+  const pageDataUrls: string[] = [];
+
+  try {
+    const iframeDoc = iframe.contentDocument;
+    if (!iframeDoc) {
+      throw new Error('មិនអាចរៀបចំទំព័រ PDF បានទេ។');
+    }
+
+    iframeDoc.open();
+    iframeDoc.write(`<!doctype html>
+<html lang="km">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Hanuman:wght@400;700&family=Moul&display=swap" rel="stylesheet" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        background: #ffffff;
+        color: #0f172a;
+        -webkit-font-smoothing: antialiased;
+      }
+      table { border-collapse: collapse; }
+      th, td {
+        vertical-align: middle !important;
+        line-height: 1.35;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="pdf-page-root" style="width:${widthPx}px;background:#ffffff;color:#0f172a;"></div>
+  </body>
+</html>`);
+    iframeDoc.close();
+
+    // Load web fonts once before rendering pages
+    await Promise.race([
+      (iframeDoc as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready ??
+        Promise.resolve(),
+      new Promise((resolve) => setTimeout(resolve, 1800)),
+    ]);
+
+    const rootEl = iframeDoc.getElementById('pdf-page-root');
+    const win = iframeDoc.defaultView;
+    if (!rootEl) {
+      throw new Error('រកមិនឃើញខ្លឹមសារ PDF ទេ។');
+    }
+
+    const preferredScale = pagesHtml.length > 10 ? 1.5 : 1.85;
+
+    for (let i = 0; i < pagesHtml.length; i++) {
+      rootEl.innerHTML = pagesHtml[i];
+      await new Promise((resolve) => setTimeout(resolve, 25));
+
+      // Apply single-edge crisp border normalization on booklet tables
+      const tables = Array.from(rootEl.querySelectorAll<HTMLTableElement>('table'));
+      for (const table of tables) {
+        if (table.getAttribute('data-keep-borders') === '1') continue;
+        const cells = Array.from(table.querySelectorAll<HTMLElement>('th, td')).filter(
+          (c) => c.closest('table') === table
+        );
+        table.style.borderCollapse = 'separate';
+        table.style.borderSpacing = '0';
+        table.style.borderTop = '1px solid #0f172a';
+        table.style.borderLeft = '1px solid #0f172a';
+        table.style.borderRight = '0';
+        table.style.borderBottom = '0';
+        for (const cell of cells) {
+          cell.style.borderTop = '0';
+          cell.style.borderLeft = '0';
+          cell.style.borderRight = '1px solid #0f172a';
+          cell.style.borderBottom = '1px solid #0f172a';
+        }
+      }
+
+      // Khmer vertical centering fix inside table cells for html2canvas
+      const tableCells = rootEl.querySelectorAll<HTMLElement>('th, td');
+      tableCells.forEach((cell) => {
+        if (
+          cell.getAttribute('data-pdf-no-align') === '1' ||
+          cell.querySelector('[data-pdf-aligned="1"], table, img, svg, canvas')
+        ) {
+          return;
+        }
+        if (!cell.textContent || !cell.textContent.trim()) return;
+        const cs = win ? win.getComputedStyle(cell) : null;
+        const fontSize = cs ? parseFloat(cs.fontSize) || 10.5 : 10.5;
+        const fontFamily = cs?.fontFamily || '';
+        const isMoul = /moul|muol/i.test(fontFamily);
+        const offsetPx = -(fontSize * (isMoul ? 0.34 : 0.4));
+
+        const wrapper = iframeDoc.createElement('div');
+        wrapper.setAttribute('data-pdf-aligned', '1');
+        wrapper.style.position = 'relative';
+        wrapper.style.top = `${offsetPx.toFixed(2)}px`;
+        wrapper.style.lineHeight = 'inherit';
+        wrapper.style.textAlign = 'inherit';
+        while (cell.firstChild) {
+          wrapper.appendChild(cell.firstChild);
+        }
+        cell.appendChild(wrapper);
+      });
+
+      // Auto-fit single-line labels marked with data-pdf-autofit="1"
+      const autoFitNodes = rootEl.querySelectorAll<HTMLElement>('[data-pdf-autofit="1"]');
+      autoFitNodes.forEach((node) => {
+        const parent = node.parentElement;
+        if (!parent || !win) return;
+        const pcs = win.getComputedStyle(parent);
+        const padL = parseFloat(pcs.paddingLeft) || 0;
+        const padR = parseFloat(pcs.paddingRight) || 0;
+        const availW = parent.clientWidth - padL - padR;
+        const neededW = node.scrollWidth;
+        if (availW > 0 && neededW > availW) {
+          const ncs = win.getComputedStyle(node);
+          const curSize = parseFloat(ncs.fontSize) || 14;
+          const nextSize = Math.max(9.5, Number(((curSize * availW) / neededW).toFixed(2)));
+          node.style.fontSize = `${nextSize}px`;
+        }
+      });
+
+      const contentH = Math.max(1, Math.ceil(rootEl.scrollHeight));
+      iframe.style.height = `${Math.max(400, contentH + 24)}px`;
+
+      const captureScale = getSafeCaptureScale(widthPx, contentH, preferredScale);
+      const canvas = await html2canvas(rootEl, {
+        scale: captureScale,
+        backgroundColor: '#ffffff',
+        useCORS: true,
+        logging: false,
+        width: widthPx,
+        height: contentH,
+        windowWidth: widthPx,
+        windowHeight: Math.max(400, contentH + 24),
+      });
+
+      if (!canvas || canvas.width === 0 || canvas.height === 0) {
+        continue;
+      }
+
+      if (i > 0) {
+        pdf.addPage('a4', orientation);
+      }
+
+      const imgDataUrl = canvas.toDataURL('image/png');
+      pageDataUrls.push(imgDataUrl);
+
+      const scaleFit = Math.min(
+        printableWidthMm / canvas.width,
+        printableHeightMm / canvas.height
+      );
+      const finalW = canvas.width * scaleFit;
+      const finalH = canvas.height * scaleFit;
+      const xOffset = leftMarginMm + (printableWidthMm - finalW) / 2;
+      const yOffset = topMarginMm + (printableHeightMm - finalH) / 2;
+      pdf.addImage(imgDataUrl, 'PNG', xOffset, yOffset, finalW, finalH, undefined, 'FAST');
+
+      canvas.width = 0;
+      canvas.height = 0;
+
+      onProgress?.(i + 1, pagesHtml.length);
+    }
+
+    if (pageDataUrls.length === 0) {
+      throw new Error('មិនអាចបង្កើតទំព័រ PDF បានទេ។ សូមព្យាយាមម្តងទៀត។');
+    }
+
+    return { blob: pdf.output('blob'), pageDataUrls };
+  } finally {
+    if (iframe.parentNode) {
+      iframe.parentNode.removeChild(iframe);
+    }
+  }
+}
+
 export async function renderCustomHtmlPngBlob(params: {
   html: string;
   widthPx: number;

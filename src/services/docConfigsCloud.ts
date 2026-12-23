@@ -14,6 +14,7 @@ export type DocConfigId =
   | 'ranking'
   | 'honor'
   | 'score_sheet'
+  | 'study_tracking_book'
   | 'attendance_monthly_extract'
   | 'attendance_monthly_summary'
   | 'attendance_annual';
@@ -22,6 +23,7 @@ const ALLOWED_CONFIG_IDS = new Set<DocConfigId>([
   'ranking',
   'honor',
   'score_sheet',
+  'study_tracking_book',
   'attendance_monthly_extract',
   'attendance_monthly_summary',
   'attendance_annual',
