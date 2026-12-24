@@ -998,13 +998,20 @@ async function renderHtmlToPdfWithPages(
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Hanuman:wght@400;700&family=Moul&display=swap" rel="stylesheet" />
     <style>
-      * { box-sizing: border-box; }
+      * {
+        box-sizing: border-box;
+        -webkit-text-size-adjust: 100% !important;
+        text-size-adjust: 100% !important;
+      }
       html, body {
         margin: 0;
         padding: 0;
         background: #ffffff;
         color: #0f172a;
         -webkit-font-smoothing: antialiased;
+        -webkit-text-size-adjust: 100% !important;
+        -moz-text-size-adjust: 100% !important;
+        text-size-adjust: 100% !important;
       }
       table { border-collapse: collapse; }
       th, td {
@@ -1778,13 +1785,20 @@ export async function renderCustomHtmlPagesPdfPreview(params: {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Hanuman:wght@400;700&family=Moul&display=swap" rel="stylesheet" />
     <style>
-      * { box-sizing: border-box; }
+      * {
+        box-sizing: border-box;
+        -webkit-text-size-adjust: 100% !important;
+        text-size-adjust: 100% !important;
+      }
       html, body {
         margin: 0;
         padding: 0;
         background: #ffffff;
         color: #0f172a;
         -webkit-font-smoothing: antialiased;
+        -webkit-text-size-adjust: 100% !important;
+        -moz-text-size-adjust: 100% !important;
+        text-size-adjust: 100% !important;
       }
       table { border-collapse: collapse; }
       th, td {
@@ -1885,6 +1899,25 @@ export async function renderCustomHtmlPagesPdfPreview(params: {
         }
       });
 
+      // Auto-fit panel height marked with data-pdf-autofit-height="1" so bottom lines never clip
+      const autoFitHeightNodes = rootEl.querySelectorAll<HTMLElement>(
+        '[data-pdf-autofit-height="1"]'
+      );
+      autoFitHeightNodes.forEach((node) => {
+        const parent = node.parentElement;
+        if (!parent || !win) return;
+        const pcs = win.getComputedStyle(parent);
+        const padT = parseFloat(pcs.paddingTop) || 0;
+        const padB = parseFloat(pcs.paddingBottom) || 0;
+        const availH = parent.clientHeight - padT - padB;
+        const neededH = node.scrollHeight;
+        if (availH > 0 && neededH > availH) {
+          const ratio = Math.max(0.78, Number(((availH - 2) / neededH).toFixed(3)));
+          node.style.transformOrigin = 'top center';
+          node.style.transform = `scale(${ratio})`;
+        }
+      });
+
       const contentH = Math.max(1, Math.ceil(rootEl.scrollHeight));
       iframe.style.height = `${Math.max(400, contentH + 24)}px`;
 
@@ -1972,13 +2005,20 @@ export async function renderCustomHtmlPngBlob(params: {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Hanuman:wght@400;700&family=Moul&display=swap" rel="stylesheet" />
     <style>
-      * { box-sizing: border-box; }
+      * {
+        box-sizing: border-box;
+        -webkit-text-size-adjust: 100% !important;
+        text-size-adjust: 100% !important;
+      }
       html, body {
         margin: 0;
         padding: 0;
         background: #ffffff;
         color: #0f172a;
         -webkit-font-smoothing: antialiased;
+        -webkit-text-size-adjust: 100% !important;
+        -moz-text-size-adjust: 100% !important;
+        text-size-adjust: 100% !important;
       }
       table { border-collapse: collapse; }
       th, td {

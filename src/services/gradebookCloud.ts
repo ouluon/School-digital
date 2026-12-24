@@ -30,6 +30,7 @@ import {
   SKILL_ITEM_IDS,
 } from '../constants/competencyRubrics';
 import { db, handleFirestoreError, OperationType } from './firebase';
+import { auth } from './googleAuth';
 
 const DEFAULT_GRADEBOOK_ID = 'default';
 const UID_REGEX = /^[a-zA-Z0-9_-]+$/;
@@ -278,7 +279,7 @@ function sanitizePayload(uid: string, data: GradebookCloudPayload) {
 export async function loadUserGradebookFromCloud(
   uid: string
 ): Promise<LoadedCloudGradebook | null> {
-  if (!isValidUid(uid)) return null;
+  if (!isValidUid(uid) || !auth.currentUser || auth.currentUser.uid !== uid) return null;
 
   const docPath = `users/${uid}/gradebooks/${DEFAULT_GRADEBOOK_ID}`;
   const docRef = doc(db, 'users', uid, 'gradebooks', DEFAULT_GRADEBOOK_ID);
@@ -309,6 +310,7 @@ export async function loadUserGradebookFromCloud(
       updatedAtMs,
     };
   } catch (error) {
+    if (!auth.currentUser || auth.currentUser.uid !== uid) return null;
     handleFirestoreError(error, OperationType.GET, docPath);
   }
 }
@@ -317,7 +319,7 @@ export async function saveUserGradebookToCloud(
   uid: string,
   payload: GradebookCloudPayload
 ): Promise<void> {
-  if (!isValidUid(uid)) return;
+  if (!isValidUid(uid) || !auth.currentUser || auth.currentUser.uid !== uid) return;
 
   const clean = sanitizePayload(uid, payload);
   const gradebookPath = `users/${uid}/gradebooks/${DEFAULT_GRADEBOOK_ID}`;

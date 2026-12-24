@@ -134,7 +134,7 @@ export function saveLocalUserProfile(
 export async function loadUserProfileFromCloud(
   uid: string
 ): Promise<UserProfileData | null> {
-  if (!isValidUid(uid)) return null;
+  if (!isValidUid(uid) || !auth.currentUser || auth.currentUser.uid !== uid) return null;
 
   const docPath = `users/${uid}/private/${PROFILE_DOC_ID}`;
   const docRef = doc(db, 'users', uid, 'private', PROFILE_DOC_ID);
@@ -164,6 +164,7 @@ export async function loadUserProfileFromCloud(
       updatedAtMs,
     });
   } catch (error) {
+    if (!auth.currentUser || auth.currentUser.uid !== uid) return null;
     handleFirestoreError(error, OperationType.GET, docPath);
   }
 }
@@ -172,7 +173,7 @@ export async function saveUserProfileToCloud(
   uid: string,
   profile: UserProfileData
 ): Promise<void> {
-  if (!isValidUid(uid)) return;
+  if (!isValidUid(uid) || !auth.currentUser || auth.currentUser.uid !== uid) return;
 
   const clean = sanitizeUserProfile(profile);
   const profilePath = `users/${uid}/private/${PROFILE_DOC_ID}`;

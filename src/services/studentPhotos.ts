@@ -14,6 +14,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
+import { auth } from './googleAuth';
 
 const LOCAL_STUDENT_PHOTOS_PREFIX = 'khmer_classbook_student_photos_v1_';
 export const STUDENT_PHOTOS_GUEST_CACHE_KEY = `${LOCAL_STUDENT_PHOTOS_PREFIX}guest`;
@@ -101,7 +102,7 @@ export function saveLocalStudentPhotos(
 export async function loadStudentPhotosFromCloud(
   uid: string
 ): Promise<StudentPhotosMap> {
-  if (!isValidId(uid)) return {};
+  if (!isValidId(uid) || !auth.currentUser || auth.currentUser.uid !== uid) return {};
 
   const collectionPath = `users/${uid}/studentPhotos`;
   const photosQuery = query(
@@ -134,6 +135,7 @@ export async function loadStudentPhotosFromCloud(
     });
     return out;
   } catch (error) {
+    if (!auth.currentUser || auth.currentUser.uid !== uid) return {};
     handleFirestoreError(error, OperationType.LIST, collectionPath);
   }
 }
@@ -143,7 +145,14 @@ export async function saveStudentPhotoToCloud(
   studentId: string,
   photoDataUrl: string
 ): Promise<void> {
-  if (!isValidId(uid) || !isValidId(studentId)) return;
+  if (
+    !isValidId(uid) ||
+    !isValidId(studentId) ||
+    !auth.currentUser ||
+    auth.currentUser.uid !== uid
+  ) {
+    return;
+  }
 
   const trimmed = photoDataUrl.trim();
   if (!trimmed) {
@@ -240,7 +249,14 @@ export async function deleteStudentPhotoFromCloud(
   uid: string,
   studentId: string
 ): Promise<void> {
-  if (!isValidId(uid) || !isValidId(studentId)) return;
+  if (
+    !isValidId(uid) ||
+    !isValidId(studentId) ||
+    !auth.currentUser ||
+    auth.currentUser.uid !== uid
+  ) {
+    return;
+  }
 
   const docPath = `users/${uid}/studentPhotos/${studentId}`;
   const photoRef = doc(db, 'users', uid, 'studentPhotos', studentId);

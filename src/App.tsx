@@ -1200,7 +1200,11 @@ export default function App() {
     }
     hydratedSessionRef.current = sessionKey;
 
+    const isSessionStillActive = () =>
+      activeUidRef.current === authedUser.uid && auth.currentUser?.uid === authedUser.uid;
+
     const runHydration = async () => {
+      if (!isSessionStillActive()) return;
       if (token) {
         setIsLoadingFiles(true);
         setIsHydratingAccount(true);
@@ -1210,10 +1214,12 @@ export default function App() {
         const localProfile = loadLocalUserProfile(authedUser.uid);
         let cloudProfile: UserProfileData | null = null;
         try {
+          if (!isSessionStillActive()) return;
           cloudProfile = await loadUserProfileFromCloud(authedUser.uid);
         } catch {
           cloudProfile = null;
         }
+        if (!isSessionStillActive()) return;
 
         if (cloudProfile) {
           const localProfileTime = localProfile?.updatedAtMs || 0;
@@ -1240,15 +1246,17 @@ export default function App() {
         }
 
         // Reconcile per-student roster photos from dedicated subcollection
+        if (!isSessionStillActive()) return;
         try {
           const localPhotos = loadLocalStudentPhotos(authedUser.uid);
           const cloudPhotos = await loadStudentPhotosFromCloud(authedUser.uid);
+          if (!isSessionStillActive()) return;
           const mergedPhotos: StudentPhotosMap = { ...localPhotos, ...cloudPhotos };
           setStudentPhotos(mergedPhotos);
           saveLocalStudentPhotos(authedUser.uid, mergedPhotos);
           if (authedUser.emailVerified) {
             for (const [stuId, dataUrl] of Object.entries(localPhotos)) {
-              if (!cloudPhotos[stuId] && dataUrl) {
+              if (!cloudPhotos[stuId] && dataUrl && isSessionStillActive()) {
                 void saveStudentPhotoToCloud(authedUser.uid, stuId, dataUrl).catch(
                   () => {}
                 );
@@ -1259,12 +1267,14 @@ export default function App() {
           // keep local cached student photos when offline
         }
 
+        if (!isSessionStillActive()) return;
         let cloudGradebook: Awaited<ReturnType<typeof loadUserGradebookFromCloud>> = null;
         try {
           cloudGradebook = await loadUserGradebookFromCloud(authedUser.uid);
         } catch {
           cloudGradebook = null;
         }
+        if (!isSessionStillActive()) return;
 
         if (cloudGradebook) {
           const localTime = workingDraft.updatedAt || 0;
@@ -1333,6 +1343,7 @@ export default function App() {
         }
 
         // 1b. Sync teacher directory & enforce Admin onboarding / invite rules
+        if (!isSessionStillActive()) return;
         if (authedUser.emailVerified) {
           try {
             const syncRes = await syncSelfTeacherDirectoryOnAuth({

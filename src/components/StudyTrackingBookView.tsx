@@ -79,6 +79,9 @@ interface StudyTrackingDocConfig {
   teacherNameGapPx: number;
   teacherNameOffsetX: number;
   parentFeedbackTitle: string;
+  remarkLabel: string;
+  remarkMode: 'auto' | 'blank';
+  customTeacherRemarks: Record<string, string>;
   borderColor: string;
   marginTopMm: number;
   marginBottomMm: number;
@@ -123,6 +126,9 @@ const DEFAULT_STUDY_TRACKING_CONFIG: StudyTrackingDocConfig = {
   teacherNameGapPx: 38,
   teacherNameOffsetX: 0,
   parentFeedbackTitle: 'មតិរបស់មាតាបិតាឬអាណាព្យាបាល',
+  remarkLabel: 'មូលវិចារគ្រូបន្ទុកថ្នាក់',
+  remarkMode: 'auto',
+  customTeacherRemarks: {},
   borderColor: '#0b2e64',
   marginTopMm: 5,
   marginBottomMm: 5,
@@ -191,6 +197,25 @@ function normalizeStudyTrackingDocConfig(
       parsed.parentFeedbackTitle,
       DEFAULT_STUDY_TRACKING_CONFIG.parentFeedbackTitle
     ),
+    remarkLabel: str(parsed.remarkLabel, DEFAULT_STUDY_TRACKING_CONFIG.remarkLabel),
+    remarkMode: parsed.remarkMode === 'blank' ? 'blank' : 'auto',
+    customTeacherRemarks: (() => {
+      const raw = parsed.customTeacherRemarks;
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+      const out: Record<string, string> = {};
+      let count = 0;
+      for (const [k, v] of Object.entries(raw)) {
+        if (count >= 200) break;
+        if (typeof k === 'string' && k.trim().length > 0 && k.length <= 180 && typeof v === 'string') {
+          const trimmed = v.trim().slice(0, 200);
+          if (trimmed) {
+            out[k] = trimmed;
+            count++;
+          }
+        }
+      }
+      return out;
+    })(),
     borderColor: safeBorder,
     marginTopMm: clampNum(parsed.marginTopMm, 3, 20, DEFAULT_STUDY_TRACKING_CONFIG.marginTopMm),
     marginBottomMm: clampNum(
@@ -250,6 +275,118 @@ function formatClassShortLabel(rawClassName: string): string {
   const cleaned = rawClassName.trim().replace(/^ថ្នាក់ទី\s*/, '').trim();
   if (!cleaned) return '.......';
   return toKhmerDigits(cleaned);
+}
+
+function ensureKhmerPeriod(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+  if (/[។៕!?….]$/.test(trimmed)) return trimmed;
+  return `${trimmed}។`;
+}
+
+const GOOD_REMARKS = [
+  'ខិតខំរៀនសូត្រ និងគោរពវិន័យសាលាបានល្អ',
+  'យកចិត្តទុកដាក់រៀនសូត្រ និងមានសីលធម៌ល្អ',
+  'រៀនពូកែ ក្លាហាន និងចេះជួយមិត្តភក្តិបានល្អ',
+  'មានការតស៊ូព្យាយាមរៀនសូត្រ និងធ្វើកិច្ចការបានល្អ',
+  'គោរពគ្រូបង្រៀន មានសណ្ដាប់ធ្នាប់ និងរៀនសូត្របានល្អ',
+];
+
+const FAIR_REMARKS = [
+  'មានការយកចិត្តទុកដាក់រៀនសូត្រ គួរខិតខំបន្ថែមទៀត',
+  'ការសិក្សាស្ថិតក្នុងកម្រិតបង្គួរ សូមព្យាយាមបន្ថែម',
+  'គោរពវិន័យបានល្អ គួររំលឹកមេរៀនបន្ថែមនៅផ្ទះ',
+  'មានសីលធម៌ល្អ សូមខិតខំប្រឹងប្រែងរៀនសូត្របន្ថែម',
+];
+
+const WEAK_REMARKS = [
+  'មិនសូវយកចិត្តទុកដាក់ក្នុងការរៀនសូត្រ',
+  'ពុំសូវយកចិត្តទុកដាក់ស្ដាប់គ្រូពន្យល់',
+  'គួរខិតខំរំលឹកមេរៀន និងធ្វើកិច្ចការផ្ទះបន្ថែម',
+  'ត្រូវយកចិត្តទុកដាក់រៀនសូត្រ និងស្ដាប់គ្រូបន្ថែមទៀត',
+  'សូមមាតាបិតាជួយតាមដានការសិក្សារបស់កូននៅផ្ទះផង',
+];
+
+function stableTextHash(seed: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h >>> 0);
+}
+
+function buildWeakSubjectRemark(label: string): string {
+  const clean = label.trim();
+  if (/អាន|អំណាន/.test(clean)) {
+    return 'សូមមាតាបិតាជួយបង្រៀនអានបន្ថែមនៅផ្ទះផង';
+  }
+  if (/សរសេរ|តែងសេច/.test(clean)) {
+    return 'សូមមាតាបិតាជួយបង្រៀនសរសេរបន្ថែមនៅផ្ទះផង';
+  }
+  if (/ស្ដាប់|ស្តាប់|និយាយ/.test(clean)) {
+    return 'សូមមាតាបិតាជួយហ្វឹកហាត់ស្ដាប់ និងនិយាយបន្ថែមនៅផ្ទះ';
+  }
+  if (/គណិត|ចំនួន|រង្វាស់|ធរណី|ពីជ|ស្ថិតិ/.test(clean)) {
+    return 'សូមមាតាបិតាជួយបង្រៀនគណិតវិទ្យាបន្ថែមនៅផ្ទះផង';
+  }
+  return `សូមមាតាបិតាជួយបង្រៀន${clean}បន្ថែមនៅផ្ទះផង`;
+}
+
+function generateAutoTeacherRemark(params: {
+  studentId: string;
+  periodSeed: string;
+  grade: string;
+  maxScore: number;
+  rows: BookletTableRowDef[];
+  scores: Record<string, number | undefined>;
+}): string {
+  const { studentId, periodSeed, grade, maxScore, rows, scores } = params;
+  const safeMax = maxScore > 0 ? maxScore : 10;
+  const weakThreshold = safeMax * 0.5;
+
+  let hasAnyScore = false;
+  const weakItems: Array<{ label: string; score: number; isReading: boolean }> = [];
+
+  for (const row of rows) {
+    if (!row.subjectKey) continue;
+    const val = scores[row.subjectKey];
+    if (typeof val !== 'number' || Number.isNaN(val)) continue;
+    hasAnyScore = true;
+    if (val < weakThreshold) {
+      const label = (row.subLabel || row.groupLabel || '').trim();
+      if (label) {
+        weakItems.push({
+          label,
+          score: val,
+          isReading: /អាន|អំណាន/.test(label),
+        });
+      }
+    }
+  }
+
+  if (!hasAnyScore) {
+    return 'សូមខិតខំយកចិត្តទុកដាក់ក្នុងការរៀនសូត្រ';
+  }
+
+  // Prioritize specific parent-support remark if student scored weakly in reading or another subject
+  if (weakItems.length > 0) {
+    const readingWeak = weakItems.find((w) => w.isReading);
+    if (readingWeak) {
+      return buildWeakSubjectRemark(readingWeak.label);
+    }
+    weakItems.sort((a, b) => a.score - b.score);
+    return buildWeakSubjectRemark(weakItems[0].label);
+  }
+
+  const hash = stableTextHash(`${studentId}::${periodSeed}`);
+  if (grade === 'A' || grade === 'B') {
+    return GOOD_REMARKS[hash % GOOD_REMARKS.length];
+  }
+  if (grade === 'C') {
+    return FAIR_REMARKS[hash % FAIR_REMARKS.length];
+  }
+  return WEAK_REMARKS[hash % WEAK_REMARKS.length];
 }
 
 interface BookletTableRowDef {
@@ -345,7 +482,9 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
     loadLocalStudyTrackingConfig()
   );
   const [isDocEditorOpen, setIsDocEditorOpen] = useState(false);
-  const [docEditorTab, setDocEditorTab] = useState<'cover' | 'signatures' | 'margins'>('cover');
+  const [docEditorTab, setDocEditorTab] = useState<'cover' | 'remarks' | 'signatures' | 'margins'>(
+    'cover'
+  );
 
   const [pdfModal, setPdfModal] = useState<{
     open: boolean;
@@ -692,7 +831,25 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
       excused: 0,
       unexcused: 0,
     };
-    const stuRemark = (remarks[student.id] || '').trim();
+    const periodSeed =
+      periodType === 'monthly' ? `m-${selectedMonth}-${selectedMonthYear}` : periodType;
+    const remarkOverrideKey = `${periodSeed}__${student.id}`;
+    const customOverrideRemark = (docConfig.customTeacherRemarks[remarkOverrideKey] || '').trim();
+    const stuRemark =
+      docConfig.remarkMode === 'blank'
+        ? ''
+        : customOverrideRemark ||
+          (remarks[student.id] || '').trim() ||
+          generateAutoTeacherRemark({
+            studentId: student.id,
+            periodSeed,
+            grade: stats.grade,
+            maxScore: settings.maxScore,
+            rows: tableRows,
+            scores: stuScores,
+          });
+    const resolvedRemarkLabel =
+      docConfig.remarkLabel.trim() || DEFAULT_STUDY_TRACKING_CONFIG.remarkLabel;
     const borderCol = docConfig.borderColor;
     const tblFont = docConfig.tableFontSize;
     const covScale = docConfig.coverScale / 100;
@@ -751,12 +908,13 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
         </div>`
       : `<div style="min-width:170px;"></div>`;
 
-    const remarkLineHtml = stuRemark
-      ? `<span style="display:inline-block;border-bottom:1px dotted #334155;min-width:340px;padding:0 6px;color:#0f172a;text-align:left;">${escapeHtml(stuRemark)}</span>`
-      : `<span style="display:inline-block;border-bottom:1px dotted #334155;min-width:360px;">&nbsp;</span>`;
+    const remarkLineHtml =
+      docConfig.remarkMode === 'blank'
+        ? `<span style="display:inline-block;border-bottom:1px dotted #334155;width:100%;min-width:260px;">&nbsp;</span>`
+        : `<span style="display:inline-block;color:#1d4ed8;text-align:left;white-space:nowrap;" data-pdf-autofit="1">${escapeHtml(ensureKhmerPeriod(stuRemark))}</span>`;
 
     return `
-      <div style="width:${BOOKLET_WIDTH_PX}px;height:${BOOKLET_HEIGHT_PX}px;background:#ffffff;border:3px solid ${borderCol};display:flex;flex-direction:row;overflow:hidden;${bodyStyle}color:#0f172a;">
+      <div style="width:${BOOKLET_WIDTH_PX}px;height:${BOOKLET_HEIGHT_PX}px;background:#ffffff;border:3px solid ${borderCol};display:flex;flex-direction:row;overflow:hidden;${bodyStyle}color:#0f172a;-webkit-text-size-adjust:100%;text-size-adjust:100%;">
         <!-- LEFT HALF: FRONT COVER -->
         <div style="width:50%;height:100%;border-right:2.5px solid ${borderCol};padding:28px 30px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;box-sizing:border-box;">
           <div>
@@ -793,9 +951,10 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
         </div>
 
         <!-- RIGHT HALF: SCORE & RANKING PAGE -->
-        <div style="width:50%;height:100%;padding:7px 14px 10px 14px;display:flex;flex-direction:column;justify-content:flex-start;box-sizing:border-box;">
+        <div style="width:50%;height:100%;padding:6px 14px 6px 14px;display:flex;flex-direction:column;justify-content:flex-start;box-sizing:border-box;overflow:hidden;">
+          <div data-pdf-autofit-height="1" style="width:100%;flex-shrink:0;display:flex;flex-direction:column;justify-content:flex-start;">
           <div>
-            <div style="text-align:center;margin-bottom:4px;${moulStyle}font-size:13.5px;line-height:1.45;">
+            <div style="text-align:center;margin-bottom:12px;${moulStyle}font-size:13.5px;line-height:1.6;">
               <span style="color:#0f172a;">${escapeHtml(periodTitleBlack)}&nbsp;</span><span style="color:#dc2626;">${escapeHtml(periodTitleRed)}</span>
             </div>
 
@@ -822,25 +981,25 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
           </div>
 
           <!-- SUMMARY & SIGNATURES -->
-          <div style="margin-top:6px;display:flex;flex-direction:column;gap:3px;font-size:11px;line-height:1.4;color:#0f172a;">
-            <div style="display:flex;align-items:baseline;justify-content:center;gap:18px;flex-wrap:wrap;">
-              <span>ពិន្ទុសរុប&nbsp;&nbsp;<strong style="font-family:Arial,Helvetica,sans-serif;font-size:12px;">${stats.total.toFixed(2)}</strong></span>
-              <span>មធ្យមភាគ&nbsp;&nbsp;<strong style="font-family:Arial,Helvetica,sans-serif;font-size:12px;">${stats.average.toFixed(2)}</strong></span>
-              <span>ចំណាត់ថ្នាក់&nbsp;&nbsp;<strong style="font-family:Arial,Helvetica,sans-serif;font-size:12.5px;color:#dc2626;">${stats.rank}</strong></span>
-              <span>និទ្ទេស&nbsp;&nbsp;<strong style="font-family:Arial,Helvetica,sans-serif;font-size:12.5px;">${escapeHtml(stats.grade)}</strong></span>
+          <div style="margin-top:4px;display:flex;flex-direction:column;gap:2px;font-size:11px;line-height:1.4;color:#0f172a;${bodyStyle}">
+            <div style="display:flex;align-items:baseline;justify-content:center;gap:18px;flex-wrap:wrap;font-size:11px;line-height:1.4;">
+              <span style="font-size:11px;">ពិន្ទុសរុប&nbsp;&nbsp;<strong style="font-family:Arial,Helvetica,sans-serif;font-size:12px;">${stats.total.toFixed(2)}</strong></span>
+              <span style="font-size:11px;">មធ្យមភាគ&nbsp;&nbsp;<strong style="font-family:Arial,Helvetica,sans-serif;font-size:12px;">${stats.average.toFixed(2)}</strong></span>
+              <span style="font-size:11px;">ចំណាត់ថ្នាក់&nbsp;&nbsp;<strong style="font-family:Arial,Helvetica,sans-serif;font-size:12.5px;color:#dc2626;">${stats.rank}</strong></span>
+              <span style="font-size:11px;">និទ្ទេស&nbsp;&nbsp;<strong style="font-family:Arial,Helvetica,sans-serif;font-size:12.5px;">${escapeHtml(stats.grade)}</strong></span>
             </div>
 
-            <div style="text-align:center;">
-              <span>អវត្តមាន៖&nbsp;&nbsp;មានច្បាប់&nbsp;&nbsp;<strong>${pad2Khmer(stats.excused)}</strong>&nbsp;&nbsp;ដង&nbsp;&nbsp;&nbsp;&nbsp;ឥតច្បាប់&nbsp;&nbsp;<strong>${pad2Khmer(stats.unexcused)}</strong>&nbsp;&nbsp;ដង</span>
+            <div style="display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;text-align:center;font-size:11px;line-height:1.4;${bodyStyle}">
+              <span style="font-size:11px;">អវត្តមាន៖&nbsp;&nbsp;មានច្បាប់&nbsp;&nbsp;<strong style="font-size:11px;">${pad2Khmer(stats.excused)}</strong>&nbsp;&nbsp;ដង&nbsp;&nbsp;&nbsp;&nbsp;ឥតច្បាប់&nbsp;&nbsp;<strong style="font-size:11px;">${pad2Khmer(stats.unexcused)}</strong>&nbsp;&nbsp;ដង</span>
             </div>
 
-            <div style="display:flex;align-items:baseline;gap:6px;padding:0 4px;">
-              <span style="white-space:nowrap;">មូលវិចារគ្រូបន្ទុកថ្នាក់ ៖</span>
-              <span style="flex:1;min-width:0;">${remarkLineHtml}</span>
+            <div style="display:flex;align-items:baseline;gap:6px;padding:0 4px;font-size:11px;line-height:1.4;${bodyStyle}">
+              <span style="white-space:nowrap;font-size:11px;">${escapeHtml(resolvedRemarkLabel)} ៖</span>
+              <span style="flex:1;min-width:0;font-size:11px;">${remarkLineHtml}</span>
             </div>
 
             <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:1px 8px 0 8px;">
-              <div style="padding-top:10px;">${directorHtml}</div>
+              <div style="padding-top:4px;">${directorHtml}</div>
               <div style="text-align:center;min-width:210px;">
                 <div style="font-size:10.5px;line-height:1.4;">${escapeHtml(resolvedLunarDate)}</div>
                 <div style="font-size:10.5px;line-height:1.4;">${escapeHtml(resolvedSolarDate)}</div>
@@ -854,11 +1013,12 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
               </div>
             </div>
 
-            <div style="text-align:center;padding:2px 18px 0 18px;margin-top:4px;">
-              <div style="font-size:11.5px;font-weight:700;line-height:1.4;margin-bottom:6px;">${escapeHtml(docConfig.parentFeedbackTitle)}</div>
-              <div style="font-family:Arial,Helvetica,sans-serif;font-size:11.5px;line-height:1.1;color:#1e293b;letter-spacing:1px;white-space:nowrap;overflow:hidden;margin-top:6px;">${'.'.repeat(105)}</div>
-              <div style="font-family:Arial,Helvetica,sans-serif;font-size:11.5px;line-height:1.1;color:#1e293b;letter-spacing:1px;white-space:nowrap;overflow:hidden;margin-top:14px;">${'.'.repeat(105)}</div>
+            <div style="text-align:center;padding:0 18px 2px 18px;margin-top:2px;">
+              <div style="font-size:11.5px;font-weight:700;line-height:1.35;margin-bottom:4px;">${escapeHtml(docConfig.parentFeedbackTitle)}</div>
+              <div style="font-family:Arial,Helvetica,sans-serif;font-size:11.5px;line-height:1.35;color:#1e293b;letter-spacing:1px;white-space:nowrap;padding-bottom:1px;margin-top:4px;">${'.'.repeat(98)}</div>
+              <div style="font-family:Arial,Helvetica,sans-serif;font-size:11.5px;line-height:1.35;color:#1e293b;letter-spacing:1px;white-space:nowrap;padding-bottom:1px;margin-top:10px;">${'.'.repeat(98)}</div>
             </div>
+          </div>
           </div>
         </div>
       </div>
@@ -1030,7 +1190,25 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
       excused: 0,
       unexcused: 0,
     };
-    const stuRemark = (remarks[activeStudent.id] || '').trim();
+    const periodSeed =
+      periodType === 'monthly' ? `m-${selectedMonth}-${selectedMonthYear}` : periodType;
+    const remarkOverrideKey = `${periodSeed}__${activeStudent.id}`;
+    const customOverrideRemark = (docConfig.customTeacherRemarks[remarkOverrideKey] || '').trim();
+    const stuRemark =
+      docConfig.remarkMode === 'blank'
+        ? ''
+        : customOverrideRemark ||
+          (remarks[activeStudent.id] || '').trim() ||
+          generateAutoTeacherRemark({
+            studentId: activeStudent.id,
+            periodSeed,
+            grade: stats.grade,
+            maxScore: settings.maxScore,
+            rows: tableRows,
+            scores: stuScores,
+          });
+    const resolvedRemarkLabel =
+      docConfig.remarkLabel.trim() || DEFAULT_STUDY_TRACKING_CONFIG.remarkLabel;
     const rowHeightClass = periodType === 'monthly' ? 'h-[21px]' : 'h-[28px]';
     const rowPadY = periodType === 'monthly' ? 2.2 : 5.5;
     const cellLineHeightClass = periodType === 'monthly' ? 'leading-[1.25]' : 'leading-[1.38]';
@@ -1162,9 +1340,9 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
           </div>
 
           {/* RIGHT HALF: SCORE & RANKING SHEET */}
-          <div className="w-1/2 h-full px-3.5 pt-[7px] pb-2.5 flex flex-col justify-start box-border">
+          <div className="w-1/2 h-full px-3.5 pt-[6px] pb-1.5 flex flex-col justify-start box-border">
             <div>
-              <div className="text-center mb-1 font-['Moul','Hanuman',serif] font-normal text-[13.5px] leading-[1.45]">
+              <div className="text-center mb-3 font-['Moul','Hanuman',serif] font-normal text-[13.5px] leading-[1.6]">
                 <span className="text-slate-900">{periodTitleBlack} </span>
                 <span className="text-red-600">{periodTitleRed}</span>
               </div>
@@ -1332,10 +1510,14 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
               </div>
 
               <div className="flex items-baseline gap-1.5 px-1">
-                <span className="whitespace-nowrap">មូលវិចារគ្រូបន្ទុកថ្នាក់ ៖</span>
-                <span className="flex-1 min-w-0 border-b border-dotted border-slate-700 px-1 truncate">
-                  {stuRemark || '\u00A0'}
-                </span>
+                <span className="whitespace-nowrap">{resolvedRemarkLabel} ៖</span>
+                {docConfig.remarkMode === 'blank' ? (
+                  <span className="flex-1 min-w-0 border-b border-dotted border-slate-700">&nbsp;</span>
+                ) : (
+                  <span className="flex-1 min-w-0 text-blue-700 truncate">
+                    {ensureKhmerPeriod(stuRemark)}
+                  </span>
+                )}
               </div>
 
               <div className="flex items-start justify-between gap-2 px-2 pt-0.5">
@@ -1383,15 +1565,15 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                 </div>
               </div>
 
-              <div className="text-center px-[18px] mt-1">
-                <div className="text-[11.5px] font-bold leading-[1.4] mb-1.5">
+              <div className="text-center px-[18px] pb-0.5 mt-0.5">
+                <div className="text-[11.5px] font-bold leading-[1.35] mb-1">
                   {docConfig.parentFeedbackTitle}
                 </div>
-                <div className="font-sans text-[11.5px] leading-[1.1] text-slate-800 tracking-[1px] whitespace-nowrap overflow-hidden mt-1.5">
-                  {'.'.repeat(105)}
+                <div className="font-sans text-[11.5px] leading-[1.35] text-slate-800 tracking-[1px] whitespace-nowrap pb-[1px] mt-1">
+                  {'.'.repeat(98)}
                 </div>
-                <div className="font-sans text-[11.5px] leading-[1.1] text-slate-800 tracking-[1px] whitespace-nowrap overflow-hidden mt-3.5">
-                  {'.'.repeat(105)}
+                <div className="font-sans text-[11.5px] leading-[1.35] text-slate-800 tracking-[1px] whitespace-nowrap pb-[1px] mt-2.5">
+                  {'.'.repeat(98)}
                 </div>
               </div>
             </div>
@@ -1596,11 +1778,12 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
               </div>
 
               {/* Editor Tabs */}
-              <div className="grid grid-cols-3 gap-1 p-2 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800">
+              <div className="grid grid-cols-4 gap-1 p-2 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800">
                 {(
                   [
-                    { id: 'cover', label: 'ក្របមុខ & ទំហំ' },
-                    { id: 'signatures', label: 'កាលបរិច្ឆេទ & ហត្ថលេខា' },
+                    { id: 'cover', label: 'ក្របមុខ' },
+                    { id: 'remarks', label: 'មូលវិចារ' },
+                    { id: 'signatures', label: 'ហត្ថលេខា' },
                     { id: 'margins', label: 'គែមក្រដាស' },
                   ] as const
                 ).map((t) => (
@@ -1608,7 +1791,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                     key={t.id}
                     type="button"
                     onClick={() => setDocEditorTab(t.id)}
-                    className={`rounded-lg py-1.5 px-2 text-xs font-bold transition-colors cursor-pointer ${
+                    className={`rounded-lg py-1.5 px-1.5 text-xs font-bold transition-colors cursor-pointer truncate ${
                       docEditorTab === t.id
                         ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs'
                         : 'text-slate-600 dark:text-slate-300'
@@ -1752,6 +1935,224 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                     </div>
                   </>
                 )}
+
+                {docEditorTab === 'remarks' &&
+                  (() => {
+                    const edPeriodSeed =
+                      periodType === 'monthly'
+                        ? `m-${selectedMonth}-${selectedMonthYear}`
+                        : periodType;
+                    const edStu = activeStudent;
+                    const edKey = edStu ? `${edPeriodSeed}__${edStu.id}` : '';
+                    const edCustomVal = edKey ? docConfig.customTeacherRemarks[edKey] || '' : '';
+                    const edStuScores = edStu ? periodMetrics.scoreMap[edStu.id] || {} : {};
+                    const edStats = edStu
+                      ? periodMetrics.byStudentId[edStu.id] || {
+                          total: 0,
+                          average: 0,
+                          rank: 1,
+                          grade: 'F',
+                          excused: 0,
+                          unexcused: 0,
+                        }
+                      : null;
+                    const edAutoRemark =
+                      edStu && edStats
+                        ? (remarks[edStu.id] || '').trim() ||
+                          generateAutoTeacherRemark({
+                            studentId: edStu.id,
+                            periodSeed: edPeriodSeed,
+                            grade: edStats.grade,
+                            maxScore: settings.maxScore,
+                            rows: tableRows,
+                            scores: edStuScores,
+                          })
+                        : '';
+                    const setCustomRemarkForActive = (text: string) => {
+                      if (!edKey) return;
+                      setDocConfig((prev) => {
+                        const next = { ...prev.customTeacherRemarks };
+                        const trimmed = text.slice(0, 200);
+                        if (trimmed.trim()) {
+                          next[edKey] = trimmed;
+                        } else {
+                          delete next[edKey];
+                        }
+                        return { ...prev, customTeacherRemarks: next };
+                      });
+                    };
+                    const totalOverrides = Object.keys(docConfig.customTeacherRemarks).length;
+                    const quickTemplates = [
+                      'ខិតខំរៀនសូត្រ និងគោរពវិន័យសាលាបានល្អ',
+                      'យកចិត្តទុកដាក់រៀនសូត្រ និងមានសីលធម៌ល្អ',
+                      'មិនសូវយកចិត្តទុកដាក់ក្នុងការរៀនសូត្រ',
+                      'ពុំសូវយកចិត្តទុកដាក់ស្ដាប់គ្រូពន្យល់',
+                      'សូមមាតាបិតាជួយបង្រៀនអានបន្ថែមនៅផ្ទះផង',
+                      'សូមមាតាបិតាជួយតាមដានការសិក្សារបស់កូននៅផ្ទះផង',
+                    ];
+
+                    return (
+                      <div className="space-y-3">
+                        <div className="space-y-1">
+                          <label className="font-bold text-slate-700 dark:text-slate-200">
+                            ចំណងជើងមូលវិចារ
+                          </label>
+                          <input
+                            type="text"
+                            value={docConfig.remarkLabel}
+                            onChange={(e) => updateDocConfig('remarkLabel', e.target.value)}
+                            placeholder="មូលវិចារគ្រូបន្ទុកថ្នាក់"
+                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 outline-none focus:border-blue-500"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <span className="block font-bold text-slate-700 dark:text-slate-200">
+                            របៀបបង្ហាញមូលវិចារ
+                          </span>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => updateDocConfig('remarkMode', 'auto')}
+                              className={`rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer transition-colors ${
+                                docConfig.remarkMode === 'auto'
+                                  ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-200'
+                                  : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                              }`}
+                            >
+                              ស្វ័យប្រវត្តិ / កែផ្ទាល់
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => updateDocConfig('remarkMode', 'blank')}
+                              className={`rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer transition-colors ${
+                                docConfig.remarkMode === 'blank'
+                                  ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-200'
+                                  : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                              }`}
+                            >
+                              ទុកទទេ (បន្ទាត់ចុចៗ)
+                            </button>
+                          </div>
+                        </div>
+
+                        {docConfig.remarkMode === 'auto' && edStu && (
+                          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3 space-y-2.5">
+                            <div className="space-y-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <label
+                                  htmlFor="study-tracking-remark-student"
+                                  className="font-bold text-slate-700 dark:text-slate-200"
+                                >
+                                  ជ្រើសរើសសិស្ស ({periodTitleRed})
+                                </label>
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                    edCustomVal.trim()
+                                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200'
+                                      : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200'
+                                  }`}
+                                >
+                                  {edCustomVal.trim() ? 'បានកែផ្ទាល់' : 'ស្វ័យប្រវត្តិ'}
+                                </span>
+                              </div>
+                              <select
+                                id="study-tracking-remark-student"
+                                value={edStu.id}
+                                onChange={(e) => setSelectedStudentId(e.target.value)}
+                                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
+                              >
+                                {students.map((stu, idx) => {
+                                  const hasCustom = Boolean(
+                                    (
+                                      docConfig.customTeacherRemarks[
+                                        `${edPeriodSeed}__${stu.id}`
+                                      ] || ''
+                                    ).trim()
+                                  );
+                                  return (
+                                    <option
+                                      key={stu.id}
+                                      value={stu.id}
+                                      className="text-slate-900 bg-white"
+                                    >
+                                      {toKhmerDigits(idx + 1)}. {stu.name}
+                                      {hasCustom ? ' ★' : ''}
+                                    </option>
+                                  );
+                                })}
+                              </select>
+                            </div>
+
+                            <div className="space-y-1">
+                              <label className="font-bold text-slate-700 dark:text-slate-200">
+                                មូលវិចារសម្រាប់ «{edStu.name}»
+                              </label>
+                              <textarea
+                                rows={2}
+                                maxLength={200}
+                                value={edCustomVal}
+                                onChange={(e) => setCustomRemarkForActive(e.target.value)}
+                                placeholder={edAutoRemark}
+                                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 resize-none"
+                              />
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setCustomRemarkForActive(edAutoRemark)}
+                                  className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                                >
+                                  យកឃ្លាស្វ័យប្រវត្តិមកកែ
+                                </button>
+                                {edCustomVal.trim() && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setCustomRemarkForActive('')}
+                                    className="text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                                  >
+                                    កំណត់ជាស្វ័យប្រវត្តិវិញ
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <span className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                                ឃ្លាគំរូរហ័ស (ចុចដើម្បីជ្រើសរើស)
+                              </span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {quickTemplates.map((tpl) => (
+                                  <button
+                                    key={tpl}
+                                    type="button"
+                                    onClick={() => setCustomRemarkForActive(tpl)}
+                                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 px-2 py-1 text-[11px] text-slate-700 dark:text-slate-200 text-left cursor-pointer transition-colors"
+                                  >
+                                    {tpl}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            {totalOverrides > 0 && (
+                              <div className="pt-1 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  បានកែផ្ទាល់ {toKhmerDigits(totalOverrides)} ករណី
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => updateDocConfig('customTeacherRemarks', {})}
+                                  className="text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                                >
+                                  សម្អាតទាំងអស់
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                 {docEditorTab === 'signatures' && (
                   <>
