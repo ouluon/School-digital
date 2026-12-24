@@ -698,9 +698,9 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
     const covScale = docConfig.coverScale / 100;
     const moulStyle = `font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;`;
     const bodyStyle = `font-family:'Hanuman','Khmer OS Siemreap',sans-serif;`;
-    const rowPadY = periodType === 'monthly' ? 1.5 : 4;
-    const cellLineHeight = periodType === 'monthly' ? '1.2' : '1.35';
-    const rowHeightPx = periodType === 'monthly' ? 19 : 24;
+    const rowPadY = periodType === 'monthly' ? 2.2 : 5.5;
+    const cellLineHeight = periodType === 'monthly' ? '1.25' : '1.38';
+    const rowHeightPx = periodType === 'monthly' ? 21 : 28;
 
     const rowsHtml = tableRows
       .map((row) => {
@@ -1031,9 +1031,9 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
       unexcused: 0,
     };
     const stuRemark = (remarks[activeStudent.id] || '').trim();
-    const rowHeightClass = periodType === 'monthly' ? 'h-[19px]' : 'h-[24px]';
-    const rowPadY = periodType === 'monthly' ? 1.5 : 4;
-    const cellLineHeightClass = periodType === 'monthly' ? 'leading-[1.2]' : 'leading-snug';
+    const rowHeightClass = periodType === 'monthly' ? 'h-[21px]' : 'h-[28px]';
+    const rowPadY = periodType === 'monthly' ? 2.2 : 5.5;
+    const cellLineHeightClass = periodType === 'monthly' ? 'leading-[1.25]' : 'leading-[1.38]';
     const tblFont = docConfig.tableFontSize;
     const covScale = docConfig.coverScale / 100;
     const studentCodeDisplay = activeStudent.studentCode
