@@ -698,7 +698,9 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
     const covScale = docConfig.coverScale / 100;
     const moulStyle = `font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;`;
     const bodyStyle = `font-family:'Hanuman','Khmer OS Siemreap',sans-serif;`;
-    const rowPadY = periodType === 'monthly' ? 3.5 : 6.2;
+    const rowPadY = periodType === 'monthly' ? 1.5 : 4;
+    const cellLineHeight = periodType === 'monthly' ? '1.2' : '1.35';
+    const rowHeightPx = periodType === 'monthly' ? 19 : 24;
 
     const rowsHtml = tableRows
       .map((row) => {
@@ -706,26 +708,26 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
         const hasScore = typeof scoreVal === 'number' && !Number.isNaN(scoreVal);
         const rowGrade = hasScore ? computeLetterGrade(scoreVal, settings.maxScore) : '';
         const noCell = row.no
-          ? `<td rowspan="${row.noRowSpan || 1}" style="width:28px;text-align:center;font-size:${tblFont}px;padding:${rowPadY}px 2px;vertical-align:middle;${bodyStyle}">${escapeHtml(row.no)}</td>`
+          ? `<td rowspan="${row.noRowSpan || 1}" style="width:28px;text-align:center;font-size:${tblFont}px;padding:${rowPadY}px 2px;vertical-align:middle;${bodyStyle}line-height:${cellLineHeight};">${escapeHtml(row.no)}</td>`
           : '';
         const groupCell = row.groupLabel
-          ? `<td rowspan="${row.groupRowSpan || 1}" colspan="${row.groupColSpan || 1}" style="text-align:center;font-size:${tblFont}px;padding:${rowPadY}px 4px;vertical-align:middle;${bodyStyle}line-height:1.45;">${escapeHtml(row.groupLabel)}</td>`
+          ? `<td rowspan="${row.groupRowSpan || 1}" colspan="${row.groupColSpan || 1}" style="text-align:center;font-size:${tblFont}px;padding:${rowPadY}px 4px;vertical-align:middle;${bodyStyle}line-height:${cellLineHeight};">${escapeHtml(row.groupLabel)}</td>`
           : '';
         const subCell =
           !row.isStandalone
             ? row.subShaded
-              ? `<td style="background:#cbd5e1;padding:${rowPadY}px 5px;font-size:${tblFont}px;">&nbsp;</td>`
-              : `<td style="text-align:left;padding:${rowPadY}px 5px;font-size:${tblFont}px;vertical-align:middle;${bodyStyle}line-height:1.4;white-space:nowrap;">${escapeHtml(row.subLabel || '')}</td>`
+              ? `<td style="background:#cbd5e1;padding:${rowPadY}px 5px;font-size:${tblFont}px;line-height:${cellLineHeight};">&nbsp;</td>`
+              : `<td style="text-align:left;padding:${rowPadY}px 5px;font-size:${tblFont}px;vertical-align:middle;${bodyStyle}line-height:${cellLineHeight};white-space:nowrap;">${escapeHtml(row.subLabel || '')}</td>`
             : '';
         const gradeCells = GRADE_COLUMNS.map(
           (g) =>
-            `<td style="width:27px;text-align:center;font-size:${tblFont + 0.5}px;font-weight:700;color:#0f172a;padding:${rowPadY}px 1px;vertical-align:middle;">${rowGrade === g ? '&#10003;' : ''}</td>`
+            `<td style="width:27px;text-align:center;font-size:${tblFont + 0.5}px;font-weight:700;color:#0f172a;padding:${rowPadY}px 1px;vertical-align:middle;line-height:${cellLineHeight};">${rowGrade === g ? '&#10003;' : ''}</td>`
         ).join('');
-        return `<tr style="height:${periodType === 'monthly' ? 21.5 : 27.5}px;">
+        return `<tr style="height:${rowHeightPx}px;">
           ${noCell}
           ${groupCell}
           ${subCell}
-          <td style="width:48px;text-align:center;font-size:${tblFont}px;font-weight:700;padding:${rowPadY}px 2px;vertical-align:middle;">${escapeHtml(formatScoreCell(scoreVal))}</td>
+          <td style="width:48px;text-align:center;font-size:${tblFont}px;font-weight:700;padding:${rowPadY}px 2px;vertical-align:middle;line-height:${cellLineHeight};">${escapeHtml(formatScoreCell(scoreVal))}</td>
           ${gradeCells}
           <td style="width:76px;padding:${rowPadY}px 3px;"></td>
         </tr>`;
@@ -756,58 +758,60 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
     return `
       <div style="width:${BOOKLET_WIDTH_PX}px;height:${BOOKLET_HEIGHT_PX}px;background:#ffffff;border:3px solid ${borderCol};display:flex;flex-direction:row;overflow:hidden;${bodyStyle}color:#0f172a;">
         <!-- LEFT HALF: FRONT COVER -->
-        <div style="width:50%;height:100%;border-right:2.5px solid ${borderCol};padding:28px 30px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;box-sizing:border-box;">
+        <div style="width:50%;height:100%;border-right:2.5px solid ${borderCol};padding:28px 30px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;box-sizing:border-box;">
           <div>
             <div style="${moulStyle}font-size:${(14.5 * covScale).toFixed(1)}px;color:#173d7a;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
             <div style="${moulStyle}font-size:${(13.5 * covScale).toFixed(1)}px;color:#173d7a;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
             ${getMottoDividerHtml({ width: 138, height: 9.2, marginTop: 10 })}
           </div>
 
-          <div style="width:100%;display:flex;flex-direction:column;align-items:center;gap:${Math.round(22 * covScale)}px;">
-            <div style="${moulStyle}font-size:${(19 * covScale).toFixed(1)}px;color:#1e4a8d;line-height:1.65;">${escapeHtml(docConfig.ministryLine)}</div>
-            <div style="${moulStyle}font-size:${(23 * covScale).toFixed(1)}px;color:#173d7a;line-height:1.65;max-width:100%;" data-pdf-autofit="1">${escapeHtml(resolvedSchoolName)}</div>
-            <div style="${bodyStyle}font-size:${(14.5 * covScale).toFixed(1)}px;font-weight:700;color:#173d7a;letter-spacing:0.3px;">
-              លេខទូរសព្ទគ្រូបន្ទុកថ្នាក់&nbsp;&nbsp;<span style="letter-spacing:0.8px;">${escapeHtml(resolvedTeacherPhone || '....................')}</span>
+          <div style="width:100%;display:flex;flex-direction:column;align-items:center;margin-top:${Math.round(68 * covScale)}px;">
+            <div style="width:100%;display:flex;flex-direction:column;align-items:center;gap:${Math.round(16 * covScale)}px;">
+              <div style="${moulStyle}font-size:${(19 * covScale).toFixed(1)}px;color:#1e4a8d;line-height:1.65;">${escapeHtml(docConfig.ministryLine)}</div>
+              <div style="${moulStyle}font-size:${(23 * covScale).toFixed(1)}px;color:#173d7a;line-height:1.65;max-width:100%;" data-pdf-autofit="1">${escapeHtml(resolvedSchoolName)}</div>
+              <div style="${bodyStyle}font-size:${(14.5 * covScale).toFixed(1)}px;font-weight:700;color:#173d7a;letter-spacing:0.3px;">
+                លេខទូរសព្ទគ្រូបន្ទុកថ្នាក់&nbsp;&nbsp;<span style="letter-spacing:0.8px;">${escapeHtml(resolvedTeacherPhone || '....................')}</span>
+              </div>
             </div>
-          </div>
 
-          <div style="${moulStyle}font-size:${(28 * covScale).toFixed(1)}px;color:#173d7a;line-height:1.65;white-space:nowrap;" data-pdf-autofit="1">${escapeHtml(docConfig.bookletTitle)}</div>
+            <div style="${moulStyle}font-size:${(28 * covScale).toFixed(1)}px;color:#173d7a;line-height:1.65;white-space:nowrap;margin:${Math.round(36 * covScale)}px 0;" data-pdf-autofit="1">${escapeHtml(docConfig.bookletTitle)}</div>
 
-          <div style="width:100%;display:flex;flex-direction:column;align-items:center;gap:${Math.round(20 * covScale)}px;margin-bottom:26px;">
-            <div style="display:flex;align-items:baseline;justify-content:center;gap:14px;flex-wrap:wrap;">
-              <span style="${bodyStyle}font-size:${(15 * covScale).toFixed(1)}px;font-weight:700;color:#173d7a;">របស់សិស្សឈ្មោះ</span>
-              <span style="${moulStyle}font-size:${(17.5 * covScale).toFixed(1)}px;color:#dc2626;" data-pdf-autofit="1">${escapeHtml(student.name)}</span>
-              <span style="${bodyStyle}font-size:${(14 * covScale).toFixed(1)}px;font-weight:700;color:#173d7a;">អត្តលេខ&nbsp;&nbsp;${escapeHtml(studentCodeDisplay)}</span>
-            </div>
-            <div style="${bodyStyle}font-size:${(17.5 * covScale).toFixed(1)}px;font-weight:700;color:#173d7a;">
-              ថ្នាក់ទី&nbsp;&nbsp;:&nbsp;&nbsp;&nbsp;<span style="${moulStyle}font-size:${(18.5 * covScale).toFixed(1)}px;">${escapeHtml(resolvedClassLabel)}</span>
-            </div>
-            <div style="${bodyStyle}font-size:${(17.5 * covScale).toFixed(1)}px;font-weight:700;color:#173d7a;">
-              ឆ្នាំសិក្សា&nbsp;&nbsp;:&nbsp;&nbsp;&nbsp;<span style="font-weight:700;">${escapeHtml(resolvedAcademicYear)}</span>
+            <div style="width:100%;display:flex;flex-direction:column;align-items:center;gap:${Math.round(16 * covScale)}px;">
+              <div style="display:flex;align-items:baseline;justify-content:center;gap:14px;flex-wrap:wrap;">
+                <span style="${bodyStyle}font-size:${(15 * covScale).toFixed(1)}px;font-weight:700;color:#173d7a;">របស់សិស្សឈ្មោះ</span>
+                <span style="${moulStyle}font-size:${(17.5 * covScale).toFixed(1)}px;color:#dc2626;" data-pdf-autofit="1">${escapeHtml(student.name)}</span>
+                <span style="${bodyStyle}font-size:${(14 * covScale).toFixed(1)}px;font-weight:700;color:#173d7a;">អត្តលេខ&nbsp;&nbsp;${escapeHtml(studentCodeDisplay)}</span>
+              </div>
+              <div style="${bodyStyle}font-size:${(17.5 * covScale).toFixed(1)}px;font-weight:700;color:#173d7a;">
+                ថ្នាក់ទី&nbsp;&nbsp;:&nbsp;&nbsp;&nbsp;<span style="${moulStyle}font-size:${(18.5 * covScale).toFixed(1)}px;">${escapeHtml(resolvedClassLabel)}</span>
+              </div>
+              <div style="${bodyStyle}font-size:${(17.5 * covScale).toFixed(1)}px;font-weight:700;color:#173d7a;">
+                ឆ្នាំសិក្សា&nbsp;&nbsp;:&nbsp;&nbsp;&nbsp;<span style="font-weight:700;">${escapeHtml(resolvedAcademicYear)}</span>
+              </div>
             </div>
           </div>
         </div>
 
         <!-- RIGHT HALF: SCORE & RANKING PAGE -->
-        <div style="width:50%;height:100%;padding:12px 14px 12px 14px;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
+        <div style="width:50%;height:100%;padding:7px 14px 10px 14px;display:flex;flex-direction:column;justify-content:flex-start;box-sizing:border-box;">
           <div>
-            <div style="text-align:center;margin-bottom:8px;${moulStyle}font-size:14.5px;line-height:1.6;">
+            <div style="text-align:center;margin-bottom:4px;${moulStyle}font-size:13.5px;line-height:1.45;">
               <span style="color:#0f172a;">${escapeHtml(periodTitleBlack)}&nbsp;</span><span style="color:#dc2626;">${escapeHtml(periodTitleRed)}</span>
             </div>
 
             <table style="width:100%;border-collapse:collapse;border:1px solid #0f172a;table-layout:auto;">
               <thead>
                 <tr>
-                  <th rowspan="2" style="width:28px;font-size:${tblFont - 0.5}px;padding:4px 2px;text-align:center;font-weight:700;${bodyStyle}">ល.រ</th>
-                  <th rowspan="2" colspan="2" style="font-size:${tblFont + 0.5}px;padding:4px 6px;text-align:center;font-weight:700;${bodyStyle}">មុខវិជ្ជា</th>
-                  <th rowspan="2" style="width:48px;font-size:${tblFont}px;padding:4px 2px;text-align:center;font-weight:700;${bodyStyle}">ពិន្ទុ</th>
-                  <th colspan="6" style="font-size:${tblFont}px;padding:2px 2px;text-align:center;font-weight:700;${bodyStyle}">និទ្ទេស</th>
-                  <th rowspan="2" style="width:76px;font-size:${tblFont - 1}px;padding:3px 2px;text-align:center;font-weight:700;${bodyStyle}line-height:1.35;">ចំណុចត្រូវជួយ<br/>ពង្រឹងបន្ថែម</th>
+                  <th rowspan="2" style="width:28px;font-size:${tblFont - 0.5}px;padding:2.5px 2px;text-align:center;font-weight:700;${bodyStyle}line-height:1.25;">ល.រ</th>
+                  <th rowspan="2" colspan="2" style="font-size:${tblFont + 0.5}px;padding:2.5px 6px;text-align:center;font-weight:700;${bodyStyle}line-height:1.25;">មុខវិជ្ជា</th>
+                  <th rowspan="2" style="width:48px;font-size:${tblFont}px;padding:2.5px 2px;text-align:center;font-weight:700;${bodyStyle}line-height:1.25;">ពិន្ទុ</th>
+                  <th colspan="6" style="font-size:${tblFont}px;padding:1.5px 2px;text-align:center;font-weight:700;${bodyStyle}line-height:1.2;">និទ្ទេស</th>
+                  <th rowspan="2" style="width:76px;font-size:${tblFont - 1}px;padding:2px 2px;text-align:center;font-weight:700;${bodyStyle}line-height:1.25;">ចំណុចត្រូវជួយ<br/>ពង្រឹងបន្ថែម</th>
                 </tr>
                 <tr>
                   ${GRADE_COLUMNS.map(
                     (g) =>
-                      `<th style="width:27px;font-size:${tblFont}px;font-weight:800;color:${GRADE_COLORS[g]};padding:2px 1px;text-align:center;font-family:Arial,Helvetica,sans-serif;">${g}</th>`
+                      `<th style="width:27px;font-size:${tblFont}px;font-weight:800;color:${GRADE_COLORS[g]};padding:1.5px 1px;text-align:center;font-family:Arial,Helvetica,sans-serif;line-height:1.15;">${g}</th>`
                   ).join('')}
                 </tr>
               </thead>
@@ -818,7 +822,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
           </div>
 
           <!-- SUMMARY & SIGNATURES -->
-          <div style="margin-top:8px;display:flex;flex-direction:column;gap:5px;font-size:11px;line-height:1.55;color:#0f172a;">
+          <div style="margin-top:6px;display:flex;flex-direction:column;gap:3px;font-size:11px;line-height:1.4;color:#0f172a;">
             <div style="display:flex;align-items:baseline;justify-content:center;gap:18px;flex-wrap:wrap;">
               <span>ពិន្ទុសរុប&nbsp;&nbsp;<strong style="font-family:Arial,Helvetica,sans-serif;font-size:12px;">${stats.total.toFixed(2)}</strong></span>
               <span>មធ្យមភាគ&nbsp;&nbsp;<strong style="font-family:Arial,Helvetica,sans-serif;font-size:12px;">${stats.average.toFixed(2)}</strong></span>
@@ -835,12 +839,12 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
               <span style="flex:1;min-width:0;">${remarkLineHtml}</span>
             </div>
 
-            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:2px 8px 0 8px;">
-              <div style="padding-top:16px;">${directorHtml}</div>
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:1px 8px 0 8px;">
+              <div style="padding-top:10px;">${directorHtml}</div>
               <div style="text-align:center;min-width:210px;">
-                <div style="font-size:10.5px;line-height:1.5;">${escapeHtml(resolvedLunarDate)}</div>
-                <div style="font-size:10.5px;line-height:1.5;">${escapeHtml(resolvedSolarDate)}</div>
-                <div style="${moulStyle}font-size:11px;line-height:1.65;">${escapeHtml(docConfig.teacherTitle)}</div>
+                <div style="font-size:10.5px;line-height:1.4;">${escapeHtml(resolvedLunarDate)}</div>
+                <div style="font-size:10.5px;line-height:1.4;">${escapeHtml(resolvedSolarDate)}</div>
+                <div style="${moulStyle}font-size:11px;line-height:1.55;">${escapeHtml(docConfig.teacherTitle)}</div>
                 <div style="height:${docConfig.teacherNameGapPx}px;"></div>
                 ${
                   resolvedTeacherName
@@ -850,10 +854,10 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
               </div>
             </div>
 
-            <div style="text-align:center;padding:2px 28px 2px 28px;margin-top:2px;">
-              <div style="font-size:11.5px;font-weight:700;margin-bottom:8px;">${escapeHtml(docConfig.parentFeedbackTitle)}</div>
-              <div style="border-bottom:1px dotted #334155;height:14px;width:100%;"></div>
-              <div style="border-bottom:1px dotted #334155;height:18px;width:100%;"></div>
+            <div style="text-align:center;padding:2px 18px 0 18px;margin-top:4px;">
+              <div style="font-size:11.5px;font-weight:700;line-height:1.4;margin-bottom:6px;">${escapeHtml(docConfig.parentFeedbackTitle)}</div>
+              <div style="font-family:Arial,Helvetica,sans-serif;font-size:11.5px;line-height:1.1;color:#1e293b;letter-spacing:1px;white-space:nowrap;overflow:hidden;margin-top:6px;">${'.'.repeat(105)}</div>
+              <div style="font-family:Arial,Helvetica,sans-serif;font-size:11.5px;line-height:1.1;color:#1e293b;letter-spacing:1px;white-space:nowrap;overflow:hidden;margin-top:14px;">${'.'.repeat(105)}</div>
             </div>
           </div>
         </div>
@@ -1027,8 +1031,9 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
       unexcused: 0,
     };
     const stuRemark = (remarks[activeStudent.id] || '').trim();
-    const rowHeightClass = periodType === 'monthly' ? 'h-[21.5px]' : 'h-[27.5px]';
-    const rowPadY = periodType === 'monthly' ? 2.5 : 5;
+    const rowHeightClass = periodType === 'monthly' ? 'h-[19px]' : 'h-[24px]';
+    const rowPadY = periodType === 'monthly' ? 1.5 : 4;
+    const cellLineHeightClass = periodType === 'monthly' ? 'leading-[1.2]' : 'leading-snug';
     const tblFont = docConfig.tableFontSize;
     const covScale = docConfig.coverScale / 100;
     const studentCodeDisplay = activeStudent.studentCode
@@ -1048,7 +1053,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
           {/* LEFT HALF: FRONT COVER */}
           <div
             style={{ borderRightColor: docConfig.borderColor }}
-            className="w-1/2 h-full border-r-[2.5px] px-7 py-7 flex flex-col items-center justify-between text-center box-border"
+            className="w-1/2 h-full border-r-[2.5px] px-7 py-7 flex flex-col items-center justify-start text-center box-border"
           >
             <div>
               <div
@@ -1067,90 +1072,99 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
             </div>
 
             <div
-              style={{ gap: `${Math.round(20 * covScale)}px` }}
+              style={{ marginTop: `${Math.round(68 * covScale)}px` }}
               className="w-full flex flex-col items-center"
             >
               <div
-                style={{ fontSize: `${(19 * covScale).toFixed(1)}px` }}
-                className="font-['Moul','Hanuman',serif] font-normal text-[#1e4a8d] leading-[1.65]"
+                style={{ gap: `${Math.round(16 * covScale)}px` }}
+                className="w-full flex flex-col items-center"
               >
-                {docConfig.ministryLine}
-              </div>
-              <div
-                style={{ fontSize: `${(23 * covScale).toFixed(1)}px` }}
-                className="font-['Moul','Hanuman',serif] font-normal text-[#173d7a] leading-[1.65] max-w-full px-2"
-              >
-                {resolvedSchoolName}
-              </div>
-              <div
-                style={{ fontSize: `${(14.5 * covScale).toFixed(1)}px` }}
-                className="font-bold text-[#173d7a] tracking-wide"
-              >
-                លេខទូរសព្ទគ្រូបន្ទុកថ្នាក់&nbsp;&nbsp;
-                <span className="tracking-wider">
-                  {resolvedTeacherPhone || '....................'}
-                </span>
-              </div>
-            </div>
-
-            <div
-              style={{ fontSize: `${(28 * covScale).toFixed(1)}px` }}
-              className="font-['Moul','Hanuman',serif] font-normal text-[#173d7a] leading-[1.65]"
-            >
-              {docConfig.bookletTitle}
-            </div>
-
-            <div
-              style={{ gap: `${Math.round(18 * covScale)}px` }}
-              className="w-full flex flex-col items-center mb-6"
-            >
-              <div className="flex items-baseline justify-center gap-3.5 flex-wrap">
-                <span
-                  style={{ fontSize: `${(15 * covScale).toFixed(1)}px` }}
-                  className="font-bold text-[#173d7a]"
+                <div
+                  style={{ fontSize: `${(19 * covScale).toFixed(1)}px` }}
+                  className="font-['Moul','Hanuman',serif] font-normal text-[#1e4a8d] leading-[1.65]"
                 >
-                  របស់សិស្សឈ្មោះ
-                </span>
-                <span
+                  {docConfig.ministryLine}
+                </div>
+                <div
+                  style={{ fontSize: `${(23 * covScale).toFixed(1)}px` }}
+                  className="font-['Moul','Hanuman',serif] font-normal text-[#173d7a] leading-[1.65] max-w-full px-2"
+                >
+                  {resolvedSchoolName}
+                </div>
+                <div
+                  style={{ fontSize: `${(14.5 * covScale).toFixed(1)}px` }}
+                  className="font-bold text-[#173d7a] tracking-wide"
+                >
+                  លេខទូរសព្ទគ្រូបន្ទុកថ្នាក់&nbsp;&nbsp;
+                  <span className="tracking-wider">
+                    {resolvedTeacherPhone || '....................'}
+                  </span>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  fontSize: `${(28 * covScale).toFixed(1)}px`,
+                  marginTop: `${Math.round(36 * covScale)}px`,
+                  marginBottom: `${Math.round(36 * covScale)}px`,
+                }}
+                className="font-['Moul','Hanuman',serif] font-normal text-[#173d7a] leading-[1.65]"
+              >
+                {docConfig.bookletTitle}
+              </div>
+
+              <div
+                style={{ gap: `${Math.round(16 * covScale)}px` }}
+                className="w-full flex flex-col items-center"
+              >
+                <div className="flex items-baseline justify-center gap-3.5 flex-wrap">
+                  <span
+                    style={{ fontSize: `${(15 * covScale).toFixed(1)}px` }}
+                    className="font-bold text-[#173d7a]"
+                  >
+                    របស់សិស្សឈ្មោះ
+                  </span>
+                  <span
+                    style={{ fontSize: `${(17.5 * covScale).toFixed(1)}px` }}
+                    className="font-['Moul','Hanuman',serif] font-normal text-red-600"
+                  >
+                    {activeStudent.name}
+                  </span>
+                  <span
+                    style={{ fontSize: `${(14 * covScale).toFixed(1)}px` }}
+                    className="font-bold text-[#173d7a]"
+                  >
+                    អត្តលេខ&nbsp;&nbsp;{studentCodeDisplay}
+                  </span>
+                </div>
+
+                <div
                   style={{ fontSize: `${(17.5 * covScale).toFixed(1)}px` }}
-                  className="font-['Moul','Hanuman',serif] font-normal text-red-600"
-                >
-                  {activeStudent.name}
-                </span>
-                <span
-                  style={{ fontSize: `${(14 * covScale).toFixed(1)}px` }}
                   className="font-bold text-[#173d7a]"
                 >
-                  អត្តលេខ&nbsp;&nbsp;{studentCodeDisplay}
-                </span>
-              </div>
+                  ថ្នាក់ទី&nbsp;&nbsp;:&nbsp;&nbsp;&nbsp;
+                  <span
+                    style={{ fontSize: `${(18.5 * covScale).toFixed(1)}px` }}
+                    className="font-['Moul','Hanuman',serif] font-normal"
+                  >
+                    {resolvedClassLabel}
+                  </span>
+                </div>
 
-              <div
-                style={{ fontSize: `${(17.5 * covScale).toFixed(1)}px` }}
-                className="font-bold text-[#173d7a]"
-              >
-                ថ្នាក់ទី&nbsp;&nbsp;:&nbsp;&nbsp;&nbsp;
-                <span
-                  style={{ fontSize: `${(18.5 * covScale).toFixed(1)}px` }}
-                  className="font-['Moul','Hanuman',serif] font-normal"
+                <div
+                  style={{ fontSize: `${(17.5 * covScale).toFixed(1)}px` }}
+                  className="font-bold text-[#173d7a]"
                 >
-                  {resolvedClassLabel}
-                </span>
-              </div>
-
-              <div
-                style={{ fontSize: `${(17.5 * covScale).toFixed(1)}px` }}
-                className="font-bold text-[#173d7a]"
-              >
-                ឆ្នាំសិក្សា&nbsp;&nbsp;:&nbsp;&nbsp;&nbsp;{resolvedAcademicYear}
+                  ឆ្នាំសិក្សា&nbsp;&nbsp;:&nbsp;&nbsp;&nbsp;{resolvedAcademicYear}
+                </div>
               </div>
             </div>
           </div>
 
           {/* RIGHT HALF: SCORE & RANKING SHEET */}
-          <div className="w-1/2 h-full px-3.5 py-3 flex flex-col justify-between box-border">
+          <div className="w-1/2 h-full px-3.5 pt-[7px] pb-2.5 flex flex-col justify-start box-border">
             <div>
-              <div className="text-center mb-2 font-['Moul','Hanuman',serif] font-normal text-[14.5px] leading-[1.6]">
+              <div className="text-center mb-1 font-['Moul','Hanuman',serif] font-normal text-[13.5px] leading-[1.45]">
                 <span className="text-slate-900">{periodTitleBlack} </span>
                 <span className="text-red-600">{periodTitleRed}</span>
               </div>
@@ -1161,7 +1175,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                     <th
                       rowSpan={2}
                       style={{ fontSize: `${tblFont - 0.5}px` }}
-                      className="w-[28px] border border-slate-900 px-0.5 py-1 text-center font-bold"
+                      className="w-[28px] border border-slate-900 px-0.5 py-0.5 text-center font-bold leading-tight"
                     >
                       ល.រ
                     </th>
@@ -1169,21 +1183,21 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                       rowSpan={2}
                       colSpan={2}
                       style={{ fontSize: `${tblFont + 0.5}px` }}
-                      className="border border-slate-900 px-1.5 py-1 text-center font-bold"
+                      className="border border-slate-900 px-1.5 py-0.5 text-center font-bold leading-tight"
                     >
                       មុខវិជ្ជា
                     </th>
                     <th
                       rowSpan={2}
                       style={{ fontSize: `${tblFont}px` }}
-                      className="w-[48px] border border-slate-900 px-0.5 py-1 text-center font-bold"
+                      className="w-[48px] border border-slate-900 px-0.5 py-0.5 text-center font-bold leading-tight"
                     >
                       ពិន្ទុ
                     </th>
                     <th
                       colSpan={6}
                       style={{ fontSize: `${tblFont}px` }}
-                      className="border border-slate-900 px-0.5 py-0.5 text-center font-bold"
+                      className="border border-slate-900 px-0.5 py-0.5 text-center font-bold leading-tight"
                     >
                       និទ្ទេស
                     </th>
@@ -1243,7 +1257,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                               paddingTop: `${rowPadY}px`,
                               paddingBottom: `${rowPadY}px`,
                             }}
-                            className="border border-slate-900 px-1 text-center align-middle leading-snug"
+                            className={`border border-slate-900 px-1 text-center align-middle ${cellLineHeightClass}`}
                           >
                             {row.groupLabel}
                           </td>
@@ -1258,7 +1272,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                                 paddingTop: `${rowPadY}px`,
                                 paddingBottom: `${rowPadY}px`,
                               }}
-                              className="border border-slate-900 px-1.5 text-left align-middle whitespace-nowrap leading-snug"
+                              className={`border border-slate-900 px-1.5 text-left align-middle whitespace-nowrap ${cellLineHeightClass}`}
                             >
                               {row.subLabel}
                             </td>
@@ -1291,7 +1305,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
             </div>
 
             {/* Summary & Signatures */}
-            <div className="mt-2 flex flex-col gap-1.5 text-[11px] leading-relaxed text-slate-900">
+            <div className="mt-1.5 flex flex-col gap-[3px] text-[11px] leading-[1.4] text-slate-900">
               <div className="flex items-baseline justify-center gap-4 flex-wrap">
                 <span>
                   ពិន្ទុសរុប&nbsp;&nbsp;
@@ -1326,11 +1340,11 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
 
               <div className="flex items-start justify-between gap-2 px-2 pt-0.5">
                 {docConfig.showDirectorBlock ? (
-                  <div className="text-center min-w-[170px] pt-4">
-                    <div className="font-['Moul','Hanuman',serif] font-normal text-[11px] leading-relaxed">
+                  <div className="text-center min-w-[170px] pt-2.5">
+                    <div className="font-['Moul','Hanuman',serif] font-normal text-[11px] leading-snug">
                       {docConfig.directorLine1}
                     </div>
-                    <div className="font-['Moul','Hanuman',serif] font-normal text-[11px] leading-relaxed">
+                    <div className="font-['Moul','Hanuman',serif] font-normal text-[11px] leading-snug">
                       {docConfig.directorTitle}
                     </div>
                     <div style={{ height: `${docConfig.directorNameGapPx}px` }} />
@@ -1350,9 +1364,9 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                 )}
 
                 <div className="text-center min-w-[210px]">
-                  <div className="text-[10.5px] leading-snug">{resolvedLunarDate}</div>
-                  <div className="text-[10.5px] leading-snug">{resolvedSolarDate}</div>
-                  <div className="font-['Moul','Hanuman',serif] font-normal text-[11px] leading-relaxed">
+                  <div className="text-[10.5px] leading-[1.4]">{resolvedLunarDate}</div>
+                  <div className="text-[10.5px] leading-[1.4]">{resolvedSolarDate}</div>
+                  <div className="font-['Moul','Hanuman',serif] font-normal text-[11px] leading-[1.55]">
                     {docConfig.teacherTitle}
                   </div>
                   <div style={{ height: `${docConfig.teacherNameGapPx}px` }} />
@@ -1369,12 +1383,16 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                 </div>
               </div>
 
-              <div className="text-center px-7 mt-0.5">
-                <div className="text-[11.5px] font-bold mb-1.5">
+              <div className="text-center px-[18px] mt-1">
+                <div className="text-[11.5px] font-bold leading-[1.4] mb-1.5">
                   {docConfig.parentFeedbackTitle}
                 </div>
-                <div className="border-b border-dotted border-slate-700 h-3.5 w-full" />
-                <div className="border-b border-dotted border-slate-700 h-4.5 w-full" />
+                <div className="font-sans text-[11.5px] leading-[1.1] text-slate-800 tracking-[1px] whitespace-nowrap overflow-hidden mt-1.5">
+                  {'.'.repeat(105)}
+                </div>
+                <div className="font-sans text-[11.5px] leading-[1.1] text-slate-800 tracking-[1px] whitespace-nowrap overflow-hidden mt-3.5">
+                  {'.'.repeat(105)}
+                </div>
               </div>
             </div>
           </div>
@@ -1386,140 +1404,171 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
   return (
     <div className="w-full min-w-0 space-y-4">
       {/* Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-0.5">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="ត្រឡប់ទៅរបាយការណ៍ពិន្ទុសិស្ស"
-            className="w-10 h-10 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-xs flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-          <div className="min-w-0">
-            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 leading-tight flex items-center gap-2 truncate">
-              <BookOpen className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-              <span className="truncate">សៀវភៅតាមដានការសិក្សា</span>
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-              {settings.className} · {settings.academicYear} · សន្លឹកផ្ដេក A4 (១សិស្ស/១ទំព័រ)
-            </p>
-          </div>
+      <div className="flex items-center gap-3 px-0.5">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="ត្រឡប់ទៅរបាយការណ៍ពិន្ទុសិស្ស"
+          className="w-10 h-10 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-xs flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </button>
+        <div className="min-w-0">
+          <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 leading-tight flex items-center gap-2 truncate">
+            <BookOpen className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <span className="truncate">សៀវភៅតាមដានការសិក្សា</span>
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+            {settings.className} · {settings.academicYear} · សន្លឹកផ្ដេក A4 (១សិស្ស/១ទំព័រ)
+          </p>
         </div>
+      </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Unified Period, Student & Actions Toolbar Card */}
+      <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2.5 sm:px-5 sm:py-3 shadow-xs flex flex-col lg:flex-row lg:items-start lg:justify-between gap-2.5 sm:gap-3.5">
+        {/* Compact Action Pill Buttons (top-right inside card) */}
+        <div className="order-first lg:order-last flex items-center justify-end flex-nowrap gap-1.5 shrink-0 lg:self-start">
           <button
             type="button"
             onClick={() => setIsDocEditorOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-xs cursor-pointer transition-colors"
+            aria-label="កែប្រែឯកសារ"
+            className={`h-7 px-2 sm:px-2.5 rounded-full border text-[10.5px] sm:text-[11px] font-bold inline-flex items-center gap-1 shadow-2xs transition-colors whitespace-nowrap cursor-pointer ${
+              isDocEditorOpen
+                ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-200'
+                : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+            }`}
           >
-            <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <span>កែប្រែឯកសារ</span>
+            <SlidersHorizontal className="w-3 h-3 shrink-0" />
+            <span className="sm:hidden">កែប្រែ</span>
+            <span className="hidden sm:inline">កែប្រែឯកសារ</span>
           </button>
 
           <button
             type="button"
             disabled={!activeStudent}
             onClick={() => openPdfExport('single')}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 px-3.5 py-2 text-xs sm:text-sm font-bold text-white shadow-sm cursor-pointer transition-colors"
+            aria-label="មើល និងទាញយក PDF"
+            className="h-7 px-2 sm:px-2.5 rounded-full border border-slate-700 dark:border-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-[10.5px] sm:text-[11px] font-bold inline-flex items-center gap-1 shadow-2xs disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
           >
-            <FileText className="w-4 h-4" />
-            <span>មើល និងទាញយក PDF</span>
+            <FileText className="w-3 h-3 shrink-0" />
+            <span className="sm:hidden">មើល/PDF</span>
+            <span className="hidden sm:inline">មើល និងទាញយក PDF</span>
           </button>
 
           <button
             type="button"
             disabled={students.length === 0}
             onClick={() => openPdfExport('all')}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 px-3.5 py-2 text-xs sm:text-sm font-bold text-white shadow-sm cursor-pointer transition-colors"
+            aria-label={`ទាំងអស់ (${toKhmerDigits(students.length)})`}
+            className="h-7 px-2 sm:px-2.5 rounded-full border border-slate-700 dark:border-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-[10.5px] sm:text-[11px] font-bold inline-flex items-center gap-1 shadow-2xs disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
           >
-            <Users className="w-4 h-4" />
-            <span>ទាំងអស់ ({toKhmerDigits(students.length)})</span>
+            <Users className="w-3 h-3 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <span className="sm:hidden">ទាំងអស់</span>
+            <span className="hidden sm:inline">ទាំងអស់ ({toKhmerDigits(students.length)})</span>
           </button>
         </div>
-      </div>
 
-      {/* Period & Student Selector Bar */}
-      <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        {/* Period Pills + Month Dropdown */}
-        <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              { id: 'monthly', label: 'ប្រចាំខែ' },
-              { id: 'semester1', label: 'ឆមាសទី១' },
-              { id: 'semester2', label: 'ឆមាសទី២' },
-            ] as { id: BookletPeriodType; label: string }[]
-          ).map((item) => {
-            const active = periodType === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setPeriodType(item.id)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-
-          {periodType === 'monthly' && (
-            <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1">
-              <Calendar className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+        {/* Selectors */}
+        <div className="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-5 min-w-0 lg:pt-0.5">
+          {/* Combined Month / Semester Dropdown */}
+          <div className="space-y-1 w-full max-w-[260px] sm:w-auto sm:max-w-none shrink-0">
+            <label
+              htmlFor="study-tracking-period-select"
+              className="block text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300 px-0.5"
+            >
+              ជ្រើសរើសខែ ឬឆមាស
+            </label>
+            <div className="relative inline-flex items-center w-full sm:w-auto min-w-[148px] h-9 sm:h-10 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 shadow-2xs">
+              <Calendar className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 mr-2" />
               <select
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                className="bg-transparent text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 outline-none cursor-pointer"
+                id="study-tracking-period-select"
+                value={periodType === 'monthly' ? `month-${selectedMonth}` : periodType}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === 'semester1') {
+                    setPeriodType('semester1');
+                  } else if (val === 'semester2') {
+                    setPeriodType('semester2');
+                  } else if (val.startsWith('month-')) {
+                    const mNum = Number(val.replace('month-', ''));
+                    if (Number.isFinite(mNum)) {
+                      setPeriodType('monthly');
+                      setSelectedMonth(mNum);
+                    }
+                  }
+                }}
+                className="w-full bg-transparent text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 outline-none cursor-pointer pr-1"
               >
-                {ACADEMIC_MONTH_ORDER.map((mNum) => {
-                  const m = KHMER_MONTHS.find((x) => x.value === mNum);
-                  return (
-                    <option key={mNum} value={mNum} className="text-slate-900 bg-white">
-                      ខែ{m?.label || mNum}
-                    </option>
-                  );
-                })}
+                <optgroup label="ប្រចាំខែ">
+                  {ACADEMIC_MONTH_ORDER.map((mNum) => {
+                    const m = KHMER_MONTHS.find((x) => x.value === mNum);
+                    return (
+                      <option
+                        key={mNum}
+                        value={`month-${mNum}`}
+                        className="text-slate-900 bg-white"
+                      >
+                        ខែ{m?.label || mNum}
+                      </option>
+                    );
+                  })}
+                </optgroup>
+                <optgroup label="ប្រចាំឆមាស">
+                  <option value="semester1" className="text-slate-900 bg-white">
+                    ឆមាសទី១
+                  </option>
+                  <option value="semester2" className="text-slate-900 bg-white">
+                    ឆមាសទី២
+                  </option>
+                </optgroup>
               </select>
+            </div>
+          </div>
+
+          {/* Student Switcher (compact width) */}
+          {students.length > 0 && (
+            <div className="space-y-1 min-w-0 w-full max-w-[260px] sm:w-[235px] sm:max-w-none shrink-0">
+              <label
+                htmlFor="study-tracking-student-select"
+                className="block text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300 px-0.5"
+              >
+                ជ្រើសរើសឈ្មោះសិស្ស
+              </label>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => handleStepStudent(-1)}
+                  aria-label="សិស្សមុន"
+                  className="w-8 h-9 sm:w-9 sm:h-10 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center justify-center shrink-0 cursor-pointer shadow-2xs transition-colors"
+                >
+                  <ChevronLeft className="w-4 h-4 text-slate-700 dark:text-slate-200" />
+                </button>
+                <div className="flex-1 min-w-0 h-9 sm:h-10 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 flex items-center shadow-2xs">
+                  <select
+                    id="study-tracking-student-select"
+                    value={activeStudent?.id || ''}
+                    onChange={(e) => setSelectedStudentId(e.target.value)}
+                    className="w-full min-w-0 bg-transparent text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 outline-none cursor-pointer truncate"
+                  >
+                    {students.map((stu, idx) => (
+                      <option key={stu.id} value={stu.id} className="text-slate-900 bg-white">
+                        {toKhmerDigits(idx + 1)}. {stu.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleStepStudent(1)}
+                  aria-label="សិស្សបន្ទាប់"
+                  className="w-8 h-9 sm:w-9 sm:h-10 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center justify-center shrink-0 cursor-pointer shadow-2xs transition-colors"
+                >
+                  <ChevronRight className="w-4 h-4 text-slate-700 dark:text-slate-200" />
+                </button>
+              </div>
             </div>
           )}
         </div>
-
-        {/* Student Switcher */}
-        {students.length > 0 && (
-          <div className="flex items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={() => handleStepStudent(-1)}
-              aria-label="សិស្សមុន"
-              className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center shrink-0 cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4 text-slate-700 dark:text-slate-200" />
-            </button>
-            <select
-              value={activeStudent?.id || ''}
-              onChange={(e) => setSelectedStudentId(e.target.value)}
-              className="flex-1 min-w-0 sm:min-w-[220px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 outline-none cursor-pointer"
-            >
-              {students.map((stu, idx) => (
-                <option key={stu.id} value={stu.id} className="text-slate-900 bg-white">
-                  {toKhmerDigits(idx + 1)}. {stu.name} ({stu.gender})
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => handleStepStudent(1)}
-              aria-label="សិស្សបន្ទាប់"
-              className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center shrink-0 cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4 text-slate-700 dark:text-slate-200" />
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Live Booklet Spread Preview */}
