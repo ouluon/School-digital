@@ -2446,6 +2446,8 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                       <img
                         src={src}
                         alt={`${pdfModal.title} - ទំព័រ ${idx + 1}`}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-auto block"
                       />
                     </div>

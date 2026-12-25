@@ -1736,7 +1736,8 @@ export async function renderCustomHtmlPagesPdfPreview(params: {
   onProgress?: (done: number, total: number) => void;
 }): Promise<{ blob: Blob; pageDataUrls: string[] }> {
   const { pagesHtml, widthPx, orientation = 'landscape', marginsMm, onProgress } = params;
-  if (pagesHtml.length === 0) {
+  const totalPages = pagesHtml.length;
+  if (totalPages === 0) {
     throw new Error('មិនមានទិន្នន័យសិស្សសម្រាប់បង្កើត PDF ទេ។');
   }
 
@@ -1756,6 +1757,31 @@ export async function renderCustomHtmlPagesPdfPreview(params: {
   const printableWidthMm = Math.max(40, pageWidthMm - leftMarginMm - rightMarginMm);
   const printableHeightMm = Math.max(40, pageHeightMm - topMarginMm - bottomMarginMm);
 
+  const ios = isIosDevice();
+  const isMultiPage = totalPages > 1;
+  // Crisp JPEG embeds natively in jsPDF (/DCTDecode) — dramatically faster and much smaller
+  // than PNG Flate recompression when generating booklets for a whole class.
+  const imgMime = isMultiPage ? 'image/jpeg' : 'image/png';
+  const imgFormat: 'JPEG' | 'PNG' = isMultiPage ? 'JPEG' : 'PNG';
+  const imgQuality = 0.9;
+
+  const preferredScale =
+    totalPages === 1 ? 1.85 : totalPages <= 10 ? 1.6 : totalPages <= 24 ? 1.45 : 1.3;
+
+  const maxCanvasDim = ios ? 4096 : 8192;
+  const maxCanvasArea = ios ? 8_500_000 : 32_000_000;
+  const maxBatchCssHeight = Math.max(
+    600,
+    Math.floor(
+      Math.min(
+        (maxCanvasDim - 32) / preferredScale,
+        (maxCanvasArea * 0.9) / (widthPx * preferredScale * preferredScale)
+      )
+    )
+  );
+  const maxPagesPerBatch = isMultiPage ? (ios ? 3 : 6) : 1;
+  const BATCH_GAP_PX = 8;
+
   const iframe = document.createElement('iframe');
   iframe.style.position = 'fixed';
   iframe.style.left = '0';
@@ -1768,7 +1794,101 @@ export async function renderCustomHtmlPagesPdfPreview(params: {
   iframe.style.zIndex = '-9999';
   document.body.appendChild(iframe);
 
+  const sliceCanvas = document.createElement('canvas');
+  const sliceCtx = sliceCanvas.getContext('2d');
   const pageDataUrls: string[] = [];
+
+  const normalizeBatchDom = (
+    rootEl: HTMLElement,
+    iframeDoc: Document,
+    win: Window | null
+  ) => {
+    // Apply single-edge crisp border normalization on booklet tables
+    const tables = Array.from(rootEl.querySelectorAll<HTMLTableElement>('table'));
+    for (const table of tables) {
+      if (table.getAttribute('data-keep-borders') === '1') continue;
+      const cells = Array.from(table.querySelectorAll<HTMLElement>('th, td')).filter(
+        (c) => c.closest('table') === table
+      );
+      table.style.borderCollapse = 'separate';
+      table.style.borderSpacing = '0';
+      table.style.borderTop = '1px solid #0f172a';
+      table.style.borderLeft = '1px solid #0f172a';
+      table.style.borderRight = '0';
+      table.style.borderBottom = '0';
+      for (const cell of cells) {
+        cell.style.borderTop = '0';
+        cell.style.borderLeft = '0';
+        cell.style.borderRight = '1px solid #0f172a';
+        cell.style.borderBottom = '1px solid #0f172a';
+      }
+    }
+
+    // Khmer vertical centering fix inside table cells for html2canvas
+    const tableCells = rootEl.querySelectorAll<HTMLElement>('th, td');
+    tableCells.forEach((cell) => {
+      if (
+        cell.getAttribute('data-pdf-no-align') === '1' ||
+        cell.querySelector('[data-pdf-aligned="1"], table, img, svg, canvas')
+      ) {
+        return;
+      }
+      if (!cell.textContent || !cell.textContent.trim()) return;
+      const cs = win ? win.getComputedStyle(cell) : null;
+      const fontSize = cs ? parseFloat(cs.fontSize) || 10.5 : 10.5;
+      const fontFamily = cs?.fontFamily || '';
+      const isMoul = /moul|muol/i.test(fontFamily);
+      const offsetPx = -(fontSize * (isMoul ? 0.34 : 0.4));
+
+      const wrapper = iframeDoc.createElement('div');
+      wrapper.setAttribute('data-pdf-aligned', '1');
+      wrapper.style.position = 'relative';
+      wrapper.style.top = `${offsetPx.toFixed(2)}px`;
+      wrapper.style.lineHeight = 'inherit';
+      wrapper.style.textAlign = 'inherit';
+      while (cell.firstChild) {
+        wrapper.appendChild(cell.firstChild);
+      }
+      cell.appendChild(wrapper);
+    });
+
+    // Auto-fit single-line labels marked with data-pdf-autofit="1"
+    const autoFitNodes = rootEl.querySelectorAll<HTMLElement>('[data-pdf-autofit="1"]');
+    autoFitNodes.forEach((node) => {
+      const parent = node.parentElement;
+      if (!parent || !win) return;
+      const pcs = win.getComputedStyle(parent);
+      const padL = parseFloat(pcs.paddingLeft) || 0;
+      const padR = parseFloat(pcs.paddingRight) || 0;
+      const availW = parent.clientWidth - padL - padR;
+      const neededW = node.scrollWidth;
+      if (availW > 0 && neededW > availW) {
+        const ncs = win.getComputedStyle(node);
+        const curSize = parseFloat(ncs.fontSize) || 14;
+        const nextSize = Math.max(9.5, Number(((curSize * availW) / neededW).toFixed(2)));
+        node.style.fontSize = `${nextSize}px`;
+      }
+    });
+
+    // Auto-fit panel height marked with data-pdf-autofit-height="1" so bottom lines never clip
+    const autoFitHeightNodes = rootEl.querySelectorAll<HTMLElement>(
+      '[data-pdf-autofit-height="1"]'
+    );
+    autoFitHeightNodes.forEach((node) => {
+      const parent = node.parentElement;
+      if (!parent || !win) return;
+      const pcs = win.getComputedStyle(parent);
+      const padT = parseFloat(pcs.paddingTop) || 0;
+      const padB = parseFloat(pcs.paddingBottom) || 0;
+      const availH = parent.clientHeight - padT - padB;
+      const neededH = node.scrollHeight;
+      if (availH > 0 && neededH > availH) {
+        const ratio = Math.max(0.78, Number(((availH - 2) / neededH).toFixed(3)));
+        node.style.transformOrigin = 'top center';
+        node.style.transform = `scale(${ratio})`;
+      }
+    });
+  };
 
   try {
     const iframeDoc = iframe.contentDocument;
@@ -1808,16 +1928,16 @@ export async function renderCustomHtmlPagesPdfPreview(params: {
     </style>
   </head>
   <body>
-    <div id="pdf-page-root" style="width:${widthPx}px;background:#ffffff;color:#0f172a;"></div>
+    <div id="pdf-page-root" style="width:${widthPx}px;background:#ffffff;color:#0f172a;display:flex;flex-direction:column;gap:${BATCH_GAP_PX}px;margin:0;padding:0;"></div>
   </body>
 </html>`);
     iframeDoc.close();
 
-    // Load web fonts once before rendering pages
+    // Load web fonts once before rendering batches
     await Promise.race([
       (iframeDoc as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready ??
         Promise.resolve(),
-      new Promise((resolve) => setTimeout(resolve, 1800)),
+      new Promise((resolve) => setTimeout(resolve, 1200)),
     ]);
 
     const rootEl = iframeDoc.getElementById('pdf-page-root');
@@ -1826,138 +1946,128 @@ export async function renderCustomHtmlPagesPdfPreview(params: {
       throw new Error('រកមិនឃើញខ្លឹមសារ PDF ទេ។');
     }
 
-    const preferredScale = pagesHtml.length > 10 ? 1.5 : 1.85;
+    let pageIndex = 0;
+    let addedPdfPages = 0;
 
-    for (let i = 0; i < pagesHtml.length; i++) {
-      rootEl.innerHTML = pagesHtml[i];
-      await new Promise((resolve) => setTimeout(resolve, 25));
+    while (pageIndex < totalPages) {
+      let batchCount = Math.min(maxPagesPerBatch, totalPages - pageIndex);
 
-      // Apply single-edge crisp border normalization on booklet tables
-      const tables = Array.from(rootEl.querySelectorAll<HTMLTableElement>('table'));
-      for (const table of tables) {
-        if (table.getAttribute('data-keep-borders') === '1') continue;
-        const cells = Array.from(table.querySelectorAll<HTMLElement>('th, td')).filter(
-          (c) => c.closest('table') === table
-        );
-        table.style.borderCollapse = 'separate';
-        table.style.borderSpacing = '0';
-        table.style.borderTop = '1px solid #0f172a';
-        table.style.borderLeft = '1px solid #0f172a';
-        table.style.borderRight = '0';
-        table.style.borderBottom = '0';
-        for (const cell of cells) {
-          cell.style.borderTop = '0';
-          cell.style.borderLeft = '0';
-          cell.style.borderRight = '1px solid #0f172a';
-          cell.style.borderBottom = '1px solid #0f172a';
+      const renderBatchIntoDom = (count: number) => {
+        const parts: string[] = [];
+        for (let j = 0; j < count; j++) {
+          parts.push(
+            `<div data-pdf-batch-page="${j}" style="width:${widthPx}px;background:#ffffff;flex-shrink:0;margin:0;padding:0;overflow:hidden;">${pagesHtml[pageIndex + j]}</div>`
+          );
         }
+        rootEl.innerHTML = parts.join('');
+        normalizeBatchDom(rootEl, iframeDoc, win);
+      };
+
+      renderBatchIntoDom(batchCount);
+
+      // Measure actual stacked height; shrink batch if pages are unexpectedly tall
+      let contentH = Math.max(1, Math.ceil(rootEl.scrollHeight));
+      while (batchCount > 1 && contentH > maxBatchCssHeight) {
+        const avgPageH = contentH / batchCount;
+        const nextCount = Math.max(1, Math.min(batchCount - 1, Math.floor(maxBatchCssHeight / avgPageH)));
+        batchCount = nextCount;
+        renderBatchIntoDom(batchCount);
+        contentH = Math.max(1, Math.ceil(rootEl.scrollHeight));
       }
 
-      // Khmer vertical centering fix inside table cells for html2canvas
-      const tableCells = rootEl.querySelectorAll<HTMLElement>('th, td');
-      tableCells.forEach((cell) => {
-        if (
-          cell.getAttribute('data-pdf-no-align') === '1' ||
-          cell.querySelector('[data-pdf-aligned="1"], table, img, svg, canvas')
-        ) {
-          return;
-        }
-        if (!cell.textContent || !cell.textContent.trim()) return;
-        const cs = win ? win.getComputedStyle(cell) : null;
-        const fontSize = cs ? parseFloat(cs.fontSize) || 10.5 : 10.5;
-        const fontFamily = cs?.fontFamily || '';
-        const isMoul = /moul|muol/i.test(fontFamily);
-        const offsetPx = -(fontSize * (isMoul ? 0.34 : 0.4));
+      const renderedH = Math.max(400, contentH + 24);
+      iframe.style.height = `${renderedH}px`;
 
-        const wrapper = iframeDoc.createElement('div');
-        wrapper.setAttribute('data-pdf-aligned', '1');
-        wrapper.style.position = 'relative';
-        wrapper.style.top = `${offsetPx.toFixed(2)}px`;
-        wrapper.style.lineHeight = 'inherit';
-        wrapper.style.textAlign = 'inherit';
-        while (cell.firstChild) {
-          wrapper.appendChild(cell.firstChild);
-        }
-        cell.appendChild(wrapper);
-      });
-
-      // Auto-fit single-line labels marked with data-pdf-autofit="1"
-      const autoFitNodes = rootEl.querySelectorAll<HTMLElement>('[data-pdf-autofit="1"]');
-      autoFitNodes.forEach((node) => {
-        const parent = node.parentElement;
-        if (!parent || !win) return;
-        const pcs = win.getComputedStyle(parent);
-        const padL = parseFloat(pcs.paddingLeft) || 0;
-        const padR = parseFloat(pcs.paddingRight) || 0;
-        const availW = parent.clientWidth - padL - padR;
-        const neededW = node.scrollWidth;
-        if (availW > 0 && neededW > availW) {
-          const ncs = win.getComputedStyle(node);
-          const curSize = parseFloat(ncs.fontSize) || 14;
-          const nextSize = Math.max(9.5, Number(((curSize * availW) / neededW).toFixed(2)));
-          node.style.fontSize = `${nextSize}px`;
-        }
-      });
-
-      // Auto-fit panel height marked with data-pdf-autofit-height="1" so bottom lines never clip
-      const autoFitHeightNodes = rootEl.querySelectorAll<HTMLElement>(
-        '[data-pdf-autofit-height="1"]'
+      const rootRect = rootEl.getBoundingClientRect();
+      const pageNodes = Array.from(
+        rootEl.querySelectorAll<HTMLElement>('[data-pdf-batch-page]')
       );
-      autoFitHeightNodes.forEach((node) => {
-        const parent = node.parentElement;
-        if (!parent || !win) return;
-        const pcs = win.getComputedStyle(parent);
-        const padT = parseFloat(pcs.paddingTop) || 0;
-        const padB = parseFloat(pcs.paddingBottom) || 0;
-        const availH = parent.clientHeight - padT - padB;
-        const neededH = node.scrollHeight;
-        if (availH > 0 && neededH > availH) {
-          const ratio = Math.max(0.78, Number(((availH - 2) / neededH).toFixed(3)));
-          node.style.transformOrigin = 'top center';
-          node.style.transform = `scale(${ratio})`;
-        }
+      const bounds = pageNodes.map((node) => {
+        const rect = node.getBoundingClientRect();
+        return {
+          top: Math.max(0, rect.top - rootRect.top),
+          height: Math.max(1, rect.height),
+        };
       });
 
-      const contentH = Math.max(1, Math.ceil(rootEl.scrollHeight));
-      iframe.style.height = `${Math.max(400, contentH + 24)}px`;
+      // Yield briefly so the loading spinner and progress counter stay responsive
+      await new Promise((resolve) => setTimeout(resolve, 0));
 
       const captureScale = getSafeCaptureScale(widthPx, contentH, preferredScale);
-      const canvas = await html2canvas(rootEl, {
+      const batchCanvas = await html2canvas(rootEl, {
         scale: captureScale,
         backgroundColor: '#ffffff',
         useCORS: true,
         logging: false,
+        imageTimeout: 4000,
         width: widthPx,
         height: contentH,
         windowWidth: widthPx,
-        windowHeight: Math.max(400, contentH + 24),
+        windowHeight: renderedH,
       });
 
-      if (!canvas || canvas.width === 0 || canvas.height === 0) {
-        continue;
+      if (batchCanvas && batchCanvas.width > 0 && batchCanvas.height > 0 && sliceCtx) {
+        const scaleY = batchCanvas.height / contentH;
+
+        for (let j = 0; j < bounds.length; j++) {
+          const b = bounds[j];
+          const srcY = Math.max(0, Math.round(b.top * scaleY));
+          const srcH = Math.min(
+            batchCanvas.height - srcY,
+            Math.max(1, Math.round(b.height * scaleY))
+          );
+          if (srcH <= 0) continue;
+
+          if (sliceCanvas.width !== batchCanvas.width || sliceCanvas.height !== srcH) {
+            sliceCanvas.width = batchCanvas.width;
+            sliceCanvas.height = srcH;
+          }
+
+          sliceCtx.fillStyle = '#ffffff';
+          sliceCtx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+          sliceCtx.drawImage(
+            batchCanvas,
+            0,
+            srcY,
+            batchCanvas.width,
+            srcH,
+            0,
+            0,
+            sliceCanvas.width,
+            srcH
+          );
+
+          const imgDataUrl = isMultiPage
+            ? sliceCanvas.toDataURL(imgMime, imgQuality)
+            : sliceCanvas.toDataURL(imgMime);
+          pageDataUrls.push(imgDataUrl);
+
+          if (addedPdfPages > 0) {
+            pdf.addPage('a4', orientation);
+          }
+
+          const scaleFit = Math.min(
+            printableWidthMm / sliceCanvas.width,
+            printableHeightMm / sliceCanvas.height
+          );
+          const finalW = sliceCanvas.width * scaleFit;
+          const finalH = sliceCanvas.height * scaleFit;
+          const xOffset = leftMarginMm + (printableWidthMm - finalW) / 2;
+          const yOffset = topMarginMm + (printableHeightMm - finalH) / 2;
+          if (imgFormat === 'JPEG') {
+            pdf.addImage(imgDataUrl, 'JPEG', xOffset, yOffset, finalW, finalH);
+          } else {
+            pdf.addImage(imgDataUrl, 'PNG', xOffset, yOffset, finalW, finalH, undefined, 'FAST');
+          }
+          addedPdfPages++;
+        }
+
+        batchCanvas.width = 0;
+        batchCanvas.height = 0;
       }
 
-      if (i > 0) {
-        pdf.addPage('a4', orientation);
-      }
-
-      const imgDataUrl = canvas.toDataURL('image/png');
-      pageDataUrls.push(imgDataUrl);
-
-      const scaleFit = Math.min(
-        printableWidthMm / canvas.width,
-        printableHeightMm / canvas.height
-      );
-      const finalW = canvas.width * scaleFit;
-      const finalH = canvas.height * scaleFit;
-      const xOffset = leftMarginMm + (printableWidthMm - finalW) / 2;
-      const yOffset = topMarginMm + (printableHeightMm - finalH) / 2;
-      pdf.addImage(imgDataUrl, 'PNG', xOffset, yOffset, finalW, finalH, undefined, 'FAST');
-
-      canvas.width = 0;
-      canvas.height = 0;
-
-      onProgress?.(i + 1, pagesHtml.length);
+      pageIndex += batchCount;
+      onProgress?.(pageIndex, totalPages);
     }
 
     if (pageDataUrls.length === 0) {
@@ -1966,6 +2076,8 @@ export async function renderCustomHtmlPagesPdfPreview(params: {
 
     return { blob: pdf.output('blob'), pageDataUrls };
   } finally {
+    sliceCanvas.width = 0;
+    sliceCanvas.height = 0;
     if (iframe.parentNode) {
       iframe.parentNode.removeChild(iframe);
     }
