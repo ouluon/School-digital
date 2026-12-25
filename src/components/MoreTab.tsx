@@ -16,6 +16,7 @@ import {
   FileSpreadsheet,
   FileText,
   LayoutGrid,
+  LayoutTemplate,
   ListOrdered,
   Loader2,
   Printer,
@@ -40,6 +41,21 @@ import { ScoreSheetReportView } from './ScoreSheetReportView';
 import { AttendanceReportView } from './AttendanceReportView';
 import { StudyTrackingBookView } from './StudyTrackingBookView';
 import { MottoDivider, getMottoDividerHtml } from './MottoDivider';
+import {
+  GoldenFrameBackdropSvg,
+  HONOR_TEMPLATE_OPTIONS,
+  HonorGradeMedalSvg,
+  HonorKbachBannerBg,
+  HonorLaurelRankBadge,
+  HonorLotusWatermarkBg,
+  HonorTemplateStyle,
+  buildGoldenFrameBackdropSvgString,
+  buildHonorGradeMedalSvgString,
+  buildKbachBannerFrameSvgString,
+  buildKhmerLotusWatermarkLayerHtml,
+  buildLaurelWreathHtml,
+  isHonorTemplateStyle,
+} from './honorTemplates';
 import { StudentPhotosMap } from '../services/studentPhotos';
 import { useCloudDocConfigSync } from '../hooks/useCloudDocConfigSync';
 import {
@@ -276,6 +292,7 @@ function loadRankingDocConfig(): RankingDocConfig {
 }
 
 interface HonorDocConfig {
+  templateStyle: HonorTemplateStyle;
   nameFontSize: number;
   nameBoxWidth: number;
   photoWidth: number;
@@ -308,6 +325,7 @@ interface HonorDocConfig {
 const HONOR_DOC_CONFIG_STORAGE_KEY = 'khmer_classbook_honor_doc_config_v1';
 
 const DEFAULT_HONOR_DOC_CONFIG: HonorDocConfig = {
+  templateStyle: 'classic_photo',
   nameFontSize: 16.5,
   nameBoxWidth: 290,
   photoWidth: 96,
@@ -340,6 +358,9 @@ const DEFAULT_HONOR_DOC_CONFIG: HonorDocConfig = {
 function normalizeHonorDocConfig(parsed: Partial<HonorDocConfig>): HonorDocConfig {
   const str = (val: unknown, fallback = '') => (typeof val === 'string' ? val : fallback);
   return {
+    templateStyle: isHonorTemplateStyle(parsed.templateStyle)
+      ? parsed.templateStyle
+      : DEFAULT_HONOR_DOC_CONFIG.templateStyle,
     nameFontSize: clampNumber(parsed.nameFontSize, 12, 22, DEFAULT_HONOR_DOC_CONFIG.nameFontSize),
     nameBoxWidth: clampNumber(
       parsed.nameBoxWidth,
@@ -529,7 +550,17 @@ const HonorAutoFitName: React.FC<{
   name: string;
   fontSize: number;
   isLeft: boolean;
-}> = ({ name, fontSize, isLeft }) => {
+  color?: string;
+  padLeftClass?: string;
+  padRightClass?: string;
+}> = ({
+  name,
+  fontSize,
+  isLeft,
+  color = '#173673',
+  padLeftClass,
+  padRightClass,
+}) => {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const textRef = useRef<HTMLSpanElement | null>(null);
 
@@ -566,17 +597,22 @@ const HonorAutoFitName: React.FC<{
     };
   }, [name, fontSize]);
 
+  const resolvedPadClass =
+    padLeftClass || padRightClass
+      ? `${padLeftClass || 'pl-3'} ${padRightClass || 'pr-3'}`
+      : isLeft
+      ? 'pl-2.5 pr-14'
+      : 'pl-14 pr-2.5';
+
   return (
     <div
       ref={boxRef}
-      className={`flex-1 min-w-0 h-full flex items-center justify-center overflow-visible ${
-        isLeft ? 'pl-2.5 pr-14' : 'pl-14 pr-2.5'
-      }`}
+      className={`flex-1 min-w-0 h-full flex items-center justify-center overflow-visible ${resolvedPadClass}`}
     >
       <span
         ref={textRef}
-        style={{ fontSize: `${fontSize}px`, lineHeight: 1.9 }}
-        className="text-center font-['Moul','Hanuman',serif] font-normal text-[#173673] whitespace-nowrap overflow-visible"
+        style={{ fontSize: `${fontSize}px`, lineHeight: 1.9, color }}
+        className="text-center font-['Moul','Hanuman',serif] font-normal whitespace-nowrap overflow-visible"
       >
         {name}
       </span>
@@ -1047,6 +1083,8 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       .slice(0, 5);
   }, [computedRows]);
 
+  const activeHonorRows = topFiveHonorRows;
+
   const rankingSummary = useMemo(() => {
     const total = computedRows.length;
     const femaleTotal = computedRows.filter((r) => r.student.gender === 'ស្រី').length;
@@ -1276,30 +1314,125 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
   const buildHonorExportHtml = (): string => {
     const titleText = resolvedHonorTitle;
+    const tpl = honorDocConfig.templateStyle;
+    const isLaurelTpl = tpl === 'laurel_gold_blue';
+    const isGoldenTpl = tpl === 'golden_frame_top';
+    const isKbachTpl = tpl === 'kbach_purple_rank';
+    const hasLotusWatermark = isLaurelTpl || isGoldenTpl;
     const nameFontPx = honorDocConfig.nameFontSize;
     const moulPdfOffsetPx = -(nameFontPx * 0.34);
     const photoW = honorDocConfig.photoWidth;
     const photoH = honorPhotoHeight;
     const photoGap = honorDocConfig.photoNameGapPx;
-    const rowGap = honorDocConfig.rowGapPx;
+    const baseRowGap = honorDocConfig.rowGapPx;
+    const rowGap = isGoldenTpl
+      ? Math.max(24, Math.min(44, baseRowGap - 8))
+      : isKbachTpl
+      ? Math.max(26, Math.min(48, baseRowGap - 4))
+      : isLaurelTpl
+      ? Math.max(28, Math.min(54, baseRowGap))
+      : baseRowGap;
     const footerFs = honorDocConfig.footerFontSize;
-
     const nameBoxW = honorDocConfig.nameBoxWidth;
 
     const renderHonorSlotHtml = (
       row: RankedStudentRow | undefined,
-      orientation: 'center' | 'left' | 'right'
+      orientation: 'center' | 'left' | 'right',
+      slotIndex: number
     ) => {
       const slotWrapperStyle =
         orientation === 'center'
-          ? `width:${nameBoxW}px;max-width:100%;`
-          : `flex:1;min-width:0;max-width:${nameBoxW}px;`;
+          ? `width:${isKbachTpl ? Math.max(300, nameBoxW + 22) : nameBoxW}px;max-width:100%;`
+          : `flex:1;min-width:0;max-width:${isKbachTpl ? Math.max(300, nameBoxW + 22) : nameBoxW}px;`;
 
       if (!row) {
-        return `<div style="${slotWrapperStyle}height:${photoH + photoGap + 38}px;"></div>`;
+        const emptyH = isLaurelTpl ? 128 : isKbachTpl ? 142 : photoH + photoGap + 38;
+        return `<div style="${slotWrapperStyle}height:${emptyH}px;"></div>`;
       }
       const photoUrl = studentPhotos[row.student.id];
       const rankKh = toKhmerDigits(row.rank);
+
+      if (isLaurelTpl) {
+        const wreathHtml = buildLaurelWreathHtml(slotIndex + 1, rankKh, -4);
+        const gradeMedalSvg = buildHonorGradeMedalSvgString(row.grade, 'blue');
+        return `
+          <div style="display:flex;flex-direction:column;align-items:center;${slotWrapperStyle}">
+            <div style="width:100%;display:flex;justify-content:center;padding-left:20px;margin-bottom:4px;">
+              ${wreathHtml}
+            </div>
+            <div style="width:100%;height:42px;border-radius:9999px;border:2px solid #b86f18;background:linear-gradient(180deg,#fff7d6 0%,#fde68a 52%,#f5be4f 100%);box-shadow:0 3px 6px rgba(180,106,24,0.22);display:flex;align-items:center;position:relative;box-sizing:border-box;overflow:visible;">
+              <div style="flex:1;min-width:0;height:100%;padding:0 16px 0 58px;display:flex;align-items:center;justify-content:center;text-align:center;overflow:visible;">
+                <span data-pdf-aligned="1" data-pdf-autofit="1" style="position:relative;top:${moulPdfOffsetPx.toFixed(
+                  2
+                )}px;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${nameFontPx}px;line-height:1.9;color:#9b5a04;white-space:nowrap;overflow:visible;">${escapeHtml(
+          row.student.name
+        )}</span>
+              </div>
+              <div style="position:absolute;top:-15px;left:-14px;width:70px;height:90px;z-index:2;pointer-events:none;">${gradeMedalSvg}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (isKbachTpl) {
+        const bannerW = isKbachTpl ? Math.max(300, nameBoxW + 22) : nameBoxW;
+        const kbachSvg = buildKbachBannerFrameSvgString(bannerW, 92);
+        return `
+          <div style="display:flex;flex-direction:column;align-items:center;${slotWrapperStyle}">
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:46px;line-height:1.15;color:#0e2c6b;margin-bottom:4px;text-align:center;">${escapeHtml(
+              rankKh
+            )}</div>
+            <div style="position:relative;width:100%;height:92px;display:flex;align-items:center;justify-content:center;">
+              ${kbachSvg}
+              <div style="position:relative;z-index:1;width:100%;padding:4px 40px 0 40px;display:flex;align-items:center;justify-content:center;text-align:center;overflow:visible;">
+                <span data-pdf-aligned="1" data-pdf-autofit="1" style="position:relative;top:${moulPdfOffsetPx.toFixed(
+                  2
+                )}px;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${(
+          nameFontPx + 1.5
+        ).toFixed(1)}px;line-height:1.85;color:#2c0f1d;white-space:nowrap;overflow:visible;">${escapeHtml(
+          row.student.name
+        )}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (isGoldenTpl) {
+        const isMedalLeft = orientation === 'center';
+        const gradeMedalSvg = buildHonorGradeMedalSvgString(row.grade, 'red');
+        const backdropSvg = buildGoldenFrameBackdropSvgString(photoW, photoH);
+        const padStyle = isMedalLeft ? 'padding:0 16px 0 56px;' : 'padding:0 56px 0 16px;';
+        const medalPosStyle = isMedalLeft ? 'left:-14px;' : 'right:-14px;';
+        return `
+          <div style="display:flex;flex-direction:column;align-items:center;${slotWrapperStyle}">
+            <div style="position:relative;width:${photoW + 64}px;height:${photoH + 14}px;display:flex;justify-content:center;align-items:flex-start;margin-bottom:-2px;">
+              ${backdropSvg}
+              <div style="position:relative;z-index:1;width:${photoW}px;height:${photoH}px;border-radius:11px;border:2.5px solid #b46a18;box-shadow:inset 0 0 0 1.5px #eab308;background:#ffffff;overflow:hidden;display:flex;align-items:center;justify-content:center;">
+                ${
+                  photoUrl
+                    ? `<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(
+                        row.student.name
+                      )}" style="width:100%;height:100%;object-fit:cover;display:block;" />`
+                    : ''
+                }
+              </div>
+            </div>
+            <div style="position:relative;z-index:2;width:100%;height:42px;border-radius:9999px;border:3px solid #f09c56;background:#ffffff;box-shadow:0 2px 6px rgba(217,119,6,0.16);display:flex;align-items:center;box-sizing:border-box;overflow:visible;">
+              <div style="flex:1;min-width:0;height:100%;${padStyle}display:flex;align-items:center;justify-content:center;text-align:center;overflow:visible;">
+                <span data-pdf-aligned="1" data-pdf-autofit="1" style="position:relative;top:${moulPdfOffsetPx.toFixed(
+                  2
+                )}px;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${nameFontPx}px;line-height:1.9;color:#8f4408;white-space:nowrap;overflow:visible;">${escapeHtml(
+          row.student.name
+        )}</span>
+              </div>
+              <div style="position:absolute;top:-15px;${medalPosStyle}width:70px;height:90px;z-index:3;pointer-events:none;">${gradeMedalSvg}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      // Default Template 1: classic_photo
       const medalSvg = buildHonorRosetteSvgString(rankKh);
       const isLeft = orientation === 'left';
 
@@ -1355,11 +1488,11 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       `;
     };
 
-    const slot1 = topFiveHonorRows[0];
-    const slot2 = topFiveHonorRows[1];
-    const slot3 = topFiveHonorRows[2];
-    const slot4 = topFiveHonorRows[3];
-    const slot5 = topFiveHonorRows[4];
+    const slot1 = activeHonorRows[0];
+    const slot2 = activeHonorRows[1];
+    const slot3 = activeHonorRows[2];
+    const slot4 = activeHonorRows[3];
+    const slot5 = activeHonorRows[4];
 
     const directorHtml = honorDocConfig.showDirectorBlock
       ? `<div style="text-align:center;min-width:210px;padding-top:30px;padding-bottom:6px;">
@@ -1379,72 +1512,79 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           </div>`
       : '<div></div>';
 
+    const watermarkHtml = hasLotusWatermark ? buildKhmerLotusWatermarkLayerHtml() : '';
+
     return `
-      <div style="background:#ffffff;color:#0f172a;padding:12px 14px 14px 14px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
-        <div style="text-align:center;margin-bottom:4px;">
-          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:15px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
-          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-          ${getMottoDividerHtml({ width: 142, height: 9.5, marginTop: 12 })}
-        </div>
+      <div style="position:relative;overflow:hidden;background:#ffffff;color:#0f172a;padding:12px 14px 14px 14px;font-family:'Hanuman','Khmer OS Siemreap',sans-serif;">
+        ${watermarkHtml}
+        <div style="position:relative;z-index:1;">
+          <div style="text-align:center;margin-bottom:4px;">
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:15px;line-height:1.65;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:14px;line-height:1.65;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+            ${getMottoDividerHtml({ width: 142, height: 9.5, marginTop: 12 })}
+          </div>
 
-        <div style="text-align:left;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11.5px;line-height:1.85;margin-bottom:4px;">
-          <div>${escapeHtml(resolvedHonorClusterLine)}</div>
-          <div>${escapeHtml(resolvedHonorSchoolLine)}</div>
-          <div>${escapeHtml(resolvedHonorClassLine)}</div>
-        </div>
+          <div style="text-align:left;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:11.5px;line-height:1.85;margin-bottom:4px;">
+            <div>${escapeHtml(resolvedHonorClusterLine)}</div>
+            <div>${escapeHtml(resolvedHonorSchoolLine)}</div>
+            <div>${escapeHtml(resolvedHonorClassLine)}</div>
+          </div>
 
-        <div style="text-align:center;margin:2px 0 18px 0;">
-          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:21px;color:#173673;line-height:1.5;">${escapeHtml(
-            titleText
-          )}</div>
-          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13px;color:#173673;margin-top:3px;">ឆ្នាំសិក្សា ${escapeHtml(
-            resolvedHonorAcademicYear
-          )}</div>
-        </div>
-
-        ${
-          topFiveHonorRows.length === 0
-            ? `<div style="padding:48px 16px;text-align:center;font-size:13px;color:#64748b;">មិនទាន់មានទិន្នន័យសិស្សសម្រាប់បង្ហាញតារាងកិត្តិយសទេ</div>`
-            : `<div style="display:flex;flex-direction:column;align-items:center;gap:${rowGap}px;padding-bottom:34px;">
-                <div style="display:flex;justify-content:center;width:100%;">
-                  ${renderHonorSlotHtml(slot1, 'center')}
-                </div>
-                ${
-                  slot2 || slot3
-                    ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;width:100%;padding:0 12px;gap:20px;box-sizing:border-box;">
-                        ${renderHonorSlotHtml(slot2, 'left')}
-                        ${renderHonorSlotHtml(slot3, 'right')}
-                      </div>`
-                    : ''
-                }
-                ${
-                  slot4 || slot5
-                    ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;width:100%;padding:0 12px;gap:20px;box-sizing:border-box;">
-                        ${renderHonorSlotHtml(slot4, 'left')}
-                        ${renderHonorSlotHtml(slot5, 'right')}
-                      </div>`
-                    : ''
-                }
-              </div>`
-        }
-
-        <div class="pdf-keep-together" style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:16px;padding:0 28px 20px 28px;">
-          ${directorHtml}
-          <div style="text-align:center;min-width:270px;padding-bottom:6px;">
-            <div style="font-size:${footerFs}px;line-height:1.65;">${escapeHtml(resolvedHonorLunarDate)}</div>
-            <div style="font-size:${footerFs}px;line-height:1.65;margin-top:3px;">${escapeHtml(
-              resolvedHonorSolarDate
+          <div style="text-align:center;margin:2px 0 18px 0;">
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:21px;color:#173673;line-height:1.5;">${escapeHtml(
+              titleText
             )}</div>
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${footerFs}px;line-height:1.65;margin-top:4px;">${escapeHtml(
-              resolvedHonorTeacherTitle
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13px;color:#173673;margin-top:3px;">ឆ្នាំសិក្សា ${escapeHtml(
+              resolvedHonorAcademicYear
             )}</div>
-            ${
-              resolvedHonorTeacherName
-                ? `<div style="font-weight:700;font-size:${footerFs + 1}px;line-height:1.85;margin-top:${honorDocConfig.teacherNameGapPx}px;position:relative;left:${honorDocConfig.teacherNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
-                    resolvedHonorTeacherName
-                  )}</div>`
-                : ''
-            }
+          </div>
+
+          ${
+            activeHonorRows.length === 0
+              ? `<div style="padding:48px 16px;text-align:center;font-size:13px;color:#64748b;">មិនទាន់មានទិន្នន័យសិស្សសម្រាប់បង្ហាញតារាងកិត្តិយសទេ</div>`
+              : `<div style="display:flex;flex-direction:column;align-items:center;gap:${rowGap}px;padding-bottom:${
+                  isLaurelTpl ? 46 : 34
+                }px;">
+                  <div style="display:flex;justify-content:center;width:100%;">
+                    ${renderHonorSlotHtml(slot1, 'center', 0)}
+                  </div>
+                  ${
+                    slot2 || slot3
+                      ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;width:100%;padding:0 12px;gap:20px;box-sizing:border-box;">
+                          ${renderHonorSlotHtml(slot2, 'left', 1)}
+                          ${renderHonorSlotHtml(slot3, 'right', 2)}
+                        </div>`
+                      : ''
+                  }
+                  ${
+                    slot4 || slot5
+                      ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;width:100%;padding:0 12px;gap:20px;box-sizing:border-box;">
+                          ${renderHonorSlotHtml(slot4, 'left', 3)}
+                          ${renderHonorSlotHtml(slot5, 'right', 4)}
+                        </div>`
+                      : ''
+                  }
+                </div>`
+          }
+
+          <div class="pdf-keep-together" style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:16px;padding:0 28px 20px 28px;">
+            ${directorHtml}
+            <div style="text-align:center;min-width:270px;padding-bottom:6px;">
+              <div style="font-size:${footerFs}px;line-height:1.65;">${escapeHtml(resolvedHonorLunarDate)}</div>
+              <div style="font-size:${footerFs}px;line-height:1.65;margin-top:3px;">${escapeHtml(
+                resolvedHonorSolarDate
+              )}</div>
+              <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${footerFs}px;line-height:1.65;margin-top:4px;">${escapeHtml(
+                resolvedHonorTeacherTitle
+              )}</div>
+              ${
+                resolvedHonorTeacherName
+                  ? `<div style="font-weight:700;font-size:${footerFs + 1}px;line-height:1.85;margin-top:${honorDocConfig.teacherNameGapPx}px;position:relative;left:${honorDocConfig.teacherNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
+                      resolvedHonorTeacherName
+                    )}</div>`
+                  : ''
+              }
+            </div>
           </div>
         </div>
       </div>
@@ -1670,8 +1810,10 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
   const renderHonorSlot = (
     row: RankedStudentRow | undefined,
-    orientation: 'center' | 'left' | 'right'
+    orientation: 'center' | 'left' | 'right',
+    slotIndex: number
   ) => {
+    const tpl = honorDocConfig.templateStyle;
     const slotWidthClass =
       orientation === 'center' ? 'w-full mx-auto' : 'flex-1 min-w-0';
     const slotWidthStyle: React.CSSProperties = {
@@ -1689,6 +1831,128 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     }
     const photoUrl = studentPhotos[row.student.id];
     const rankKh = toKhmerDigits(row.rank);
+
+    if (tpl === 'laurel_gold_blue') {
+      return (
+        <div style={slotWidthStyle} className={`flex flex-col items-center ${slotWidthClass}`}>
+          <div className="w-full flex justify-center pl-5 mb-1">
+            <HonorLaurelRankBadge rank={slotIndex + 1} rankKh={rankKh} />
+          </div>
+          <div
+            style={{
+              background: 'linear-gradient(180deg, #fff7d6 0%, #fde68a 52%, #f5be4f 100%)',
+              boxShadow: '0 3px 6px rgba(180,106,24,0.22)',
+            }}
+            className="relative z-10 w-full h-[42px] rounded-full border-2 border-[#b86f18] flex items-center overflow-visible"
+          >
+            <HonorAutoFitName
+              name={row.student.name}
+              fontSize={honorDocConfig.nameFontSize}
+              isLeft={false}
+              color="#9b5a04"
+              padLeftClass="pl-[58px]"
+              padRightClass="pr-4"
+            />
+            <div className="absolute -top-[15px] -left-[14px] w-[70px] h-[90px] z-20 pointer-events-none">
+              <HonorGradeMedalSvg
+                gradeText={row.grade}
+                ribbonVariant="blue"
+                className="w-[70px] h-[90px]"
+              />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (tpl === 'kbach_purple_rank') {
+      const kbachMaxW = Math.max(300, honorDocConfig.nameBoxWidth + 22);
+      return (
+        <div
+          style={{ maxWidth: `${kbachMaxW}px` }}
+          className={`flex flex-col items-center ${slotWidthClass}`}
+        >
+          <div className="font-['Moul','Hanuman',serif] font-normal text-[46px] leading-[1.15] text-[#0e2c6b] mb-1 text-center select-none">
+            {rankKh}
+          </div>
+          <div className="relative w-full h-[92px] flex items-center justify-center">
+            <HonorKbachBannerBg />
+            <div className="relative z-10 w-full h-full pt-1 flex items-center justify-center">
+              <HonorAutoFitName
+                name={row.student.name}
+                fontSize={honorDocConfig.nameFontSize + 1.5}
+                isLeft={false}
+                color="#2c0f1d"
+                padLeftClass="pl-10"
+                padRightClass="pr-10"
+              />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (tpl === 'golden_frame_top') {
+      const isMedalLeft = orientation === 'center';
+      return (
+        <div style={slotWidthStyle} className={`flex flex-col items-center ${slotWidthClass}`}>
+          <div
+            style={{
+              width: `${honorDocConfig.photoWidth + 64}px`,
+              height: `${honorPhotoHeight + 14}px`,
+            }}
+            className="relative flex justify-center items-start -mb-[2px]"
+          >
+            <GoldenFrameBackdropSvg
+              frameW={honorDocConfig.photoWidth}
+              frameH={honorPhotoHeight}
+            />
+            <div
+              style={{
+                width: `${honorDocConfig.photoWidth}px`,
+                height: `${honorPhotoHeight}px`,
+                boxShadow: 'inset 0 0 0 1.5px #eab308',
+              }}
+              className="relative z-10 rounded-[11px] border-[2.5px] border-[#b46a18] bg-white overflow-hidden flex items-center justify-center"
+            >
+              {photoUrl ? (
+                <img
+                  src={photoUrl}
+                  alt={row.student.name}
+                  className="w-full h-full object-cover"
+                />
+              ) : null}
+            </div>
+          </div>
+          <div
+            style={{ boxShadow: '0 2px 6px rgba(217,119,6,0.16)' }}
+            className="relative z-20 w-full h-[42px] rounded-full border-[3px] border-[#f09c56] bg-white flex items-center overflow-visible"
+          >
+            <HonorAutoFitName
+              name={row.student.name}
+              fontSize={honorDocConfig.nameFontSize}
+              isLeft={!isMedalLeft}
+              color="#8f4408"
+              padLeftClass={isMedalLeft ? 'pl-[56px]' : 'pl-4'}
+              padRightClass={isMedalLeft ? 'pr-4' : 'pr-[56px]'}
+            />
+            <div
+              className={`absolute -top-[15px] w-[70px] h-[90px] z-30 pointer-events-none ${
+                isMedalLeft ? '-left-[14px]' : '-right-[14px]'
+              }`}
+            >
+              <HonorGradeMedalSvg
+                gradeText={row.grade}
+                ribbonVariant="red"
+                className="w-[70px] h-[90px]"
+              />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Default Template 1: classic_photo
     const isLeft = orientation === 'left';
 
     const gradeEl = (
@@ -3955,6 +4219,18 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     </div>
   );
 
+  const honorLiveIsLaurel = honorDocConfig.templateStyle === 'laurel_gold_blue';
+  const honorLiveIsGolden = honorDocConfig.templateStyle === 'golden_frame_top';
+  const honorLiveIsKbach = honorDocConfig.templateStyle === 'kbach_purple_rank';
+  const honorLiveHasWatermark = honorLiveIsLaurel || honorLiveIsGolden;
+  const honorLiveRowGap = honorLiveIsGolden
+    ? Math.max(24, Math.min(44, honorDocConfig.rowGapPx - 8))
+    : honorLiveIsKbach
+    ? Math.max(26, Math.min(48, honorDocConfig.rowGapPx - 4))
+    : honorLiveIsLaurel
+    ? Math.max(28, Math.min(54, honorDocConfig.rowGapPx))
+    : honorDocConfig.rowGapPx;
+
   const honorSheetPaper = (
     <div
       style={{
@@ -3963,8 +4239,10 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         paddingBottom: `${Math.round(honorDocConfig.marginBottomMm * 2.4)}px`,
         paddingLeft: `${Math.round(honorDocConfig.marginLeftMm * 2.4)}px`,
       }}
-      className="w-[780px] min-h-[780px] bg-white text-slate-900 font-['Hanuman','Khmer_OS_Siemreap',sans-serif]"
+      className="relative overflow-hidden w-[780px] min-h-[780px] bg-white text-slate-900 font-['Hanuman','Khmer_OS_Siemreap',sans-serif]"
     >
+      {honorLiveHasWatermark && <HonorLotusWatermarkBg />}
+      <div className="relative z-10">
       {/* Top Motto */}
       <div className="text-center mb-2">
         <div className="font-['Moul','Hanuman',serif] font-normal text-[15px] leading-relaxed">
@@ -3993,35 +4271,35 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         </div>
       </div>
 
-      {/* Pyramid Top 5 Students */}
-      {topFiveHonorRows.length === 0 ? (
+      {/* Pyramid 5 Students */}
+      {activeHonorRows.length === 0 ? (
         <div className="py-12 text-center text-sm text-slate-500 flex flex-col items-center gap-2">
           <Award className="w-8 h-8 text-amber-500/70" />
           <span>មិនទាន់មានទិន្នន័យសិស្សសម្រាប់បង្ហាញតារាងកិត្តិយសទេ</span>
         </div>
       ) : (
         <div
-          style={{ gap: `${honorDocConfig.rowGapPx}px` }}
-          className="flex flex-col items-center mt-5 pb-9"
+          style={{ gap: `${honorLiveRowGap}px` }}
+          className={`flex flex-col items-center mt-5 ${honorLiveIsLaurel ? 'pb-12' : 'pb-9'}`}
         >
           {/* Row 1: Rank 1 Centered */}
           <div className="flex justify-center w-full">
-            {renderHonorSlot(topFiveHonorRows[0], 'center')}
+            {renderHonorSlot(activeHonorRows[0], 'center', 0)}
           </div>
 
-          {/* Row 2: Rank 2 & Rank 3 */}
-          {(topFiveHonorRows[1] || topFiveHonorRows[2]) && (
+          {/* Row 2: Slot 2 & Slot 3 */}
+          {(activeHonorRows[1] || activeHonorRows[2]) && (
             <div className="flex justify-between items-start w-full px-3 gap-5">
-              {renderHonorSlot(topFiveHonorRows[1], 'left')}
-              {renderHonorSlot(topFiveHonorRows[2], 'right')}
+              {renderHonorSlot(activeHonorRows[1], 'left', 1)}
+              {renderHonorSlot(activeHonorRows[2], 'right', 2)}
             </div>
           )}
 
-          {/* Row 3: Rank 4 & Rank 5 */}
-          {(topFiveHonorRows[3] || topFiveHonorRows[4]) && (
+          {/* Row 3: Slot 4 & Slot 5 */}
+          {(activeHonorRows[3] || activeHonorRows[4]) && (
             <div className="flex justify-between items-start w-full px-3 gap-5">
-              {renderHonorSlot(topFiveHonorRows[3], 'left')}
-              {renderHonorSlot(topFiveHonorRows[4], 'right')}
+              {renderHonorSlot(activeHonorRows[3], 'left', 3)}
+              {renderHonorSlot(activeHonorRows[4], 'right', 4)}
             </div>
           )}
         </div>
@@ -4088,6 +4366,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           )}
         </div>
       </div>
+      </div>
     </div>
   );
 
@@ -4117,13 +4396,19 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
       {/* Unified Period & PDF Toolbar Card (Ranking Table & Honor Roll) */}
       <div className="surface-card rounded-2xl p-3.5 sm:p-4">
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <label
-            htmlFor="report-period-select"
-            className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 leading-snug"
-          >
-            ជ្រើសរើស ប្រចាំខែ ឆមាស ឬ ប្រចាំឆ្នាំ
-          </label>
+        <div className="flex items-center justify-between gap-2 mb-2.5">
+          {isHonorView ? (
+            <span className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 leading-snug truncate">
+              តារាងកិត្តិយស
+            </span>
+          ) : (
+            <label
+              htmlFor="report-period-select"
+              className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 leading-snug"
+            >
+              ជ្រើសរើស ប្រចាំខែ ឆមាស ឬ ប្រចាំឆ្នាំ
+            </label>
+          )}
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
@@ -4155,38 +4440,114 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             </button>
           </div>
         </div>
-        <div className="relative max-w-sm">
-          <Calendar className="w-4 h-4 text-rose-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <select
-            id="report-period-select"
-            value={periodType === 'monthly' ? `monthly:${selectedMonth}` : periodType}
-            onChange={(e) => {
-              const val = e.target.value;
-              if (val.startsWith('monthly:')) {
-                const m = Number(val.slice('monthly:'.length));
-                setPeriodType('monthly');
-                if (!Number.isNaN(m)) setSelectedMonth(m);
-              } else if (val === 'semester1' || val === 'semester2' || val === 'annual') {
-                setPeriodType(val);
-              }
-            }}
-            className="w-full h-10 pl-9 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 appearance-none focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
-          >
-            <optgroup label="ប្រចាំខែ">
-              {monthOptions.map((opt) => (
-                <option key={opt.month} value={`monthly:${opt.month}`}>
-                  ប្រចាំខែ {opt.label} ({toKhmerDigits(opt.year)}){opt.hasScores ? ' ✓' : ''}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="ឆមាស និងប្រចាំឆ្នាំ">
-              <option value="semester1">ប្រចាំឆមាសទី ១</option>
-              <option value="semester2">ប្រចាំឆមាសទី ២</option>
-              <option value="annual">ប្រចាំឆ្នាំ</option>
-            </optgroup>
-          </select>
-          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-        </div>
+        {isHonorView ? (
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 max-w-2xl">
+            <div className="min-w-0 space-y-1">
+              <label
+                htmlFor="report-period-select"
+                className="block text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 truncate px-0.5"
+              >
+                <span className="sm:hidden">ខែ ឆមាស ឬឆ្នាំ</span>
+                <span className="hidden sm:inline">ជ្រើសរើសខែ ឆមាស ឬប្រចាំឆ្នាំ</span>
+              </label>
+              <div className="relative">
+                <Calendar className="w-4 h-4 text-rose-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <select
+                  id="report-period-select"
+                  value={periodType === 'monthly' ? `monthly:${selectedMonth}` : periodType}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val.startsWith('monthly:')) {
+                      const m = Number(val.slice('monthly:'.length));
+                      setPeriodType('monthly');
+                      if (!Number.isNaN(m)) setSelectedMonth(m);
+                    } else if (val === 'semester1' || val === 'semester2' || val === 'annual') {
+                      setPeriodType(val);
+                    }
+                  }}
+                  className="w-full h-10 pl-9 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 appearance-none focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer truncate"
+                >
+                  <optgroup label="ប្រចាំខែ">
+                    {monthOptions.map((opt) => (
+                      <option key={opt.month} value={`monthly:${opt.month}`}>
+                        ប្រចាំខែ {opt.label} ({toKhmerDigits(opt.year)}){opt.hasScores ? ' ✓' : ''}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="ឆមាស និងប្រចាំឆ្នាំ">
+                    <option value="semester1">ប្រចាំឆមាសទី ១</option>
+                    <option value="semester2">ប្រចាំឆមាសទី ២</option>
+                    <option value="annual">ប្រចាំឆ្នាំ</option>
+                  </optgroup>
+                </select>
+                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+
+            <div className="min-w-0 space-y-1">
+              <label
+                htmlFor="honor-template-select"
+                className="block text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 truncate px-0.5"
+              >
+                ជ្រើសរើសគំរូ
+              </label>
+              <div className="relative">
+                <LayoutTemplate className="w-4 h-4 text-amber-600 dark:text-amber-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <select
+                  id="honor-template-select"
+                  value={honorDocConfig.templateStyle}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (isHonorTemplateStyle(val)) {
+                      updateHonorDocConfig('templateStyle', val);
+                    }
+                  }}
+                  className="w-full h-10 pl-9 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 appearance-none focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer truncate"
+                >
+                  {HONOR_TEMPLATE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="relative max-w-sm">
+            <Calendar className="w-4 h-4 text-rose-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <select
+              id="report-period-select"
+              value={periodType === 'monthly' ? `monthly:${selectedMonth}` : periodType}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val.startsWith('monthly:')) {
+                  const m = Number(val.slice('monthly:'.length));
+                  setPeriodType('monthly');
+                  if (!Number.isNaN(m)) setSelectedMonth(m);
+                } else if (val === 'semester1' || val === 'semester2' || val === 'annual') {
+                  setPeriodType(val);
+                }
+              }}
+              className="w-full h-10 pl-9 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 appearance-none focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
+            >
+              <optgroup label="ប្រចាំខែ">
+                {monthOptions.map((opt) => (
+                  <option key={opt.month} value={`monthly:${opt.month}`}>
+                    ប្រចាំខែ {opt.label} ({toKhmerDigits(opt.year)}){opt.hasScores ? ' ✓' : ''}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="ឆមាស និងប្រចាំឆ្នាំ">
+                <option value="semester1">ប្រចាំឆមាសទី ១</option>
+                <option value="semester2">ប្រចាំឆមាសទី ២</option>
+                <option value="annual">ប្រចាំឆ្នាំ</option>
+              </optgroup>
+            </select>
+            <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
+        )}
       </div>
 
       {/* ==================== OFFICIAL SHEET PREVIEW ==================== */}
