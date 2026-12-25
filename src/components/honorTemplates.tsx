@@ -176,62 +176,105 @@ export function getLaurelPaletteForRank(rank: number): LaurelPalette {
   };
 }
 
-function buildLaurelLeafPaths(palette: LaurelPalette): string {
-  // Leaves positioned symmetrically along left and right arcs (center 60,44, radius ~36)
-  const leaves: Array<{ x: number; y: number; ang: number; s: number; side: 'L' | 'R' }> = [
-    // Left branch (from bottom up)
-    { x: 47, y: 74, ang: -150, s: 0.9, side: 'L' },
-    { x: 35, y: 69, ang: -125, s: 1.0, side: 'L' },
-    { x: 24, y: 58, ang: -95, s: 1.05, side: 'L' },
-    { x: 18, y: 44, ang: -75, s: 1.05, side: 'L' },
-    { x: 20, y: 30, ang: -50, s: 1.0, side: 'L' },
-    { x: 28, y: 18, ang: -28, s: 0.92, side: 'L' },
-    { x: 38, y: 11, ang: -12, s: 0.8, side: 'L' },
-    // Right branch (mirrored)
-    { x: 73, y: 74, ang: 150, s: 0.9, side: 'R' },
-    { x: 85, y: 69, ang: 125, s: 1.0, side: 'R' },
-    { x: 96, y: 58, ang: 95, s: 1.05, side: 'R' },
-    { x: 102, y: 44, ang: 75, s: 1.05, side: 'R' },
-    { x: 100, y: 30, ang: 50, s: 1.0, side: 'R' },
-    { x: 92, y: 18, ang: 28, s: 0.92, side: 'R' },
-    { x: 82, y: 11, ang: 12, s: 0.8, side: 'R' },
-  ];
+interface LaurelLeafSpec {
+  x: number;
+  y: number;
+  ang: number;
+  scale: number;
+}
 
-  const out: string[] = [
-    // Subtle curved stems meeting at the bottom
-    `<path d="M58 76 Q25 69 20 39 Q18 22 33 10" fill="none" stroke="${palette.stem}" stroke-width="2" stroke-linecap="round"/>`,
-    `<path d="M62 76 Q95 69 100 39 Q102 22 87 10" fill="none" stroke="${palette.stem}" stroke-width="2" stroke-linecap="round"/>`,
-  ];
+const LAUREL_LEAF_PATH = 'M0 0 C-3.3 -4.2 -3.1 -10.2 0 -15.2 C3.1 -10.2 3.3 -4.2 0 0 Z';
 
-  // Outer & inner paired leaves along each stem point
-  leaves.forEach(({ x, y, ang, s }) => {
-    const outerAng = ang - 22;
-    const innerAng = ang + 24;
+function computeLaurelLeftBranchLeaves(): LaurelLeafSpec[] {
+  // Smooth symmetric U-cup cubic Bezier from bottom-center outward and upward
+  const p0 = { x: 55.5, y: 76 };
+  const p1 = { x: 23, y: 72 };
+  const p2 = { x: 18, y: 42 };
+  const p3 = { x: 24, y: 18 };
+
+  const evalPt = (t: number) => {
+    const mt = 1 - t;
+    return {
+      x: mt * mt * mt * p0.x + 3 * mt * mt * t * p1.x + 3 * mt * t * t * p2.x + t * t * t * p3.x,
+      y: mt * mt * mt * p0.y + 3 * mt * mt * t * p1.y + 3 * mt * t * t * p2.y + t * t * t * p3.y,
+    };
+  };
+  const evalTan = (t: number) => {
+    const mt = 1 - t;
+    return {
+      dx:
+        3 * mt * mt * (p1.x - p0.x) +
+        6 * mt * t * (p2.x - p1.x) +
+        3 * t * t * (p3.x - p2.x),
+      dy:
+        3 * mt * mt * (p1.y - p0.y) +
+        6 * mt * t * (p2.y - p1.y) +
+        3 * t * t * (p3.y - p2.y),
+    };
+  };
+
+  const out: LaurelLeafSpec[] = [];
+  const sampleTs = [0.06, 0.19, 0.32, 0.45, 0.58, 0.71, 0.84, 0.96];
+
+  sampleTs.forEach((t, idx) => {
+    const pt = evalPt(t);
+    const tan = evalTan(t);
+    const baseDeg = (Math.atan2(tan.dx, -tan.dy) * 180) / Math.PI;
+    const outerSpread = idx === 0 ? -24 : -31;
+    const innerSpread = idx === 0 ? 32 : 27;
+    const baseScale = idx === 0 ? 0.88 : idx === sampleTs.length - 1 ? 0.86 : 0.96;
+
     out.push(
-      `<g transform="translate(${x},${y}) rotate(${outerAng}) scale(${s})"><path d="M0 0 C-3.2 -5 -2.6 -12.5 0 -16 C2.6 -12.5 3.2 -5 0 0 Z" fill="${palette.leafMain}"/></g>`,
-      `<g transform="translate(${x},${y}) rotate(${innerAng}) scale(${(s * 0.82).toFixed(2)})"><path d="M0 0 C-3 -4.6 -2.4 -11 0 -14.5 C2.4 -11 3 -4.6 0 0 Z" fill="${palette.leafLight}"/></g>`
+      {
+        x: Number(pt.x.toFixed(1)),
+        y: Number(pt.y.toFixed(1)),
+        ang: Number((baseDeg + outerSpread).toFixed(1)),
+        scale: Number(baseScale.toFixed(2)),
+      },
+      {
+        x: Number(pt.x.toFixed(1)),
+        y: Number(pt.y.toFixed(1)),
+        ang: Number((baseDeg + innerSpread).toFixed(1)),
+        scale: Number((baseScale * 0.92).toFixed(2)),
+      }
     );
   });
 
-  // Top tip pair
-  out.push(
-    `<g transform="translate(39,9) rotate(-8) scale(0.75)"><path d="M0 0 C-3 -4.5 -2.2 -10.5 0 -14 C2.2 -10.5 3 -4.5 0 0 Z" fill="${palette.leafLight}"/></g>`,
-    `<g transform="translate(81,9) rotate(8) scale(0.75)"><path d="M0 0 C-3 -4.5 -2.2 -10.5 0 -14 C2.2 -10.5 3 -4.5 0 0 Z" fill="${palette.leafLight}"/></g>`
-  );
+  // Single sharp top tip leaf flaring gently outward-up-left
+  out.push({ x: 24.5, y: 17.5, ang: -24, scale: 0.9 });
+  return out;
+}
 
-  return out.join('');
+const LAUREL_LEFT_BRANCH_LEAVES = computeLaurelLeftBranchLeaves();
+
+function buildLaurelLeafPaths(palette: LaurelPalette): string {
+  const fill = palette.leafMain;
+  const branchMarkup = LAUREL_LEFT_BRANCH_LEAVES.map(
+    (l) =>
+      `<g transform="translate(${l.x},${l.y}) rotate(${l.ang}) scale(${l.scale})"><path d="${LAUREL_LEAF_PATH}" fill="${fill}"/></g>`
+  ).join('');
+
+  return `
+    <g transform="translate(60,79) scale(0.95,1.04)"><path d="${LAUREL_LEAF_PATH}" fill="${fill}"/></g>
+    <g>${branchMarkup}</g>
+    <g transform="translate(120,0) scale(-1,1)">${branchMarkup}</g>
+  `;
 }
 
 export function buildLaurelWreathHtml(rank: number, rankKh: string, pdfOffsetPx = 0): string {
   const palette = getLaurelPaletteForRank(rank);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 84" width="114" height="80" style="display:block;">${buildLaurelLeafPaths(
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 88" width="116" height="84" style="display:block;">${buildLaurelLeafPaths(
     palette
   )}</svg>`;
-  return `<div style="position:relative;width:114px;height:80px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+  return `<div style="position:relative;width:116px;height:84px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
     ${svg}
-    <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-bottom:6px;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:31px;line-height:1;color:${palette.digit};transform:translateY(${pdfOffsetPx.toFixed(
-      1
-    )}px);">${escapeAttr(rankKh)}</span>
+    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-bottom:12px;pointer-events:none;">
+      <span style="position:relative;top:${pdfOffsetPx.toFixed(
+        1
+      )}px;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:38px;line-height:1;color:${palette.digit};display:inline-block;">${escapeAttr(
+        rankKh
+      )}</span>
+    </div>
   </div>`;
 }
 
@@ -240,74 +283,38 @@ export const HonorLaurelRankBadge: React.FC<{ rank: number; rankKh: string }> = 
   rankKh,
 }) => {
   const palette = getLaurelPaletteForRank(rank);
-  const leaves: Array<{ x: number; y: number; ang: number; s: number }> = [
-    { x: 47, y: 74, ang: -150, s: 0.9 },
-    { x: 35, y: 69, ang: -125, s: 1.0 },
-    { x: 24, y: 58, ang: -95, s: 1.05 },
-    { x: 18, y: 44, ang: -75, s: 1.05 },
-    { x: 20, y: 30, ang: -50, s: 1.0 },
-    { x: 28, y: 18, ang: -28, s: 0.92 },
-    { x: 38, y: 11, ang: -12, s: 0.8 },
-    { x: 73, y: 74, ang: 150, s: 0.9 },
-    { x: 85, y: 69, ang: 125, s: 1.0 },
-    { x: 96, y: 58, ang: 95, s: 1.05 },
-    { x: 102, y: 44, ang: 75, s: 1.05 },
-    { x: 100, y: 30, ang: 50, s: 1.0 },
-    { x: 92, y: 18, ang: 28, s: 0.92 },
-    { x: 82, y: 11, ang: 12, s: 0.8 },
-  ];
+  const fill = palette.leafMain;
 
   return (
-    <div className="relative w-[114px] h-[80px] flex items-center justify-center shrink-0">
-      <svg viewBox="0 0 120 84" className="w-[114px] h-[80px] block" aria-hidden="true">
-        <path
-          d="M58 76 Q25 69 20 39 Q18 22 33 10"
-          fill="none"
-          stroke={palette.stem}
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-        <path
-          d="M62 76 Q95 69 100 39 Q102 22 87 10"
-          fill="none"
-          stroke={palette.stem}
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-        {leaves.map((l, idx) => (
-          <React.Fragment key={idx}>
-            <g transform={`translate(${l.x},${l.y}) rotate(${l.ang - 22}) scale(${l.s})`}>
-              <path
-                d="M0 0 C-3.2 -5 -2.6 -12.5 0 -16 C2.6 -12.5 3.2 -5 0 0 Z"
-                fill={palette.leafMain}
-              />
-            </g>
-            <g
-              transform={`translate(${l.x},${l.y}) rotate(${l.ang + 24}) scale(${(l.s * 0.82).toFixed(2)})`}
-            >
-              <path
-                d="M0 0 C-3 -4.6 -2.4 -11 0 -14.5 C2.4 -11 3 -4.6 0 0 Z"
-                fill={palette.leafLight}
-              />
-            </g>
-          </React.Fragment>
-        ))}
-        <g transform="translate(39,9) rotate(-8) scale(0.75)">
-          <path
-            d="M0 0 C-3 -4.5 -2.2 -10.5 0 -14 C2.2 -10.5 3 -4.5 0 0 Z"
-            fill={palette.leafLight}
-          />
+    <div className="relative w-[116px] h-[84px] flex items-center justify-center shrink-0">
+      <svg viewBox="0 0 120 88" className="w-[116px] h-[84px] block" aria-hidden="true">
+        <g transform="translate(60,79) scale(0.95,1.04)">
+          <path d={LAUREL_LEAF_PATH} fill={fill} />
         </g>
-        <g transform="translate(81,9) rotate(8) scale(0.75)">
-          <path
-            d="M0 0 C-3 -4.5 -2.2 -10.5 0 -14 C2.2 -10.5 3 -4.5 0 0 Z"
-            fill={palette.leafLight}
-          />
+        <g>
+          {LAUREL_LEFT_BRANCH_LEAVES.map((l, idx) => (
+            <g
+              key={`l-${idx}`}
+              transform={`translate(${l.x},${l.y}) rotate(${l.ang}) scale(${l.scale})`}
+            >
+              <path d={LAUREL_LEAF_PATH} fill={fill} />
+            </g>
+          ))}
+        </g>
+        <g transform="translate(120,0) scale(-1,1)">
+          {LAUREL_LEFT_BRANCH_LEAVES.map((l, idx) => (
+            <g
+              key={`r-${idx}`}
+              transform={`translate(${l.x},${l.y}) rotate(${l.ang}) scale(${l.scale})`}
+            >
+              <path d={LAUREL_LEAF_PATH} fill={fill} />
+            </g>
+          ))}
         </g>
       </svg>
       <span
         style={{ color: palette.digit }}
-        className="absolute inset-0 flex items-center justify-center pb-1.5 font-['Moul','Hanuman',serif] font-normal text-[31px] leading-none"
+        className="absolute inset-0 flex items-center justify-center pb-3 font-['Moul','Hanuman',serif] font-normal text-[38px] leading-none"
       >
         {rankKh}
       </span>
@@ -315,117 +322,488 @@ export const HonorLaurelRankBadge: React.FC<{ rank: number; rankKh: string }> = 
   );
 };
 
-/**
- * Golden ornate side laurel sprigs and bottom flared golden ribbon wings wrapping
- * behind a rounded portrait frame (Templates 3 & 4).
- */
-function buildFrameWingSvgPaths(): string {
-  const leftLeaves = [
-    { x: 35, y: 112, ang: -102, s: 0.78 },
-    { x: 30, y: 98, ang: -82, s: 0.86 },
-    { x: 27, y: 84, ang: -64, s: 0.86 },
-    { x: 27, y: 70, ang: -48, s: 0.82 },
-    { x: 30, y: 56, ang: -32, s: 0.72 },
+export const GOLDEN_FRAME_SIDE_PAD = 38;
+export const GOLDEN_FRAME_BOTTOM_PAD = 14;
+
+type GoldenSvgPrimitive =
+  | {
+      kind: 'path';
+      d: string;
+      fill?: string;
+      stroke?: string;
+      strokeWidth?: number;
+      strokeLinecap?: 'round' | 'butt' | 'square';
+      opacity?: number;
+    }
+  | {
+      kind: 'rect';
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      fill: string;
+      opacity?: number;
+    };
+
+function goldenCubicPt(
+  p0: [number, number],
+  p1: [number, number],
+  p2: [number, number],
+  p3: [number, number],
+  t: number
+): [number, number] {
+  const u = 1 - t;
+  return [
+    u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+    u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1],
   ];
-  const rightLeaves = leftLeaves.map((l) => ({
-    x: 160 - l.x,
-    y: l.y,
-    ang: -l.ang,
-    s: l.s,
-  }));
+}
 
-  const leafMarkup = [...leftLeaves, ...rightLeaves]
-    .map(
-      (l) =>
-        `<g transform="translate(${l.x},${l.y}) rotate(${l.ang - 18}) scale(${l.s})"><path d="M0 0 C-3 -4.5 -2.4 -11 0 -14 C2.4 -11 3 -4.5 0 0 Z" fill="#c98b1e"/></g><g transform="translate(${l.x},${l.y}) rotate(${l.ang + 20}) scale(${(l.s * 0.8).toFixed(2)})"><path d="M0 0 C-2.6 -4 -2 -9.5 0 -12.5 C2 -9.5 2.6 -4 0 0 Z" fill="#eab308"/></g>`
-    )
-    .join('');
+function goldenCubicTan(
+  p0: [number, number],
+  p1: [number, number],
+  p2: [number, number],
+  p3: [number, number],
+  t: number
+): [number, number] {
+  const u = 1 - t;
+  return [
+    3 * u * u * (p1[0] - p0[0]) +
+      6 * u * t * (p2[0] - p1[0]) +
+      3 * t * t * (p3[0] - p2[0]),
+    3 * u * u * (p1[1] - p0[1]) +
+      6 * u * t * (p2[1] - p1[1]) +
+      3 * t * t * (p3[1] - p2[1]),
+  ];
+}
 
-  return `
-    <!-- Bottom flared golden ribbon banner wings -->
-    <path d="M40 107 L1 124 L15 112 L5 98 L40 104 Z" fill="#e59d29" opacity="0.92"/>
-    <path d="M40 108 L11 121 L18 113 L13 102 L40 106 Z" fill="#f5c04e" opacity="0.88"/>
-    <path d="M120 107 L159 124 L145 112 L155 98 L120 104 Z" fill="#e59d29" opacity="0.92"/>
-    <path d="M120 108 L149 121 L142 113 L147 102 L120 106 Z" fill="#f5c04e" opacity="0.88"/>
-    <path d="M26 112 Q80 128 134 112 L134 122 Q80 133 26 122 Z" fill="#d4841c"/>
-    <!-- Curved golden stems flanking the frame -->
-    <path d="M42 116 Q25 97 27 65 Q28 54 33 45" fill="none" stroke="#b97714" stroke-width="1.8" stroke-linecap="round"/>
-    <path d="M118 116 Q135 97 133 65 Q132 54 127 45" fill="none" stroke="#b97714" stroke-width="1.8" stroke-linecap="round"/>
-    ${leafMarkup}
-  `;
+function buildRotatedLeafPaths(
+  ox: number,
+  oy: number,
+  deg: number,
+  len: number,
+  halfW: number
+): { full: string; leftHalf: string; rightHalf: string } {
+  const rad = (deg * Math.PI) / 180;
+  const sin = Math.sin(rad);
+  const cos = Math.cos(rad);
+  const tx = (lx: number, ly: number) => (ox + lx * cos - ly * sin).toFixed(2);
+  const ty = (lx: number, ly: number) => (oy + lx * sin + ly * cos).toFixed(2);
+
+  const x0 = tx(0, 0);
+  const y0 = ty(0, 0);
+  const lc1x = tx(-halfW, -len * 0.28);
+  const lc1y = ty(-halfW, -len * 0.28);
+  const lc2x = tx(-halfW * 0.9, -len * 0.72);
+  const lc2y = ty(-halfW * 0.9, -len * 0.72);
+  const tipX = tx(0, -len);
+  const tipY = ty(0, -len);
+  const rc2x = tx(halfW * 0.9, -len * 0.72);
+  const rc2y = ty(halfW * 0.9, -len * 0.72);
+  const rc1x = tx(halfW, -len * 0.28);
+  const rc1y = ty(halfW, -len * 0.28);
+
+  return {
+    full: `M${x0} ${y0} C${lc1x} ${lc1y} ${lc2x} ${lc2y} ${tipX} ${tipY} C${rc2x} ${rc2y} ${rc1x} ${rc1y} ${x0} ${y0} Z`,
+    leftHalf: `M${x0} ${y0} C${lc1x} ${lc1y} ${lc2x} ${lc2y} ${tipX} ${tipY} L${x0} ${y0} Z`,
+    rightHalf: `M${x0} ${y0} C${rc1x} ${rc1y} ${rc2x} ${rc2y} ${tipX} ${tipY} L${x0} ${y0} Z`,
+  };
+}
+
+/**
+ * Generates exact pixel-space primitives for Template 3's golden frame ornament:
+ * flared swallowtail wings, lush double-row metallic laurel wreaths, sculpted
+ * copper-to-gold satin ribbon pedestal, and embossed diagonal olive sprigs.
+ * Uses zero <defs>/gradients and zero CSS transforms for pixel-exact html2canvas export.
+ */
+function buildGoldenFramePrimitives(
+  frameW: number,
+  frameH: number
+): { totalW: number; totalH: number; shapes: GoldenSvgPrimitive[] } {
+  const w = Math.max(48, Math.round(frameW));
+  const h = Math.max(60, Math.round(frameH));
+  const sidePad = GOLDEN_FRAME_SIDE_PAD;
+  const bottomPad = GOLDEN_FRAME_BOTTOM_PAD;
+  const totalW = w + sidePad * 2;
+  const totalH = h + bottomPad;
+
+  const leftX = sidePad;
+  const rightX = sidePad + w;
+  const cx = sidePad + w / 2;
+  const baseY = totalH;
+  const scaleH = Math.max(0.76, Math.min(1.24, h / 120));
+  const f = (n: number) => n.toFixed(2);
+  const mx = (x: number) => 2 * cx - x;
+
+  const shapes: GoldenSvgPrimitive[] = [];
+
+  // 1) Back flared swallowtail ribbon wings (left & right mirrors)
+  const addWing = (side: -1 | 1) => {
+    const px = (dx: number) => (side === -1 ? leftX - dx : rightX + dx);
+    // Deep amber base wing silhouette
+    shapes.push({
+      kind: 'path',
+      d: `M${f(px(3))} ${f(baseY - 26 * scaleH)} L${f(px(23))} ${f(
+        baseY - 37 * scaleH
+      )} L${f(px(18.5))} ${f(baseY - 19 * scaleH)} L${f(px(36.5))} ${f(
+        baseY - 8 * scaleH
+      )} L${f(px(21))} ${f(baseY)} L${f(px(2))} ${f(baseY)} Z`,
+      fill: '#e3801c',
+    });
+    // Upper sunlit satin wing plane
+    shapes.push({
+      kind: 'path',
+      d: `M${f(px(4))} ${f(baseY - 25 * scaleH)} L${f(px(22.2))} ${f(
+        baseY - 35.8 * scaleH
+      )} L${f(px(17.8))} ${f(baseY - 19.5 * scaleH)} L${f(px(4))} ${f(
+        baseY - 16 * scaleH
+      )} Z`,
+      fill: '#f5af3b',
+    });
+    // Crisp top-edge gold glint along upper tail
+    shapes.push({
+      kind: 'path',
+      d: `M${f(px(10))} ${f(baseY - 29 * scaleH)} L${f(px(22.2))} ${f(
+        baseY - 35.8 * scaleH
+      )} L${f(px(19.5))} ${f(baseY - 25.5 * scaleH)} L${f(px(9))} ${f(
+        baseY - 24 * scaleH
+      )} Z`,
+      fill: '#fbd778',
+      opacity: 0.72,
+    });
+    // Lower tail sunlit facet
+    shapes.push({
+      kind: 'path',
+      d: `M${f(px(18.5))} ${f(baseY - 19 * scaleH)} L${f(px(35.2))} ${f(
+        baseY - 8.2 * scaleH
+      )} L${f(px(19.5))} ${f(baseY - 7 * scaleH)} Z`,
+      fill: '#f4a938',
+      opacity: 0.85,
+    });
+    // Shaded fold behind the sculpted shoulder
+    shapes.push({
+      kind: 'path',
+      d: `M${f(px(15))} ${f(baseY - 18 * scaleH)} L${f(px(21))} ${f(
+        baseY
+      )} L${f(px(4))} ${f(baseY)} Z`,
+      fill: '#b8540f',
+      opacity: 0.65,
+    });
+  };
+  addWing(-1);
+  addWing(1);
+
+  // 2) Lush double-row golden laurel wreaths hugging lower ~62% of both frame edges
+  const lp0: [number, number] = [leftX - 3.5, baseY - 28 * scaleH];
+  const lp1: [number, number] = [leftX - 15.5, h * 0.7];
+  const lp2: [number, number] = [leftX - 11.5, h * 0.46];
+  const lp3: [number, number] = [leftX - 1.2, h * 0.34];
+
+  // Subtle curved golden stems
+  shapes.push({
+    kind: 'path',
+    d: `M${f(lp0[0])} ${f(lp0[1])} C${f(lp1[0])} ${f(lp1[1])} ${f(lp2[0])} ${f(
+      lp2[1]
+    )} ${f(lp3[0])} ${f(lp3[1])}`,
+    fill: 'none',
+    stroke: '#a9670f',
+    strokeWidth: 1.35,
+    strokeLinecap: 'round',
+  });
+  shapes.push({
+    kind: 'path',
+    d: `M${f(mx(lp0[0]))} ${f(lp0[1])} C${f(mx(lp1[0]))} ${f(lp1[1])} ${f(
+      mx(lp2[0])
+    )} ${f(lp2[1])} ${f(mx(lp3[0]))} ${f(lp3[1])}`,
+    fill: 'none',
+    stroke: '#a9670f',
+    strokeWidth: 1.35,
+    strokeLinecap: 'round',
+  });
+
+  const pairCount = 9;
+  for (let i = 0; i < pairCount; i++) {
+    const t = 0.08 + (i / (pairCount - 1)) * 0.82;
+    const [sx, sy] = goldenCubicPt(lp0, lp1, lp2, lp3, t);
+    const [dx, dy] = goldenCubicTan(lp0, lp1, lp2, lp3, t);
+    const tanDeg = (Math.atan2(dx, -dy) * 180) / Math.PI;
+    const envelope = Math.sin(t * Math.PI * 0.82 + 0.35);
+    const leafLen = (8.8 + envelope * 4.2) * scaleH;
+    const leafHalfW = (2.15 + envelope * 0.85) * scaleH;
+
+    // Left outer leaf (angled outward-upward)
+    const lOut = buildRotatedLeafPaths(sx, sy, tanDeg - 29, leafLen, leafHalfW);
+    shapes.push({ kind: 'path', d: lOut.leftHalf, fill: '#9f5e0a' });
+    shapes.push({ kind: 'path', d: lOut.rightHalf, fill: '#e8b336' });
+
+    // Left inner leaf (angled inward-upward kissing the photo frame edge)
+    const lIn = buildRotatedLeafPaths(
+      sx + 0.6,
+      sy - 0.5,
+      tanDeg + 23,
+      leafLen * 0.94,
+      leafHalfW * 0.92
+    );
+    shapes.push({ kind: 'path', d: lIn.leftHalf, fill: '#c68218' });
+    shapes.push({ kind: 'path', d: lIn.rightHalf, fill: '#f8d86b' });
+
+    // Right mirrored outer leaf
+    const rsx = mx(sx);
+    const rOut = buildRotatedLeafPaths(rsx, sy, -tanDeg + 29, leafLen, leafHalfW);
+    shapes.push({ kind: 'path', d: rOut.rightHalf, fill: '#9f5e0a' });
+    shapes.push({ kind: 'path', d: rOut.leftHalf, fill: '#e8b336' });
+
+    // Right mirrored inner leaf
+    const rIn = buildRotatedLeafPaths(
+      rsx - 0.6,
+      sy - 0.5,
+      -tanDeg - 23,
+      leafLen * 0.94,
+      leafHalfW * 0.92
+    );
+    shapes.push({ kind: 'path', d: rIn.rightHalf, fill: '#c68218' });
+    shapes.push({ kind: 'path', d: rIn.leftHalf, fill: '#f8d86b' });
+  }
+
+  // Terminal slender top leaves on both laurel tips
+  const [txL, tyL] = goldenCubicPt(lp0, lp1, lp2, lp3, 0.96);
+  const [tdx, tdy] = goldenCubicTan(lp0, lp1, lp2, lp3, 0.96);
+  const tipDeg = (Math.atan2(tdx, -tdy) * 180) / Math.PI;
+  const tipLen = 9.2 * scaleH;
+  const tipHalfW = 2.0 * scaleH;
+  const lt = buildRotatedLeafPaths(txL, tyL, tipDeg - 4, tipLen, tipHalfW);
+  shapes.push({ kind: 'path', d: lt.leftHalf, fill: '#b36f12' });
+  shapes.push({ kind: 'path', d: lt.rightHalf, fill: '#f8d668' });
+  const rt = buildRotatedLeafPaths(mx(txL), tyL, -tipDeg + 4, tipLen, tipHalfW);
+  shapes.push({ kind: 'path', d: rt.rightHalf, fill: '#b36f12' });
+  shapes.push({ kind: 'path', d: rt.leftHalf, fill: '#f8d668' });
+
+  // 3) Sculpted copper-to-gold satin ribbon pedestal resting flush on baseY
+  const shoulderTopY = baseY - 31 * scaleH;
+  const ribbonBridgeY = baseY - 19 * scaleH;
+
+  // Full pedestal outer copper silhouette
+  shapes.push({
+    kind: 'path',
+    d: `M${f(leftX - 23)} ${f(baseY)} C${f(leftX - 18)} ${f(
+      baseY - 7 * scaleH
+    )} ${f(leftX - 14.5)} ${f(baseY - 28.5 * scaleH)} ${f(leftX - 5)} ${f(
+      shoulderTopY
+    )} C${f(leftX - 0.5)} ${f(shoulderTopY - 1.5 * scaleH)} ${f(
+      leftX + 1.5
+    )} ${f(shoulderTopY + 3 * scaleH)} ${f(leftX + 2)} ${f(ribbonBridgeY)} L${f(
+      rightX - 2
+    )} ${f(ribbonBridgeY)} C${f(rightX - 1.5)} ${f(
+      shoulderTopY + 3 * scaleH
+    )} ${f(rightX + 0.5)} ${f(shoulderTopY - 1.5 * scaleH)} ${f(rightX + 5)} ${f(
+      shoulderTopY
+    )} C${f(rightX + 14.5)} ${f(baseY - 28.5 * scaleH)} ${f(rightX + 18)} ${f(
+      baseY - 7 * scaleH
+    )} ${f(rightX + 23)} ${f(baseY)} Z`,
+    fill: '#b5500e',
+  });
+
+  // Layered shoulder satin highlights (left & right mirrors)
+  const addShoulderSheen = (side: -1 | 1) => {
+    const px = (dx: number) => (side === -1 ? leftX - dx : rightX + dx);
+    // Warm mid-copper inner fold
+    shapes.push({
+      kind: 'path',
+      d: `M${f(px(19.5))} ${f(baseY)} C${f(px(15.2))} ${f(
+        baseY - 8 * scaleH
+      )} ${f(px(12.2))} ${f(baseY - 26.8 * scaleH)} ${f(px(4.2))} ${f(
+        shoulderTopY + 1.4 * scaleH
+      )} C${f(px(0.8))} ${f(shoulderTopY + 0.2 * scaleH)} ${f(px(-1))} ${f(
+        shoulderTopY + 4.5 * scaleH
+      )} ${f(px(-2))} ${f(baseY)} Z`,
+      fill: '#cc6816',
+    });
+    // Softer amber ridge beside the photo corner
+    shapes.push({
+      kind: 'path',
+      d: `M${f(px(14))} ${f(baseY)} C${f(px(10.8))} ${f(
+        baseY - 10 * scaleH
+      )} ${f(px(8.5))} ${f(baseY - 25 * scaleH)} ${f(px(3.2))} ${f(
+        shoulderTopY + 3.2 * scaleH
+      )} C${f(px(0.6))} ${f(shoulderTopY + 2 * scaleH)} ${f(px(-2))} ${f(
+        shoulderTopY + 6 * scaleH
+      )} ${f(px(-3))} ${f(baseY)} Z`,
+      fill: '#df801f',
+    });
+    // Crisp sunlit gold bevel rim along upper shoulder curve
+    shapes.push({
+      kind: 'path',
+      d: `M${f(px(18.5))} ${f(baseY - 4 * scaleH)} C${f(px(14.5))} ${f(
+        baseY - 12 * scaleH
+      )} ${f(px(12.2))} ${f(baseY - 27.6 * scaleH)} ${f(px(4.8))} ${f(
+        shoulderTopY + 0.8 * scaleH
+      )} C${f(px(1.5))} ${f(shoulderTopY - 0.5 * scaleH)} ${f(px(0))} ${f(
+        shoulderTopY + 1.8 * scaleH
+      )} ${f(px(-0.8))} ${f(shoulderTopY + 5 * scaleH)}`,
+      fill: 'none',
+      stroke: '#f8cd62',
+      strokeWidth: 1.25,
+      strokeLinecap: 'round',
+      opacity: 0.72,
+    });
+  };
+  addShoulderSheen(-1);
+  addShoulderSheen(1);
+
+  // Seamless satin horizontal gradient under the photo frame (flat overlapping strips, zero <defs>)
+  const bandColors = [
+    '#bc5711',
+    '#c96516',
+    '#d6751b',
+    '#e38823',
+    '#ee9c2e',
+    '#f4ad3b',
+    '#f8c14d',
+    '#fbe07d',
+    '#f8c14d',
+    '#f4ad3b',
+    '#ee9c2e',
+    '#e38823',
+    '#d6751b',
+    '#c96516',
+    '#bc5711',
+  ];
+  const bandLeft = leftX - 2;
+  const bandTotalW = w + 4;
+  const stripW = bandTotalW / bandColors.length;
+  const bandTop = Math.max(0, h - 4);
+  const bandH = baseY - bandTop;
+  bandColors.forEach((color, i) => {
+    shapes.push({
+      kind: 'rect',
+      x: Number((bandLeft + i * stripW - 0.4).toFixed(2)),
+      y: bandTop,
+      width: Number((stripW + 0.8).toFixed(2)),
+      height: bandH,
+      fill: color,
+    });
+  });
+
+  // Soft contact shadow directly under the photo frame's bottom edge
+  shapes.push({
+    kind: 'rect',
+    x: leftX + 6,
+    y: h - 0.5,
+    width: Math.max(10, w - 12),
+    height: 3.2,
+    fill: '#8c3c09',
+    opacity: 0.24,
+  });
+
+  // 4) Embossed tiny golden olive sprigs stamped on left & right sloped ribbon shoulders
+  const addShoulderSprig = (side: -1 | 1) => {
+    const px = (dx: number) => (side === -1 ? leftX - dx : rightX + dx);
+    const sp0: [number, number] = [px(1.5), baseY - 2.2];
+    const sp1: [number, number] = [px(6.5), baseY - 7.5 * scaleH];
+    const sp2: [number, number] = [px(11.5), baseY - 13.5 * scaleH];
+    const sp3: [number, number] = [px(15.2), baseY - 20.5 * scaleH];
+
+    shapes.push({
+      kind: 'path',
+      d: `M${f(sp0[0])} ${f(sp0[1])} C${f(sp1[0])} ${f(sp1[1])} ${f(sp2[0])} ${f(
+        sp2[1]
+      )} ${f(sp3[0])} ${f(sp3[1])}`,
+      fill: 'none',
+      stroke: '#f7cf62',
+      strokeWidth: 0.85,
+      strokeLinecap: 'round',
+      opacity: 0.9,
+    });
+
+    const sprigCount = 4;
+    for (let i = 0; i < sprigCount; i++) {
+      const t = 0.14 + (i / (sprigCount - 1)) * 0.68;
+      const [sx, sy] = goldenCubicPt(sp0, sp1, sp2, sp3, t);
+      const [dx, dy] = goldenCubicTan(sp0, sp1, sp2, sp3, t);
+      const deg = (Math.atan2(dx, -dy) * 180) / Math.PI;
+      const len = (4.6 - i * 0.38) * scaleH;
+      const hw = (1.28 - i * 0.08) * scaleH;
+      const l1 = buildRotatedLeafPaths(sx, sy, deg - 36, len, hw);
+      const l2 = buildRotatedLeafPaths(sx, sy, deg + 36, len * 0.92, hw * 0.92);
+      shapes.push({ kind: 'path', d: l1.full, fill: '#f9d872', opacity: 0.95 });
+      shapes.push({ kind: 'path', d: l2.full, fill: '#eeb538', opacity: 0.95 });
+    }
+    const [tipX, tipY] = goldenCubicPt(sp0, sp1, sp2, sp3, 0.94);
+    const [tdx, tdy] = goldenCubicTan(sp0, sp1, sp2, sp3, 0.94);
+    const tDeg = (Math.atan2(tdx, -tdy) * 180) / Math.PI;
+    const tipLeaf = buildRotatedLeafPaths(tipX, tipY, tDeg, 4.0 * scaleH, 1.08 * scaleH);
+    shapes.push({ kind: 'path', d: tipLeaf.full, fill: '#fbe084', opacity: 0.95 });
+  };
+  addShoulderSprig(-1);
+  addShoulderSprig(1);
+
+  return { totalW, totalH, shapes };
+}
+
+function serializeGoldenPrimitive(shape: GoldenSvgPrimitive): string {
+  if (shape.kind === 'rect') {
+    const op = shape.opacity !== undefined ? ` opacity="${shape.opacity}"` : '';
+    return `<rect x="${shape.x}" y="${shape.y}" width="${shape.width}" height="${shape.height}" fill="${shape.fill}"${op}/>`;
+  }
+  const attrs: string[] = [`d="${shape.d}"`];
+  attrs.push(`fill="${shape.fill ?? 'none'}"`);
+  if (shape.stroke) attrs.push(`stroke="${shape.stroke}"`);
+  if (shape.strokeWidth !== undefined) attrs.push(`stroke-width="${shape.strokeWidth}"`);
+  if (shape.strokeLinecap) attrs.push(`stroke-linecap="${shape.strokeLinecap}"`);
+  if (shape.opacity !== undefined) attrs.push(`opacity="${shape.opacity}"`);
+  return `<path ${attrs.join(' ')}/>`;
 }
 
 export function buildGoldenFrameBackdropSvgString(frameW: number, frameH: number): string {
-  const totalW = Math.round(frameW + 64);
-  const totalH = Math.round(frameH + 14);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 134" width="${totalW}" height="${totalH}" preserveAspectRatio="none" style="position:absolute;left:50%;top:2px;transform:translateX(-50%);pointer-events:none;z-index:0;display:block;">${buildFrameWingSvgPaths()}</svg>`;
+  const { totalW, totalH, shapes } = buildGoldenFramePrimitives(frameW, frameH);
+  const body = shapes.map(serializeGoldenPrimitive).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}" style="position:absolute;left:0;top:0;width:${totalW}px;height:${totalH}px;pointer-events:none;z-index:0;display:block;">${body}</svg>`;
 }
 
 export const GoldenFrameBackdropSvg: React.FC<{ frameW: number; frameH: number }> = ({
   frameW,
   frameH,
 }) => {
-  const totalW = Math.round(frameW + 64);
-  const totalH = Math.round(frameH + 14);
-  const leftLeaves = [
-    { x: 35, y: 112, ang: -102, s: 0.78 },
-    { x: 30, y: 98, ang: -82, s: 0.86 },
-    { x: 27, y: 84, ang: -64, s: 0.86 },
-    { x: 27, y: 70, ang: -48, s: 0.82 },
-    { x: 30, y: 56, ang: -32, s: 0.72 },
-  ];
-  const rightLeaves = leftLeaves.map((l) => ({
-    x: 160 - l.x,
-    y: l.y,
-    ang: -l.ang,
-    s: l.s,
-  }));
+  const { totalW, totalH, shapes } = buildGoldenFramePrimitives(frameW, frameH);
 
   return (
     <svg
-      viewBox="0 0 160 134"
-      preserveAspectRatio="none"
-      style={{ width: `${totalW}px`, height: `${totalH}px` }}
-      className="absolute left-1/2 top-[2px] -translate-x-1/2 pointer-events-none z-0 block"
+      viewBox={`0 0 ${totalW} ${totalH}`}
+      width={totalW}
+      height={totalH}
+      style={{
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        width: `${totalW}px`,
+        height: `${totalH}px`,
+      }}
+      className="pointer-events-none z-0 block"
       aria-hidden="true"
     >
-      <path d="M40 107 L1 124 L15 112 L5 98 L40 104 Z" fill="#e59d29" opacity="0.92" />
-      <path d="M40 108 L11 121 L18 113 L13 102 L40 106 Z" fill="#f5c04e" opacity="0.88" />
-      <path d="M120 107 L159 124 L145 112 L155 98 L120 104 Z" fill="#e59d29" opacity="0.92" />
-      <path d="M120 108 L149 121 L142 113 L147 102 L120 106 Z" fill="#f5c04e" opacity="0.88" />
-      <path d="M26 112 Q80 128 134 112 L134 122 Q80 133 26 122 Z" fill="#d4841c" />
-      <path
-        d="M42 116 Q25 97 27 65 Q28 54 33 45"
-        fill="none"
-        stroke="#b97714"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-      <path
-        d="M118 116 Q135 97 133 65 Q132 54 127 45"
-        fill="none"
-        stroke="#b97714"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-      {[...leftLeaves, ...rightLeaves].map((l, idx) => (
-        <React.Fragment key={idx}>
-          <g transform={`translate(${l.x},${l.y}) rotate(${l.ang - 18}) scale(${l.s})`}>
-            <path
-              d="M0 0 C-3 -4.5 -2.4 -11 0 -14 C2.4 -11 3 -4.5 0 0 Z"
-              fill="#c98b1e"
-            />
-          </g>
-          <g
-            transform={`translate(${l.x},${l.y}) rotate(${l.ang + 20}) scale(${(l.s * 0.8).toFixed(2)})`}
-          >
-            <path
-              d="M0 0 C-2.6 -4 -2 -9.5 0 -12.5 C2 -9.5 2.6 -4 0 0 Z"
-              fill="#eab308"
-            />
-          </g>
-        </React.Fragment>
-      ))}
+      {shapes.map((shape, idx) =>
+        shape.kind === 'rect' ? (
+          <rect
+            key={idx}
+            x={shape.x}
+            y={shape.y}
+            width={shape.width}
+            height={shape.height}
+            fill={shape.fill}
+            opacity={shape.opacity}
+          />
+        ) : (
+          <path
+            key={idx}
+            d={shape.d}
+            fill={shape.fill ?? 'none'}
+            stroke={shape.stroke}
+            strokeWidth={shape.strokeWidth}
+            strokeLinecap={shape.strokeLinecap}
+            opacity={shape.opacity}
+          />
+        )
+      )}
     </svg>
   );
 };

@@ -1492,7 +1492,9 @@ async function renderHtmlToPdfWithPages(
         node.style.fontSize = `${nextSize}px`;
         if (node.getAttribute('data-pdf-aligned') === '1') {
           const isMoul = /moul|muol/i.test(ncs.fontFamily || '');
-          node.style.top = `${-(nextSize * (isMoul ? 0.34 : 0.42)).toFixed(2)}px`;
+          const customFactor = parseFloat(node.getAttribute('data-pdf-offset-factor') || '');
+          const factor = Number.isFinite(customFactor) ? customFactor : isMoul ? 0.34 : 0.42;
+          node.style.top = `${-(nextSize * factor).toFixed(2)}px`;
         }
       }
     });

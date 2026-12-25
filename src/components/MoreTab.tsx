@@ -42,6 +42,8 @@ import { AttendanceReportView } from './AttendanceReportView';
 import { StudyTrackingBookView } from './StudyTrackingBookView';
 import { MottoDivider, getMottoDividerHtml } from './MottoDivider';
 import {
+  GOLDEN_FRAME_BOTTOM_PAD,
+  GOLDEN_FRAME_SIDE_PAD,
   GoldenFrameBackdropSvg,
   HONOR_TEMPLATE_OPTIONS,
   HonorGradeMedalSvg,
@@ -1320,7 +1322,8 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     const isKbachTpl = tpl === 'kbach_purple_rank';
     const hasLotusWatermark = isLaurelTpl || isGoldenTpl;
     const nameFontPx = honorDocConfig.nameFontSize;
-    const moulPdfOffsetPx = -(nameFontPx * 0.34);
+    const moulPdfOffsetFactor = 0.56;
+    const moulPdfOffsetPx = -(nameFontPx * moulPdfOffsetFactor);
     const photoW = honorDocConfig.photoWidth;
     const photoH = honorPhotoHeight;
     const photoGap = honorDocConfig.photoNameGapPx;
@@ -1353,7 +1356,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       const rankKh = toKhmerDigits(row.rank);
 
       if (isLaurelTpl) {
-        const wreathHtml = buildLaurelWreathHtml(slotIndex + 1, rankKh, -4);
+        const wreathHtml = buildLaurelWreathHtml(slotIndex + 1, rankKh, -13);
         const gradeMedalSvg = buildHonorGradeMedalSvgString(row.grade, 'blue');
         return `
           <div style="display:flex;flex-direction:column;align-items:center;${slotWrapperStyle}">
@@ -1362,7 +1365,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             </div>
             <div style="width:100%;height:42px;border-radius:9999px;border:2px solid #b86f18;background:linear-gradient(180deg,#fff7d6 0%,#fde68a 52%,#f5be4f 100%);box-shadow:0 3px 6px rgba(180,106,24,0.22);display:flex;align-items:center;position:relative;box-sizing:border-box;overflow:visible;">
               <div style="flex:1;min-width:0;height:100%;padding:0 16px 0 58px;display:flex;align-items:center;justify-content:center;text-align:center;overflow:visible;">
-                <span data-pdf-aligned="1" data-pdf-autofit="1" style="position:relative;top:${moulPdfOffsetPx.toFixed(
+                <span data-pdf-aligned="1" data-pdf-offset-factor="${moulPdfOffsetFactor}" data-pdf-autofit="1" style="position:relative;top:${moulPdfOffsetPx.toFixed(
                   2
                 )}px;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${nameFontPx}px;line-height:1.9;color:#9b5a04;white-space:nowrap;overflow:visible;">${escapeHtml(
           row.student.name
@@ -1377,6 +1380,8 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       if (isKbachTpl) {
         const bannerW = isKbachTpl ? Math.max(300, nameBoxW + 22) : nameBoxW;
         const kbachSvg = buildKbachBannerFrameSvgString(bannerW, 92);
+        const kbachFontPx = nameFontPx + 1.5;
+        const kbachOffsetPx = -(kbachFontPx * moulPdfOffsetFactor);
         return `
           <div style="display:flex;flex-direction:column;align-items:center;${slotWrapperStyle}">
             <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:46px;line-height:1.15;color:#0e2c6b;margin-bottom:4px;text-align:center;">${escapeHtml(
@@ -1384,12 +1389,12 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             )}</div>
             <div style="position:relative;width:100%;height:92px;display:flex;align-items:center;justify-content:center;">
               ${kbachSvg}
-              <div style="position:relative;z-index:1;width:100%;padding:4px 40px 0 40px;display:flex;align-items:center;justify-content:center;text-align:center;overflow:visible;">
-                <span data-pdf-aligned="1" data-pdf-autofit="1" style="position:relative;top:${moulPdfOffsetPx.toFixed(
+              <div style="position:relative;z-index:1;width:100%;padding:2px 40px 0 40px;display:flex;align-items:center;justify-content:center;text-align:center;overflow:visible;">
+                <span data-pdf-aligned="1" data-pdf-offset-factor="${moulPdfOffsetFactor}" data-pdf-autofit="1" style="position:relative;top:${kbachOffsetPx.toFixed(
                   2
-                )}px;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${(
-          nameFontPx + 1.5
-        ).toFixed(1)}px;line-height:1.85;color:#2c0f1d;white-space:nowrap;overflow:visible;">${escapeHtml(
+                )}px;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${kbachFontPx.toFixed(
+          1
+        )}px;line-height:1.85;color:#2c0f1d;white-space:nowrap;overflow:visible;">${escapeHtml(
           row.student.name
         )}</span>
               </div>
@@ -1404,11 +1409,17 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         const backdropSvg = buildGoldenFrameBackdropSvgString(photoW, photoH);
         const padStyle = isMedalLeft ? 'padding:0 16px 0 56px;' : 'padding:0 56px 0 16px;';
         const medalPosStyle = isMedalLeft ? 'left:-14px;' : 'right:-14px;';
+        const totalFrameW = Math.round(photoW) + GOLDEN_FRAME_SIDE_PAD * 2;
+        const totalFrameH = Math.round(photoH) + GOLDEN_FRAME_BOTTOM_PAD;
         return `
           <div style="display:flex;flex-direction:column;align-items:center;${slotWrapperStyle}">
-            <div style="position:relative;width:${photoW + 64}px;height:${photoH + 14}px;display:flex;justify-content:center;align-items:flex-start;margin-bottom:-2px;">
+            <div style="position:relative;width:${totalFrameW}px;height:${totalFrameH}px;margin-bottom:-1px;flex-shrink:0;">
               ${backdropSvg}
-              <div style="position:relative;z-index:1;width:${photoW}px;height:${photoH}px;border-radius:11px;border:2.5px solid #b46a18;box-shadow:inset 0 0 0 1.5px #eab308;background:#ffffff;overflow:hidden;display:flex;align-items:center;justify-content:center;">
+              <div style="position:absolute;left:${GOLDEN_FRAME_SIDE_PAD}px;top:0;z-index:1;width:${Math.round(
+                photoW
+              )}px;height:${Math.round(
+                photoH
+              )}px;border-radius:13px;border:2.5px solid #c67c19;box-shadow:inset 0 0 0 1px #f8d264;background:#ffffff;overflow:hidden;box-sizing:border-box;display:flex;align-items:center;justify-content:center;">
                 ${
                   photoUrl
                     ? `<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(
@@ -1420,7 +1431,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             </div>
             <div style="position:relative;z-index:2;width:100%;height:42px;border-radius:9999px;border:3px solid #f09c56;background:#ffffff;box-shadow:0 2px 6px rgba(217,119,6,0.16);display:flex;align-items:center;box-sizing:border-box;overflow:visible;">
               <div style="flex:1;min-width:0;height:100%;${padStyle}display:flex;align-items:center;justify-content:center;text-align:center;overflow:visible;">
-                <span data-pdf-aligned="1" data-pdf-autofit="1" style="position:relative;top:${moulPdfOffsetPx.toFixed(
+                <span data-pdf-aligned="1" data-pdf-offset-factor="${moulPdfOffsetFactor}" data-pdf-autofit="1" style="position:relative;top:${moulPdfOffsetPx.toFixed(
                   2
                 )}px;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${nameFontPx}px;line-height:1.9;color:#8f4408;white-space:nowrap;overflow:visible;">${escapeHtml(
           row.student.name
@@ -1444,7 +1455,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
       const namePill = `<div style="flex:1;min-width:0;height:100%;padding:${
         isLeft ? '0 58px 0 10px' : '0 10px 0 58px'
-      };display:flex;align-items:center;justify-content:center;text-align:center;overflow:visible;"><span data-pdf-aligned="1" data-pdf-autofit="1" style="position:relative;top:${moulPdfOffsetPx.toFixed(
+      };display:flex;align-items:center;justify-content:center;text-align:center;overflow:visible;"><span data-pdf-aligned="1" data-pdf-offset-factor="${moulPdfOffsetFactor}" data-pdf-autofit="1" style="position:relative;top:${moulPdfOffsetPx.toFixed(
         2
       )}px;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${nameFontPx}px;line-height:1.9;color:#173673;white-space:nowrap;overflow:visible;">${escapeHtml(
         row.student.name
@@ -1531,10 +1542,10 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           </div>
 
           <div style="text-align:center;margin:2px 0 18px 0;">
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:21px;color:#173673;line-height:1.5;">${escapeHtml(
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:24.5px;color:#173673;line-height:1.5;">${escapeHtml(
               titleText
             )}</div>
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:13px;color:#173673;margin-top:3px;">ឆ្នាំសិក្សា ${escapeHtml(
+            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:15.5px;color:#173673;margin-top:4px;">ឆ្នាំសិក្សា ${escapeHtml(
               resolvedHonorAcademicYear
             )}</div>
           </div>
@@ -1894,26 +1905,28 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
     if (tpl === 'golden_frame_top') {
       const isMedalLeft = orientation === 'center';
+      const roundedPhotoW = Math.round(honorDocConfig.photoWidth);
+      const roundedPhotoH = Math.round(honorPhotoHeight);
       return (
         <div style={slotWidthStyle} className={`flex flex-col items-center ${slotWidthClass}`}>
           <div
             style={{
-              width: `${honorDocConfig.photoWidth + 64}px`,
-              height: `${honorPhotoHeight + 14}px`,
+              width: `${roundedPhotoW + GOLDEN_FRAME_SIDE_PAD * 2}px`,
+              height: `${roundedPhotoH + GOLDEN_FRAME_BOTTOM_PAD}px`,
             }}
-            className="relative flex justify-center items-start -mb-[2px]"
+            className="relative shrink-0 -mb-[1px]"
           >
-            <GoldenFrameBackdropSvg
-              frameW={honorDocConfig.photoWidth}
-              frameH={honorPhotoHeight}
-            />
+            <GoldenFrameBackdropSvg frameW={roundedPhotoW} frameH={roundedPhotoH} />
             <div
               style={{
-                width: `${honorDocConfig.photoWidth}px`,
-                height: `${honorPhotoHeight}px`,
-                boxShadow: 'inset 0 0 0 1.5px #eab308',
+                position: 'absolute',
+                left: `${GOLDEN_FRAME_SIDE_PAD}px`,
+                top: 0,
+                width: `${roundedPhotoW}px`,
+                height: `${roundedPhotoH}px`,
+                boxShadow: 'inset 0 0 0 1px #f8d264',
               }}
-              className="relative z-10 rounded-[11px] border-[2.5px] border-[#b46a18] bg-white overflow-hidden flex items-center justify-center"
+              className="z-10 rounded-[13px] border-[2.5px] border-[#c67c19] bg-white overflow-hidden box-border flex items-center justify-center"
             >
               {photoUrl ? (
                 <img
@@ -4263,10 +4276,10 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
       {/* Main Title */}
       <div className="text-center my-3">
-        <h3 className="font-['Moul','Hanuman',serif] font-normal text-[21px] text-[#173673] leading-snug">
+        <h3 className="font-['Moul','Hanuman',serif] font-normal text-[24.5px] text-[#173673] leading-snug">
           {resolvedHonorTitle}
         </h3>
-        <div className="font-['Moul','Hanuman',serif] font-normal text-[13px] text-[#173673] mt-1">
+        <div className="font-['Moul','Hanuman',serif] font-normal text-[15.5px] text-[#173673] mt-1.5">
           ឆ្នាំសិក្សា {resolvedHonorAcademicYear}
         </div>
       </div>
