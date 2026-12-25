@@ -40,6 +40,11 @@ import {
 } from '../utils/khmerCalendar';
 import { MottoDivider, getMottoDividerHtml } from './MottoDivider';
 import {
+  TeacherSignatureSlot,
+  buildTeacherSignaturePdfGapHtml,
+} from './TeacherSignatureSlot';
+import { useUserProfileContext } from '../contexts/UserProfileContext';
+import {
   CambodiaHoliday,
   fetchCambodiaHolidays,
   getHolidaysInMonth,
@@ -99,6 +104,7 @@ interface AttendanceDocConfig {
   customTeacherName: string;
   teacherNameGapPx: number;
   teacherNameOffsetX: number;
+  teacherSigned: boolean;
 }
 
 const STORAGE_KEY_PREFIX = 'khmer_classbook_attendance_report_cfg_v1_';
@@ -207,6 +213,7 @@ function getDefaultDocConfig(reportType: AttendanceReportType): AttendanceDocCon
     customTeacherName: '',
     teacherNameGapPx: 44,
     teacherNameOffsetX: 0,
+    teacherSigned: false,
   };
 }
 
@@ -264,6 +271,10 @@ function normalizeAttendanceDocConfig(
     customTeacherName: str(parsed.customTeacherName, defaults.customTeacherName),
     teacherNameGapPx: num(parsed.teacherNameGapPx, defaults.teacherNameGapPx, 10, 110),
     teacherNameOffsetX: num(parsed.teacherNameOffsetX, defaults.teacherNameOffsetX, -120, 120),
+    teacherSigned:
+      typeof parsed.teacherSigned === 'boolean'
+        ? parsed.teacherSigned
+        : defaults.teacherSigned,
   };
 }
 
@@ -348,6 +359,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
   teacherDisplayName,
   userId,
 }) => {
+  const { profile: teacherProfile } = useUserProfileContext();
   const isPortrait = reportType === 'monthly-extract';
   const initialAtt = getAttendanceMonthYear(settings);
   const [selectedMonth, setSelectedMonth] = useState<number>(initialAtt.month || 12);
@@ -783,9 +795,14 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
           <div style="font-size:${footerFontPx}px;line-height:1.7;">${escapeHtml(resolvedLunarDate)}</div>
           <div style="font-size:${footerFontPx}px;line-height:1.7;margin-top:2px;">${escapeHtml(resolvedSolarDate)}</div>
           <div style="${moulStyle}font-size:${Math.max(9.5, footerFontPx - 0.5)}px;line-height:1.7;margin-top:4px;">${escapeHtml(resolvedTeacherTitle)}</div>
+          ${buildTeacherSignaturePdfGapHtml(
+            docConfig.teacherSigned,
+            teacherProfile?.signatureDataUrl,
+            docConfig.teacherNameGapPx
+          )}
           ${
             resolvedSignTeacherName
-              ? `<div style="font-weight:700;font-size:${footerFontPx + 0.5}px;line-height:1.85;margin-top:${docConfig.teacherNameGapPx}px;position:relative;left:${docConfig.teacherNameOffsetX}px;padding-bottom:10px;">${escapeHtml(resolvedSignTeacherName)}</div>`
+              ? `<div style="font-weight:700;font-size:${footerFontPx + 0.5}px;line-height:1.85;position:relative;left:${docConfig.teacherNameOffsetX}px;padding-bottom:10px;">${escapeHtml(resolvedSignTeacherName)}</div>`
               : ''
           }
         </div>
@@ -1555,11 +1572,15 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
         >
           {resolvedTeacherTitle}
         </div>
+        <TeacherSignatureSlot
+          signed={docConfig.teacherSigned}
+          onToggleSigned={(next) => updateDocConfig('teacherSigned', next)}
+          gapHeightPx={docConfig.teacherNameGapPx}
+        />
         {resolvedSignTeacherName && (
           <div
             style={{
               fontSize: `${footerFontPx + 0.5}px`,
-              marginTop: `${docConfig.teacherNameGapPx}px`,
               position: 'relative',
               left: `${docConfig.teacherNameOffsetX}px`,
             }}

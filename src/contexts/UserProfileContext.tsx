@@ -4,11 +4,15 @@ import type { UserProfileData } from '../services/userProfile';
 interface UserProfileContextValue {
   profile: UserProfileData | null;
   openProfileEditor: () => void;
+  openSignatureOverview: () => void;
+  openSignaturePad: (onSaved?: (dataUrl: string) => void) => void;
 }
 
 const UserProfileContext = createContext<UserProfileContextValue>({
   profile: null,
   openProfileEditor: () => {},
+  openSignatureOverview: () => {},
+  openSignaturePad: () => {},
 });
 
 export const UserProfileProvider: React.FC<{

@@ -43,6 +43,11 @@ import {
 import { PdfMarginsMm, renderCustomHtmlPdfPreview } from '../services/pdfExport';
 import { MottoDivider, getMottoDividerHtml } from './MottoDivider';
 import {
+  TeacherSignatureSlot,
+  buildTeacherSignaturePdfGapHtml,
+} from './TeacherSignatureSlot';
+import { useUserProfileContext } from '../contexts/UserProfileContext';
+import {
   isIosDevice,
   isIosThirdPartyBrowser,
   shareFileViaNativeSheet,
@@ -94,6 +99,7 @@ interface ScoreSheetDocConfig {
   directorNameOffsetX: number;
   teacherNameGapPx: number;
   teacherNameOffsetX: number;
+  teacherSigned: boolean;
   footerFontSize: number;
 }
 
@@ -129,6 +135,7 @@ const DEFAULT_CONFIG: ScoreSheetDocConfig = {
   directorNameOffsetX: 0,
   teacherNameGapPx: 40,
   teacherNameOffsetX: 0,
+  teacherSigned: false,
   footerFontSize: 12,
 };
 
@@ -208,6 +215,10 @@ function normalizeScoreSheetConfig(
       100,
       DEFAULT_CONFIG.teacherNameOffsetX
     ),
+    teacherSigned:
+      typeof parsed.teacherSigned === 'boolean'
+        ? parsed.teacherSigned
+        : DEFAULT_CONFIG.teacherSigned,
     footerFontSize: clampNum(parsed.footerFontSize, 10, 15, DEFAULT_CONFIG.footerFontSize),
   };
 }
@@ -417,6 +428,7 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
   teacherDisplayName,
   userId,
 }) => {
+  const { profile: teacherProfile } = useUserProfileContext();
   const defaultMonthly = getMonthlyScoresMonthYear(settings);
   const [periodType, setPeriodType] = useState<ScoreSheetPeriodType>('monthly');
   const [selectedMonth, setSelectedMonth] = useState<number>(defaultMonthly.month);
@@ -1087,9 +1099,14 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
             <div style="font-size:${docConfig.footerFontSize}px;line-height:1.65;">${escapeHtml(resolvedLunarDate)}</div>
             <div style="font-size:${docConfig.footerFontSize}px;line-height:1.65;margin-top:2px;">${escapeHtml(resolvedSolarDate)}</div>
             <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${Math.max(10, docConfig.footerFontSize - 0.5)}px;line-height:1.65;margin-top:4px;">${escapeHtml(resolvedTeacherTitle)}</div>
+            ${buildTeacherSignaturePdfGapHtml(
+              docConfig.teacherSigned,
+              teacherProfile?.signatureDataUrl,
+              docConfig.teacherNameGapPx
+            )}
             ${
               resolvedSignTeacherName
-                ? `<div style="font-weight:700;font-size:${docConfig.footerFontSize + 1}px;line-height:1.85;margin-top:${docConfig.teacherNameGapPx}px;position:relative;left:${docConfig.teacherNameOffsetX}px;padding-bottom:8px;">${escapeHtml(resolvedSignTeacherName)}</div>`
+                ? `<div style="font-weight:700;font-size:${docConfig.footerFontSize + 1}px;line-height:1.85;position:relative;left:${docConfig.teacherNameOffsetX}px;padding-bottom:8px;">${escapeHtml(resolvedSignTeacherName)}</div>`
                 : ''
             }
           </div>
@@ -2209,11 +2226,15 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
           >
             {resolvedTeacherTitle}
           </div>
+          <TeacherSignatureSlot
+            signed={docConfig.teacherSigned}
+            onToggleSigned={(next) => updateDocConfig('teacherSigned', next)}
+            gapHeightPx={docConfig.teacherNameGapPx}
+          />
           {resolvedSignTeacherName && (
             <div
               style={{
                 fontSize: `${docConfig.footerFontSize + 1}px`,
-                marginTop: `${docConfig.teacherNameGapPx}px`,
                 position: 'relative',
                 left: `${docConfig.teacherNameOffsetX}px`,
               }}

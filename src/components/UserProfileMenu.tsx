@@ -8,6 +8,7 @@ import {
   Loader2,
   LogOut,
   Mail,
+  PenLine,
   School,
 } from 'lucide-react';
 import { useUserProfileContext } from '../contexts/UserProfileContext';
@@ -92,7 +93,7 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
   onRefreshVerification,
   onResendVerification,
 }) => {
-  const { profile } = useUserProfileContext();
+  const { profile, openSignatureOverview } = useUserProfileContext();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -256,6 +257,19 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
                 <span>ព័ត៌មានគណនី</span>
               </button>
             )}
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                openSignatureOverview();
+              }}
+              className="w-full min-h-[42px] px-3 rounded-xl text-xs font-semibold text-violet-800 dark:text-violet-200 bg-violet-50/75 dark:bg-violet-950/40 hover:bg-violet-100/80 dark:hover:bg-violet-900/60 flex items-center gap-2.5 transition-colors text-left cursor-pointer"
+            >
+              <PenLine className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
+              <span>ហត្ថលេខាគ្រូ</span>
+            </button>
 
             {onOpenSchoolInfo && (
               <button

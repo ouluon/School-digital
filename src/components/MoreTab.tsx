@@ -42,6 +42,11 @@ import { AttendanceReportView } from './AttendanceReportView';
 import { StudyTrackingBookView } from './StudyTrackingBookView';
 import { MottoDivider, getMottoDividerHtml } from './MottoDivider';
 import {
+  TeacherSignatureSlot,
+  buildTeacherSignaturePdfGapHtml,
+} from './TeacherSignatureSlot';
+import { useUserProfileContext } from '../contexts/UserProfileContext';
+import {
   GOLDEN_FRAME_BOTTOM_PAD,
   GOLDEN_FRAME_SIDE_PAD,
   GoldenFrameBackdropSvg,
@@ -147,6 +152,7 @@ interface RankingDocConfig {
   directorNameOffsetX: number;
   teacherNameGapPx: number;
   teacherNameOffsetX: number;
+  teacherSigned: boolean;
   footerFontSize: number;
 }
 
@@ -179,6 +185,7 @@ const DEFAULT_RANKING_DOC_CONFIG: RankingDocConfig = {
   directorNameOffsetX: 0,
   teacherNameGapPx: 42,
   teacherNameOffsetX: 0,
+  teacherSigned: false,
   footerFontSize: 14.5,
 };
 
@@ -273,6 +280,10 @@ function normalizeRankingDocConfig(parsed: Partial<RankingDocConfig>): RankingDo
       100,
       DEFAULT_RANKING_DOC_CONFIG.teacherNameOffsetX
     ),
+    teacherSigned:
+      typeof parsed.teacherSigned === 'boolean'
+        ? parsed.teacherSigned
+        : DEFAULT_RANKING_DOC_CONFIG.teacherSigned,
     footerFontSize: clampNumber(
       parsed.footerFontSize,
       12,
@@ -321,6 +332,7 @@ interface HonorDocConfig {
   customTeacherName: string;
   teacherNameGapPx: number;
   teacherNameOffsetX: number;
+  teacherSigned: boolean;
   footerFontSize: number;
 }
 
@@ -354,6 +366,7 @@ const DEFAULT_HONOR_DOC_CONFIG: HonorDocConfig = {
   customTeacherName: '',
   teacherNameGapPx: 42,
   teacherNameOffsetX: 0,
+  teacherSigned: false,
   footerFontSize: 12,
 };
 
@@ -432,6 +445,10 @@ function normalizeHonorDocConfig(parsed: Partial<HonorDocConfig>): HonorDocConfi
       100,
       DEFAULT_HONOR_DOC_CONFIG.teacherNameOffsetX
     ),
+    teacherSigned:
+      typeof parsed.teacherSigned === 'boolean'
+        ? parsed.teacherSigned
+        : DEFAULT_HONOR_DOC_CONFIG.teacherSigned,
     footerFontSize: clampNumber(
       parsed.footerFontSize,
       9.5,
@@ -710,6 +727,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   teacherDisplayName,
   userId = null,
 }) => {
+  const { profile: teacherProfile } = useUserProfileContext();
   const defaultMonthlyPeriod = getMonthlyScoresMonthYear(settings);
   const [periodType, setPeriodType] = useState<ReportPeriodType>('monthly');
   const [selectedMonth, setSelectedMonth] = useState<number>(defaultMonthlyPeriod.month);
@@ -1301,9 +1319,14 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${rankingSignHeaderFontPx}px;line-height:1.65;margin-top:6px;">${escapeHtml(
               resolvedTeacherTitle
             )}</div>
+            ${buildTeacherSignaturePdfGapHtml(
+              docConfig.teacherSigned,
+              teacherProfile?.signatureDataUrl,
+              docConfig.teacherNameGapPx
+            )}
             ${
               resolvedSignTeacherName
-                ? `<div style="font-weight:700;font-size:${rankingSummaryFontPx}px;line-height:1.85;margin-top:${docConfig.teacherNameGapPx}px;position:relative;left:${docConfig.teacherNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
+                ? `<div style="font-weight:700;font-size:${rankingSummaryFontPx}px;line-height:1.85;position:relative;left:${docConfig.teacherNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
                     resolvedSignTeacherName
                   )}</div>`
                 : ''
@@ -1588,9 +1611,14 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${footerFs}px;line-height:1.65;margin-top:4px;">${escapeHtml(
                 resolvedHonorTeacherTitle
               )}</div>
+              ${buildTeacherSignaturePdfGapHtml(
+                honorDocConfig.teacherSigned,
+                teacherProfile?.signatureDataUrl,
+                honorDocConfig.teacherNameGapPx
+              )}
               ${
                 resolvedHonorTeacherName
-                  ? `<div style="font-weight:700;font-size:${footerFs + 1}px;line-height:1.85;margin-top:${honorDocConfig.teacherNameGapPx}px;position:relative;left:${honorDocConfig.teacherNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
+                  ? `<div style="font-weight:700;font-size:${footerFs + 1}px;line-height:1.85;position:relative;left:${honorDocConfig.teacherNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
                       resolvedHonorTeacherName
                     )}</div>`
                   : ''
@@ -3535,11 +3563,15 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           >
             {resolvedTeacherTitle}
           </div>
+          <TeacherSignatureSlot
+            signed={docConfig.teacherSigned}
+            onToggleSigned={(next) => updateDocConfig('teacherSigned', next)}
+            gapHeightPx={docConfig.teacherNameGapPx}
+          />
           {resolvedSignTeacherName && (
             <div
               style={{
                 fontSize: `${rankingSummaryFontPx}px`,
-                marginTop: `${docConfig.teacherNameGapPx}px`,
                 position: 'relative',
                 left: `${docConfig.teacherNameOffsetX}px`,
               }}
@@ -4364,11 +4396,15 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           >
             {resolvedHonorTeacherTitle}
           </div>
+          <TeacherSignatureSlot
+            signed={honorDocConfig.teacherSigned}
+            onToggleSigned={(next) => updateHonorDocConfig('teacherSigned', next)}
+            gapHeightPx={honorDocConfig.teacherNameGapPx}
+          />
           {resolvedHonorTeacherName && (
             <div
               style={{
                 fontSize: `${honorDocConfig.footerFontSize + 1}px`,
-                marginTop: `${honorDocConfig.teacherNameGapPx}px`,
                 position: 'relative',
                 left: `${honorDocConfig.teacherNameOffsetX}px`,
               }}
@@ -4409,12 +4445,8 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
       {/* Unified Period & PDF Toolbar Card (Ranking Table & Honor Roll) */}
       <div className="surface-card rounded-2xl p-3.5 sm:p-4">
-        <div className="flex items-center justify-between gap-2 mb-2.5">
-          {isHonorView ? (
-            <span className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 leading-snug truncate">
-              តារាងកិត្តិយស
-            </span>
-          ) : (
+        <div className={`flex items-center gap-2 mb-2.5 ${isHonorView ? 'justify-end' : 'justify-between'}`}>
+          {!isHonorView && (
             <label
               htmlFor="report-period-select"
               className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 leading-snug"

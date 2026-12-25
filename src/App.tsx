@@ -134,6 +134,10 @@ import { PrincipalDashboard } from './components/PrincipalDashboard';
 import { AccountProfileModal } from './components/AccountProfileModal';
 import { AccountSheetsModal } from './components/AccountSheetsModal';
 import { SchoolClassInfoModal } from './components/SchoolClassInfoModal';
+import {
+  TeacherSignatureOverviewModal,
+  TeacherSignaturePadModal,
+} from './components/TeacherSignatureModal';
 import { NotificationBell } from './components/NotificationBell';
 import { UserProfileMenu } from './components/UserProfileMenu';
 import { WorkspaceRoleDropdown } from './components/WorkspaceRoleDropdown';
@@ -621,6 +625,9 @@ export default function App() {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isSchoolInfoModalOpen, setIsSchoolInfoModalOpen] = useState(false);
   const [isAccountSheetsModalOpen, setIsAccountSheetsModalOpen] = useState(false);
+  const [isSignatureOverviewOpen, setIsSignatureOverviewOpen] = useState(false);
+  const [isSignaturePadOpen, setIsSignaturePadOpen] = useState(false);
+  const signatureSavedCallbackRef = useRef<((dataUrl: string) => void) | null>(null);
   const [authRefreshTick, setAuthRefreshTick] = useState(0);
   const [hasToken, setHasToken] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
@@ -2087,6 +2094,10 @@ export default function App() {
 
     const stampedProfile: UserProfileData = {
       ...nextProfile,
+      signatureDataUrl:
+        nextProfile.signatureDataUrl !== undefined
+          ? nextProfile.signatureDataUrl
+          : userProfile?.signatureDataUrl || '',
       updatedAtMs: Date.now(),
     };
 
@@ -2124,6 +2135,74 @@ export default function App() {
       });
     }
   };
+
+  const handleOpenSignatureOverview = useCallback(() => {
+    setIsSignatureOverviewOpen(true);
+  }, []);
+
+  const handleOpenSignaturePad = useCallback((onSaved?: (dataUrl: string) => void) => {
+    signatureSavedCallbackRef.current = onSaved || null;
+    setIsSignaturePadOpen(true);
+  }, []);
+
+  const handleSaveTeacherSignature = useCallback(
+    async (dataUrl: string) => {
+      if (!user?.uid) return;
+      const baseProfile: UserProfileData = userProfile || {
+        displayName:
+          user.displayName || settings.teacherName || user.email?.split('@')[0] || 'គ្រូបន្ទុកថ្នាក់',
+        schoolName: settings.schoolName || '',
+      };
+      const nextProfile: UserProfileData = {
+        ...baseProfile,
+        signatureDataUrl: dataUrl,
+        updatedAtMs: Date.now(),
+      };
+      saveLocalUserProfile(user.uid, nextProfile);
+      setUserProfile(nextProfile);
+
+      if (user.emailVerified) {
+        await saveUserProfileToCloud(user.uid, nextProfile);
+      }
+
+      setBannerMsg({
+        type: 'success',
+        text: dataUrl
+          ? 'បានរក្សាទុកហត្ថលេខាគ្រូរួចរាល់។'
+          : 'បានលុបហត្ថលេខាគ្រូរួចរាល់។',
+      });
+
+      const cb = signatureSavedCallbackRef.current;
+      signatureSavedCallbackRef.current = null;
+      if (cb && dataUrl) cb(dataUrl);
+    },
+    [user, userProfile, settings.teacherName, settings.schoolName]
+  );
+
+  const signatureModalsNode = (
+    <>
+      <TeacherSignatureOverviewModal
+        open={isSignatureOverviewOpen}
+        signatureDataUrl={userProfile?.signatureDataUrl}
+        onClose={() => setIsSignatureOverviewOpen(false)}
+        onOpenPad={() => {
+          signatureSavedCallbackRef.current = null;
+          setIsSignaturePadOpen(true);
+        }}
+        onRemoveSignature={async () => {
+          await handleSaveTeacherSignature('');
+        }}
+      />
+      <TeacherSignaturePadModal
+        open={isSignaturePadOpen}
+        onClose={() => {
+          signatureSavedCallbackRef.current = null;
+          setIsSignaturePadOpen(false);
+        }}
+        onSaveSignature={handleSaveTeacherSignature}
+      />
+    </>
+  );
 
   // Counts across all entered months and semesters for confirmation modal
   const countsSummary = useMemo(() => {
@@ -3553,6 +3632,8 @@ export default function App() {
         value={{
           profile: userProfile,
           openProfileEditor: () => setIsProfileModalOpen(true),
+          openSignatureOverview: handleOpenSignatureOverview,
+          openSignaturePad: handleOpenSignaturePad,
         }}
       >
         <PrincipalDashboard
@@ -3625,6 +3706,7 @@ export default function App() {
 
         {topToastNode}
         {signOutConfirmNode}
+        {signatureModalsNode}
         <OfflineIndicator />
       </UserProfileProvider>
     );
@@ -3637,6 +3719,8 @@ export default function App() {
         value={{
           profile: userProfile,
           openProfileEditor: () => setIsProfileModalOpen(true),
+          openSignatureOverview: handleOpenSignatureOverview,
+          openSignaturePad: handleOpenSignaturePad,
         }}
       >
         <AdminDashboard
@@ -3707,6 +3791,7 @@ export default function App() {
 
         {topToastNode}
         {signOutConfirmNode}
+        {signatureModalsNode}
         <OfflineIndicator />
       </UserProfileProvider>
     );
@@ -3717,6 +3802,8 @@ export default function App() {
       value={{
         profile: userProfile,
         openProfileEditor: () => setIsProfileModalOpen(true),
+        openSignatureOverview: handleOpenSignatureOverview,
+        openSignaturePad: handleOpenSignaturePad,
       }}
     >
     <div className="min-h-screen w-full max-w-full overflow-x-clip text-slate-900 dark:text-slate-100 pb-24 lg:pb-0 flex flex-col">
@@ -4698,6 +4785,9 @@ export default function App() {
 
       {/* Sign-Out Confirmation Modal */}
       {signOutConfirmNode}
+
+      {/* Teacher Signature Modals */}
+      {signatureModalsNode}
 
       {/* Non-blocking Recording / Auto-Save Toast Notification */}
       <RecordToast

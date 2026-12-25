@@ -43,6 +43,10 @@ import {
   getShortSchoolLocationName,
   toKhmerDigits,
 } from '../utils/khmerCalendar';
+import {
+  TeacherSignatureSlot,
+  buildTeacherSignaturePdfGapHtml,
+} from './TeacherSignatureSlot';
 import { MottoDivider, getMottoDividerHtml } from './MottoDivider';
 import { useCloudDocConfigSync } from '../hooks/useCloudDocConfigSync';
 import { useUserProfileContext } from '../contexts/UserProfileContext';
@@ -78,6 +82,7 @@ interface StudyTrackingDocConfig {
   customTeacherName: string;
   teacherNameGapPx: number;
   teacherNameOffsetX: number;
+  teacherSigned: boolean;
   parentFeedbackTitle: string;
   remarkLabel: string;
   remarkMode: 'auto' | 'blank';
@@ -125,6 +130,7 @@ const DEFAULT_STUDY_TRACKING_CONFIG: StudyTrackingDocConfig = {
   customTeacherName: '',
   teacherNameGapPx: 38,
   teacherNameOffsetX: 0,
+  teacherSigned: false,
   parentFeedbackTitle: 'មតិរបស់មាតាបិតាឬអាណាព្យាបាល',
   remarkLabel: 'មូលវិចារគ្រូបន្ទុកថ្នាក់',
   remarkMode: 'auto',
@@ -193,6 +199,10 @@ function normalizeStudyTrackingDocConfig(
       80,
       DEFAULT_STUDY_TRACKING_CONFIG.teacherNameOffsetX
     ),
+    teacherSigned:
+      typeof parsed.teacherSigned === 'boolean'
+        ? parsed.teacherSigned
+        : DEFAULT_STUDY_TRACKING_CONFIG.teacherSigned,
     parentFeedbackTitle: str(
       parsed.parentFeedbackTitle,
       DEFAULT_STUDY_TRACKING_CONFIG.parentFeedbackTitle
@@ -1004,7 +1014,13 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                 <div style="font-size:10.5px;line-height:1.4;">${escapeHtml(resolvedLunarDate)}</div>
                 <div style="font-size:10.5px;line-height:1.4;">${escapeHtml(resolvedSolarDate)}</div>
                 <div style="${moulStyle}font-size:11px;line-height:1.55;">${escapeHtml(docConfig.teacherTitle)}</div>
-                <div style="height:${Math.max(10, docConfig.teacherNameGapPx - 15)}px;"></div>
+                ${buildTeacherSignaturePdfGapHtml(
+                  docConfig.teacherSigned,
+                  profile?.signatureDataUrl,
+                  Math.max(10, docConfig.teacherNameGapPx - 15),
+                  Math.max(34, Math.min(46, docConfig.teacherNameGapPx + 8)),
+                  { maxImgWidthPx: 148, offsetTopPx: 5 }
+                )}
                 ${
                   resolvedTeacherName
                     ? `<div style="${bodyStyle}font-size:11.5px;font-weight:700;transform:translateX(${docConfig.teacherNameOffsetX}px);">${escapeHtml(resolvedTeacherName)}</div>`
@@ -1551,7 +1567,15 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                   <div className="font-['Moul','Hanuman',serif] font-normal text-[11px] leading-[1.55]">
                     {docConfig.teacherTitle}
                   </div>
-                  <div style={{ height: `${Math.max(10, docConfig.teacherNameGapPx - 15)}px` }} />
+                  <TeacherSignatureSlot
+                    signed={docConfig.teacherSigned}
+                    onToggleSigned={(next) => updateDocConfig('teacherSigned', next)}
+                    gapHeightPx={Math.max(10, docConfig.teacherNameGapPx - 15)}
+                    maxImgHeightPx={Math.max(34, Math.min(46, docConfig.teacherNameGapPx + 8))}
+                    maxImgWidthPx={148}
+                    offsetTopPx={4}
+                    compact
+                  />
                   {resolvedTeacherName && (
                     <div
                       style={{

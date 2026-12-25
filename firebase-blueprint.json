@@ -188,6 +188,12 @@
           "description": "Client-compressed profile avatar data URL or HTTPS image URL.",
           "maxLength": 120000
         },
+        "signatureDataUrl": {
+          "type": "string",
+          "description": "Client-compressed transparent PNG teacher signature data URL.",
+          "maxLength": 120000,
+          "pattern": "^data:image/png;base64,[A-Za-z0-9+/=]+$"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

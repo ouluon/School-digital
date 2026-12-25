@@ -223,6 +223,7 @@ service cloud.firestore {
           'address',
           'bio',
           'photoDataUrl',
+          'signatureDataUrl',
           'createdAt',
           'updatedAt'
         ]) &&
@@ -248,6 +249,14 @@ service cloud.firestore {
             data.photoDataUrl == '' ||
             data.photoDataUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$') ||
             data.photoDataUrl.matches('^https://.*$')
+          )
+        )) &&
+        (!('signatureDataUrl' in data) || (
+          data.signatureDataUrl is string &&
+          data.signatureDataUrl.size() <= 120000 &&
+          (
+            data.signatureDataUrl == '' ||
+            data.signatureDataUrl.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$')
           )
         )) &&
         data.createdAt is timestamp &&
@@ -970,6 +979,7 @@ service cloud.firestore {
             'address',
             'bio',
             'photoDataUrl',
+            'signatureDataUrl',
             'updatedAt'
           ]);
 
