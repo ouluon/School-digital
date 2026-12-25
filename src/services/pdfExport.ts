@@ -963,6 +963,19 @@ function clampPdfMarginMm(val: number | undefined, fallback = 7): number {
   return Math.max(2, Math.min(30, val));
 }
 
+// Empirical vertical baseline compensation for html2canvas 1.4.1 so Khmer glyphs
+// (Hanuman / Moul) sit vertically centered inside table cells instead of hugging
+// the bottom border. Non-Khmer fonts (e.g. Arial A-F headers) need a smaller lift.
+const KHMER_PDF_OFFSET_FACTOR = 0.58;
+const MOUL_PDF_OFFSET_FACTOR = 0.56;
+const LATIN_PDF_OFFSET_FACTOR = 0.34;
+
+function getPdfTextOffsetFactor(fontFamily: string): number {
+  if (/moul|muol/i.test(fontFamily)) return MOUL_PDF_OFFSET_FACTOR;
+  if (/hanuman|khmer/i.test(fontFamily)) return KHMER_PDF_OFFSET_FACTOR;
+  return LATIN_PDF_OFFSET_FACTOR;
+}
+
 async function renderHtmlToPdfWithPages(
   html: string,
   widthPx: number,
@@ -1287,7 +1300,7 @@ async function renderHtmlToPdfWithPages(
     distNodes.forEach((distEl) => {
       const cs = win ? win.getComputedStyle(distEl) : null;
       const fontSize = cs ? parseFloat(cs.fontSize) || 11 : 11;
-      const offsetPx = -(fontSize * 0.42);
+      const offsetPx = -(fontSize * KHMER_PDF_OFFSET_FACTOR);
 
       const labelInner = distEl.querySelector<HTMLElement>('[data-pdf-dist-label-inner="1"]');
       const rowsInner = distEl.querySelector<HTMLElement>('[data-pdf-dist-rows-inner="1"]');
@@ -1431,7 +1444,7 @@ async function renderHtmlToPdfWithPages(
 
       // Match html2canvas's Hanuman glyph baseline offset so barY and "=" sit level with "ភាគរយអវត្តមាន"
       canvas.style.position = 'relative';
-      canvas.style.top = `${(fontSize * 0.42).toFixed(2)}px`;
+      canvas.style.top = `${(fontSize * KHMER_PDF_OFFSET_FACTOR).toFixed(2)}px`;
 
       el.innerHTML = '';
       el.style.display = 'inline-flex';
@@ -1457,11 +1470,12 @@ async function renderHtmlToPdfWithPages(
       const cs = win ? win.getComputedStyle(cell) : null;
       const fontSize = cs ? parseFloat(cs.fontSize) || 11 : 11;
       const fontFamily = cs?.fontFamily || '';
-      const isMoul = /moul|muol/i.test(fontFamily);
-      const offsetPx = -(fontSize * (isMoul ? 0.34 : 0.42));
+      const offsetFactor = getPdfTextOffsetFactor(fontFamily);
+      const offsetPx = -(fontSize * offsetFactor);
 
       const wrapper = iframeDoc.createElement('div');
       wrapper.setAttribute('data-pdf-aligned', '1');
+      wrapper.setAttribute('data-pdf-offset-factor', String(offsetFactor));
       wrapper.style.position = 'relative';
       wrapper.style.top = `${offsetPx.toFixed(2)}px`;
       wrapper.style.lineHeight = 'inherit';
@@ -1491,9 +1505,10 @@ async function renderHtmlToPdfWithPages(
         const nextSize = Math.max(10, Number(((curSize * availW) / neededW).toFixed(2)));
         node.style.fontSize = `${nextSize}px`;
         if (node.getAttribute('data-pdf-aligned') === '1') {
-          const isMoul = /moul|muol/i.test(ncs.fontFamily || '');
           const customFactor = parseFloat(node.getAttribute('data-pdf-offset-factor') || '');
-          const factor = Number.isFinite(customFactor) ? customFactor : isMoul ? 0.34 : 0.42;
+          const factor = Number.isFinite(customFactor)
+            ? customFactor
+            : getPdfTextOffsetFactor(ncs.fontFamily || '');
           node.style.top = `${-(nextSize * factor).toFixed(2)}px`;
         }
       }
@@ -1839,11 +1854,12 @@ export async function renderCustomHtmlPagesPdfPreview(params: {
       const cs = win ? win.getComputedStyle(cell) : null;
       const fontSize = cs ? parseFloat(cs.fontSize) || 10.5 : 10.5;
       const fontFamily = cs?.fontFamily || '';
-      const isMoul = /moul|muol/i.test(fontFamily);
-      const offsetPx = -(fontSize * (isMoul ? 0.34 : 0.4));
+      const offsetFactor = getPdfTextOffsetFactor(fontFamily);
+      const offsetPx = -(fontSize * offsetFactor);
 
       const wrapper = iframeDoc.createElement('div');
       wrapper.setAttribute('data-pdf-aligned', '1');
+      wrapper.setAttribute('data-pdf-offset-factor', String(offsetFactor));
       wrapper.style.position = 'relative';
       wrapper.style.top = `${offsetPx.toFixed(2)}px`;
       wrapper.style.lineHeight = 'inherit';
