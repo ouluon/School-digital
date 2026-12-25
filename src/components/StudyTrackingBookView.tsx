@@ -899,7 +899,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
       ? `<div style="text-align:center;min-width:170px;">
           <div style="${moulStyle}font-size:11px;line-height:1.65;">${escapeHtml(docConfig.directorLine1)}</div>
           <div style="${moulStyle}font-size:11px;line-height:1.65;">${escapeHtml(docConfig.directorTitle)}</div>
-          <div style="height:${docConfig.directorNameGapPx}px;"></div>
+          <div style="height:${Math.max(10, docConfig.directorNameGapPx - 15)}px;"></div>
           ${
             docConfig.directorName.trim()
               ? `<div style="${bodyStyle}font-size:11.5px;font-weight:700;transform:translateX(${docConfig.directorNameOffsetX}px);">${escapeHtml(docConfig.directorName.trim())}</div>`
@@ -993,7 +993,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
               <span style="font-size:11px;">អវត្តមាន៖&nbsp;&nbsp;មានច្បាប់&nbsp;&nbsp;<strong style="font-size:11px;">${pad2Khmer(stats.excused)}</strong>&nbsp;&nbsp;ដង&nbsp;&nbsp;&nbsp;&nbsp;ឥតច្បាប់&nbsp;&nbsp;<strong style="font-size:11px;">${pad2Khmer(stats.unexcused)}</strong>&nbsp;&nbsp;ដង</span>
             </div>
 
-            <div style="display:flex;align-items:baseline;gap:6px;padding:0 4px;font-size:11px;line-height:1.4;${bodyStyle}">
+            <div style="display:flex;align-items:baseline;gap:6px;padding:0 4px;margin-top:8px;margin-bottom:7px;font-size:11px;line-height:1.4;${bodyStyle}">
               <span style="white-space:nowrap;font-size:11px;">${escapeHtml(resolvedRemarkLabel)} ៖</span>
               <span style="flex:1;min-width:0;font-size:11px;">${remarkLineHtml}</span>
             </div>
@@ -1004,7 +1004,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                 <div style="font-size:10.5px;line-height:1.4;">${escapeHtml(resolvedLunarDate)}</div>
                 <div style="font-size:10.5px;line-height:1.4;">${escapeHtml(resolvedSolarDate)}</div>
                 <div style="${moulStyle}font-size:11px;line-height:1.55;">${escapeHtml(docConfig.teacherTitle)}</div>
-                <div style="height:${docConfig.teacherNameGapPx}px;"></div>
+                <div style="height:${Math.max(10, docConfig.teacherNameGapPx - 15)}px;"></div>
                 ${
                   resolvedTeacherName
                     ? `<div style="${bodyStyle}font-size:11.5px;font-weight:700;transform:translateX(${docConfig.teacherNameOffsetX}px);">${escapeHtml(resolvedTeacherName)}</div>`
@@ -1509,7 +1509,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                 ឥតច្បាប់&nbsp;&nbsp;<strong>{pad2Khmer(stats.unexcused)}</strong>&nbsp;&nbsp;ដង
               </div>
 
-              <div className="flex items-baseline gap-1.5 px-1">
+              <div className="flex items-baseline gap-1.5 px-1 mt-2 mb-[7px]">
                 <span className="whitespace-nowrap">{resolvedRemarkLabel} ៖</span>
                 {docConfig.remarkMode === 'blank' ? (
                   <span className="flex-1 min-w-0 border-b border-dotted border-slate-700">&nbsp;</span>
@@ -1522,14 +1522,14 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
 
               <div className="flex items-start justify-between gap-2 px-2 pt-0.5">
                 {docConfig.showDirectorBlock ? (
-                  <div className="text-center min-w-[170px] pt-2.5">
+                  <div className="text-center min-w-[170px] pt-1">
                     <div className="font-['Moul','Hanuman',serif] font-normal text-[11px] leading-snug">
                       {docConfig.directorLine1}
                     </div>
                     <div className="font-['Moul','Hanuman',serif] font-normal text-[11px] leading-snug">
                       {docConfig.directorTitle}
                     </div>
-                    <div style={{ height: `${docConfig.directorNameGapPx}px` }} />
+                    <div style={{ height: `${Math.max(10, docConfig.directorNameGapPx - 15)}px` }} />
                     {docConfig.directorName.trim() && (
                       <div
                         style={{
@@ -1551,7 +1551,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                   <div className="font-['Moul','Hanuman',serif] font-normal text-[11px] leading-[1.55]">
                     {docConfig.teacherTitle}
                   </div>
-                  <div style={{ height: `${docConfig.teacherNameGapPx}px` }} />
+                  <div style={{ height: `${Math.max(10, docConfig.teacherNameGapPx - 15)}px` }} />
                   {resolvedTeacherName && (
                     <div
                       style={{
