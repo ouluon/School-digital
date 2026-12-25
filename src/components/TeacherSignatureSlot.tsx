@@ -9,13 +9,17 @@ interface TeacherSignatureSlotProps {
   gapHeightPx: number;
   maxImgHeightPx?: number;
   maxImgWidthPx?: number;
-  offsetTopPx?: number;
+  padTopPx?: number;
   compact?: boolean;
 }
 
 /**
  * Interactive signature slot displayed strictly inside the live report preview
  * right below "គ្រូបន្ទុកថ្នាក់" and above the teacher's name.
+ *
+ * The outer spacer height strictly equals gapHeightPx so adjusting the teacher
+ * name spacing slider moves the name freely up/down without changing the
+ * signature size or top clearance below "គ្រូបន្ទុកថ្នាក់".
  * Never rendered into PDF exports (PDF uses buildTeacherSignaturePdfGapHtml).
  */
 export const TeacherSignatureSlot: React.FC<TeacherSignatureSlotProps> = ({
@@ -24,7 +28,7 @@ export const TeacherSignatureSlot: React.FC<TeacherSignatureSlotProps> = ({
   gapHeightPx,
   maxImgHeightPx,
   maxImgWidthPx,
-  offsetTopPx,
+  padTopPx,
   compact = false,
 }) => {
   const { profile, openSignaturePad } = useUserProfileContext();
@@ -33,13 +37,10 @@ export const TeacherSignatureSlot: React.FC<TeacherSignatureSlotProps> = ({
       ? profile.signatureDataUrl
       : '';
 
-  const effectiveGap = Math.max(compact ? 18 : 26, gapHeightPx);
-  const resolvedMaxImgH = Math.max(
-    compact ? 32 : 44,
-    maxImgHeightPx ?? Math.min(72, Math.max(46, effectiveGap + 24))
-  );
-  const resolvedMaxImgW = maxImgWidthPx ?? (compact ? 148 : 195);
-  const resolvedOffsetTop = offsetTopPx ?? (compact ? 4 : 6);
+  const safeGap = Math.max(8, Math.round(gapHeightPx));
+  const resolvedTopPx = Math.round(padTopPx ?? (compact ? 1 : 4));
+  const resolvedMaxImgH = Math.round(maxImgHeightPx ?? (compact ? 44 : 72));
+  const resolvedMaxImgW = Math.round(maxImgWidthPx ?? (compact ? 175 : 225));
 
   const handleSignClick = () => {
     if (savedSignature) {
@@ -54,26 +55,30 @@ export const TeacherSignatureSlot: React.FC<TeacherSignatureSlotProps> = ({
   if (signed && savedSignature) {
     return (
       <div
-        style={{ height: `${effectiveGap}px` }}
-        className="relative flex items-center justify-center overflow-visible group"
+        style={{ height: `${safeGap}px` }}
+        className="relative overflow-visible group"
       >
-        <img
-          src={savedSignature}
-          alt="ហត្ថលេខាគ្រូបន្ទុកថ្នាក់"
-          style={{
-            maxHeight: `${resolvedMaxImgH}px`,
-            maxWidth: `${resolvedMaxImgW}px`,
-            position: 'relative',
-            top: `${resolvedOffsetTop}px`,
-          }}
-          className="w-auto object-contain select-none pointer-events-none"
-        />
+        <div
+          style={{ top: `${resolvedTopPx}px` }}
+          className="absolute left-0 right-0 flex justify-center pointer-events-none z-10"
+        >
+          <img
+            src={savedSignature}
+            alt="ហត្ថលេខាគ្រូបន្ទុកថ្នាក់"
+            style={{
+              maxHeight: `${resolvedMaxImgH}px`,
+              maxWidth: `${resolvedMaxImgW}px`,
+            }}
+            className="w-auto h-auto object-contain select-none block"
+          />
+        </div>
         <button
           type="button"
           onClick={() => onToggleSigned(false)}
           title="ដកហត្ថលេខាចេញពីរបាយការណ៍នេះ"
           aria-label="ដកហត្ថលេខាចេញ"
-          className="absolute -top-1 right-1/2 translate-x-[96px] opacity-0 group-hover:opacity-100 focus:opacity-100 w-5 h-5 rounded-full bg-white/95 border border-rose-200 text-rose-600 shadow-xs flex items-center justify-center transition-opacity cursor-pointer"
+          style={{ top: `${Math.max(0, resolvedTopPx - 4)}px` }}
+          className="absolute right-1/2 translate-x-[108px] z-20 opacity-0 group-hover:opacity-100 focus:opacity-100 w-5 h-5 rounded-full bg-white/95 border border-rose-200 text-rose-600 shadow-xs flex items-center justify-center transition-opacity cursor-pointer"
         >
           <X className="w-3 h-3" />
         </button>
@@ -83,7 +88,7 @@ export const TeacherSignatureSlot: React.FC<TeacherSignatureSlotProps> = ({
 
   return (
     <div
-      style={{ height: `${effectiveGap}px` }}
+      style={{ height: `${Math.max(compact ? 18 : 26, safeGap)}px` }}
       className="flex items-center justify-center"
     >
       <button
@@ -102,17 +107,22 @@ export const TeacherSignatureSlot: React.FC<TeacherSignatureSlotProps> = ({
 
 /**
  * Generates clean HTML for the teacher's signature inside PDF exports.
- * Shows ONLY the transparent signature image when signed, otherwise renders
- * the plain empty vertical spacer gap (never renders a button in PDFs).
+ * Uses a strictly fixed-height spacer matching gapHeightPx with an absolutely
+ * positioned signature image (no CSS transform) so:
+ *  1) Adjusting teacherNameGapPx moves the teacher's name freely up/down
+ *     without ever resizing or shifting the signature.
+ *  2) The signature keeps clear fixed padding below "គ្រូបន្ទុកថ្នាក់"
+ *     and never protrudes upward onto Khmer subscripts.
+ *  3) Never renders a button or placeholder in PDFs.
  */
 export function buildTeacherSignaturePdfGapHtml(
   signed: boolean,
   signatureDataUrl: string | undefined,
   gapHeightPx: number,
   maxImgHeightPx?: number,
-  options?: { maxImgWidthPx?: number; offsetTopPx?: number }
+  options?: { maxImgWidthPx?: number; padTopPx?: number; padBottomPx?: number }
 ): string {
-  const safeGap = Math.max(10, Math.round(gapHeightPx));
+  const safeGap = Math.max(8, Math.round(gapHeightPx));
   const safeSig =
     signed && signatureDataUrl && isValidProfileSignatureUrl(signatureDataUrl)
       ? signatureDataUrl
@@ -122,11 +132,8 @@ export function buildTeacherSignaturePdfGapHtml(
     return `<div style="height:${safeGap}px;"></div>`;
   }
 
-  const maxH = Math.max(
-    32,
-    Math.round(maxImgHeightPx ?? Math.min(72, Math.max(46, safeGap + 24)))
-  );
-  const maxW = Math.round(options?.maxImgWidthPx ?? 195);
-  const offsetTop = Math.round(options?.offsetTopPx ?? 8);
-  return `<div style="height:${safeGap}px;display:flex;align-items:center;justify-content:center;overflow:visible;"><img src="${safeSig}" alt="" style="position:relative;top:${offsetTop}px;max-height:${maxH}px;max-width:${maxW}px;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto;" /></div>`;
+  const maxH = Math.round(maxImgHeightPx ?? 72);
+  const maxW = Math.round(options?.maxImgWidthPx ?? 225);
+  const topPx = Math.round(options?.padTopPx ?? 16);
+  return `<div style="position:relative;height:${safeGap}px;overflow:visible;"><div style="position:absolute;left:0;right:0;top:${topPx}px;text-align:center;z-index:1;pointer-events:none;"><img src="${safeSig}" alt="" style="max-height:${maxH}px;max-width:${maxW}px;width:auto;height:auto;object-fit:contain;display:inline-block;margin:0 auto;" /></div></div>`;
 }

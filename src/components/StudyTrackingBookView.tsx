@@ -1018,8 +1018,8 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                   docConfig.teacherSigned,
                   profile?.signatureDataUrl,
                   Math.max(10, docConfig.teacherNameGapPx - 15),
-                  Math.max(34, Math.min(46, docConfig.teacherNameGapPx + 8)),
-                  { maxImgWidthPx: 148, offsetTopPx: 5 }
+                  44,
+                  { maxImgWidthPx: 175, padTopPx: 8 }
                 )}
                 ${
                   resolvedTeacherName
@@ -1571,9 +1571,9 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                     signed={docConfig.teacherSigned}
                     onToggleSigned={(next) => updateDocConfig('teacherSigned', next)}
                     gapHeightPx={Math.max(10, docConfig.teacherNameGapPx - 15)}
-                    maxImgHeightPx={Math.max(34, Math.min(46, docConfig.teacherNameGapPx + 8))}
-                    maxImgWidthPx={148}
-                    offsetTopPx={4}
+                    maxImgHeightPx={44}
+                    maxImgWidthPx={175}
+                    padTopPx={1}
                     compact
                   />
                   {resolvedTeacherName && (
