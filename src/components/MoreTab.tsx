@@ -46,6 +46,11 @@ import {
   buildTeacherSignaturePdfGapHtml,
 } from './TeacherSignatureSlot';
 import { useUserProfileContext } from '../contexts/UserProfileContext';
+import { useReportApprovalContext } from '../contexts/ReportApprovalContext';
+import {
+  PrincipalApprovalSlot,
+  buildPrincipalApprovalPdfGapHtml,
+} from './PrincipalApprovalSlot';
 import {
   GOLDEN_FRAME_BOTTOM_PAD,
   GOLDEN_FRAME_SIDE_PAD,
@@ -728,11 +733,26 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   userId = null,
 }) => {
   const { profile: teacherProfile } = useUserProfileContext();
+  const {
+    getApproval,
+    syncTeacherSignature,
+    isPrincipalReviewMode,
+    initialPeriodType,
+    initialMonth,
+  } = useReportApprovalContext();
   const defaultMonthlyPeriod = getMonthlyScoresMonthYear(settings);
-  const [periodType, setPeriodType] = useState<ReportPeriodType>('monthly');
-  const [selectedMonth, setSelectedMonth] = useState<number>(defaultMonthlyPeriod.month);
-  const [docConfig, setDocConfig] = useState<RankingDocConfig>(() => loadRankingDocConfig());
-  const [honorDocConfig, setHonorDocConfig] = useState<HonorDocConfig>(() => loadHonorDocConfig());
+  const [periodType, setPeriodType] = useState<ReportPeriodType>(
+    initialPeriodType || 'monthly'
+  );
+  const [selectedMonth, setSelectedMonth] = useState<number>(
+    initialMonth ?? defaultMonthlyPeriod.month
+  );
+  const [docConfig, setDocConfig] = useState<RankingDocConfig>(() =>
+    isPrincipalReviewMode ? { ...DEFAULT_RANKING_DOC_CONFIG } : loadRankingDocConfig()
+  );
+  const [honorDocConfig, setHonorDocConfig] = useState<HonorDocConfig>(() =>
+    isPrincipalReviewMode ? { ...DEFAULT_HONOR_DOC_CONFIG } : loadHonorDocConfig()
+  );
   const [isDocEditorOpen, setIsDocEditorOpen] = useState(false);
   const [docEditorTab, setDocEditorTab] = useState<'table' | 'margins' | 'header-sign'>('table');
   const [pdfPreviewModal, setPdfPreviewModal] = useState<{
@@ -762,20 +782,22 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   });
 
   useEffect(() => {
+    if (isPrincipalReviewMode) return;
     try {
       window.localStorage.setItem(RANKING_DOC_CONFIG_STORAGE_KEY, JSON.stringify(docConfig));
     } catch {
       // Ignore storage quota errors
     }
-  }, [docConfig]);
+  }, [docConfig, isPrincipalReviewMode]);
 
   useEffect(() => {
+    if (isPrincipalReviewMode) return;
     try {
       window.localStorage.setItem(HONOR_DOC_CONFIG_STORAGE_KEY, JSON.stringify(honorDocConfig));
     } catch {
       // Ignore storage quota errors
     }
-  }, [honorDocConfig]);
+  }, [honorDocConfig, isPrincipalReviewMode]);
 
   useCloudDocConfigSync<RankingDocConfig>({
     userId,
@@ -783,6 +805,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     config: docConfig,
     defaultConfig: DEFAULT_RANKING_DOC_CONFIG,
     enabled: Boolean(userId) && viewMode === 'ranking',
+    readOnly: isPrincipalReviewMode,
     normalize: normalizeRankingDocConfig,
     onApplyRemote: setDocConfig,
   });
@@ -793,13 +816,18 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     config: honorDocConfig,
     defaultConfig: DEFAULT_HONOR_DOC_CONFIG,
     enabled: Boolean(userId) && viewMode === 'honor',
+    readOnly: isPrincipalReviewMode,
     normalize: normalizeHonorDocConfig,
     onApplyRemote: setHonorDocConfig,
   });
 
   useEffect(() => {
+    if (initialMonth !== undefined) {
+      setSelectedMonth(initialMonth);
+      return;
+    }
     setSelectedMonth(defaultMonthlyPeriod.month);
-  }, [defaultMonthlyPeriod.month]);
+  }, [defaultMonthlyPeriod.month, initialMonth]);
 
   useEffect(() => {
     setPdfPreviewModal((prev) => {
@@ -868,6 +896,27 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     if (periodType === 'semester2') return 'ប្រចាំឆមាសទី ២';
     return 'ប្រចាំឆ្នាំ';
   }, [periodType, selectedMonthLabel]);
+
+  const approvalPeriodKey = useMemo(() => {
+    if (periodType === 'monthly') {
+      const targetYear = getCalendarYearForAcademicMonth(
+        settings.academicYear,
+        selectedMonth,
+        settings.year
+      );
+      return `${targetYear}-${String(selectedMonth).padStart(2, '0')}`;
+    }
+    if (periodType === 'semester1') {
+      return `sem1-${(settings.academicYear || '').replace(/[^0-9-]/g, '') || settings.year}`;
+    }
+    if (periodType === 'semester2') {
+      return `sem2-${(settings.academicYear || '').replace(/[^0-9-]/g, '') || settings.year}`;
+    }
+    return `annual-${(settings.academicYear || '').replace(/[^0-9-]/g, '') || settings.year}`;
+  }, [periodType, settings.academicYear, settings.year, selectedMonth]);
+
+  const rankingApproval = getApproval('ranking', approvalPeriodKey);
+  const honorApproval = getApproval('honor', approvalPeriodKey);
 
   const academicYearKhmer = toKhmerDigits(settings.academicYear);
 
@@ -1271,9 +1320,13 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${rankingSignHeaderFontPx}px;line-height:1.65;margin-top:5px;">${escapeHtml(
               resolvedDirectorTitle
             )}</div>
+            ${buildPrincipalApprovalPdfGapHtml(
+              rankingApproval,
+              docConfig.directorNameGapPx
+            )}
             ${
               resolvedDirectorName
-                ? `<div style="font-weight:700;font-size:${rankingSummaryFontPx}px;line-height:1.85;margin-top:${docConfig.directorNameGapPx}px;position:relative;left:${docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
+                ? `<div style="font-weight:700;font-size:${rankingSummaryFontPx}px;line-height:1.85;position:relative;left:${docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
                     resolvedDirectorName
                   )}</div>`
                 : ''
@@ -1321,8 +1374,12 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               resolvedTeacherTitle
             )}</div>
             ${buildTeacherSignaturePdfGapHtml(
-              docConfig.teacherSigned,
-              teacherProfile?.signatureDataUrl,
+              isPrincipalReviewMode
+                ? Boolean(rankingApproval?.teacherSigned)
+                : docConfig.teacherSigned,
+              isPrincipalReviewMode
+                ? rankingApproval?.teacherSignatureDataUrl
+                : teacherProfile?.signatureDataUrl,
               docConfig.teacherNameGapPx
             )}
             ${
@@ -1537,9 +1594,13 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${footerFs}px;line-height:1.65;margin-top:4px;">${escapeHtml(
               resolvedHonorDirectorTitle
             )}</div>
+            ${buildPrincipalApprovalPdfGapHtml(
+              honorApproval,
+              honorDocConfig.directorNameGapPx
+            )}
             ${
               resolvedHonorDirectorName
-                ? `<div style="font-weight:700;font-size:${footerFs + 1}px;line-height:1.85;margin-top:${honorDocConfig.directorNameGapPx}px;position:relative;left:${honorDocConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
+                ? `<div style="font-weight:700;font-size:${footerFs + 1}px;line-height:1.85;position:relative;left:${honorDocConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
                     resolvedHonorDirectorName
                   )}</div>`
                 : ''
@@ -1613,8 +1674,12 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 resolvedHonorTeacherTitle
               )}</div>
               ${buildTeacherSignaturePdfGapHtml(
-                honorDocConfig.teacherSigned,
-                teacherProfile?.signatureDataUrl,
+                isPrincipalReviewMode
+                  ? Boolean(honorApproval?.teacherSigned)
+                  : honorDocConfig.teacherSigned,
+                isPrincipalReviewMode
+                  ? honorApproval?.teacherSignatureDataUrl
+                  : teacherProfile?.signatureDataUrl,
                 honorDocConfig.teacherNameGapPx
               )}
               ${
@@ -3528,11 +3593,17 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             >
               {resolvedDirectorTitle}
             </div>
+            <PrincipalApprovalSlot
+              reportType="ranking"
+              periodKey={approvalPeriodKey}
+              periodLabel={periodSubtitleLabel}
+              gapHeightPx={docConfig.directorNameGapPx}
+              hasDirectorName={Boolean(resolvedDirectorName)}
+            />
             {resolvedDirectorName && (
               <div
                 style={{
                   fontSize: `${rankingSummaryFontPx}px`,
-                  marginTop: `${docConfig.directorNameGapPx}px`,
                   position: 'relative',
                   left: `${docConfig.directorNameOffsetX}px`,
                 }}
@@ -3566,7 +3637,20 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           </div>
           <TeacherSignatureSlot
             signed={docConfig.teacherSigned}
-            onToggleSigned={(next) => updateDocConfig('teacherSigned', next)}
+            reportType="ranking"
+            periodKey={approvalPeriodKey}
+            onToggleSigned={(next) => {
+              updateDocConfig('teacherSigned', next);
+              void syncTeacherSignature({
+                reportType: 'ranking',
+                periodKey: approvalPeriodKey,
+                periodLabel: periodSubtitleLabel,
+                teacherSigned: next,
+                teacherSignatureDataUrl: next
+                  ? teacherProfile?.signatureDataUrl
+                  : '',
+              });
+            }}
             gapHeightPx={docConfig.teacherNameGapPx}
           />
           {resolvedSignTeacherName && (
@@ -4367,11 +4451,17 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             >
               {resolvedHonorDirectorTitle}
             </div>
+            <PrincipalApprovalSlot
+              reportType="honor"
+              periodKey={approvalPeriodKey}
+              periodLabel={periodSubtitleLabel}
+              gapHeightPx={honorDocConfig.directorNameGapPx}
+              hasDirectorName={Boolean(resolvedHonorDirectorName)}
+            />
             {resolvedHonorDirectorName && (
               <div
                 style={{
                   fontSize: `${honorDocConfig.footerFontSize + 1}px`,
-                  marginTop: `${honorDocConfig.directorNameGapPx}px`,
                   position: 'relative',
                   left: `${honorDocConfig.directorNameOffsetX}px`,
                 }}
@@ -4399,7 +4489,20 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           </div>
           <TeacherSignatureSlot
             signed={honorDocConfig.teacherSigned}
-            onToggleSigned={(next) => updateHonorDocConfig('teacherSigned', next)}
+            reportType="honor"
+            periodKey={approvalPeriodKey}
+            onToggleSigned={(next) => {
+              updateHonorDocConfig('teacherSigned', next);
+              void syncTeacherSignature({
+                reportType: 'honor',
+                periodKey: approvalPeriodKey,
+                periodLabel: periodSubtitleLabel,
+                teacherSigned: next,
+                teacherSignatureDataUrl: next
+                  ? teacherProfile?.signatureDataUrl
+                  : '',
+              });
+            }}
             gapHeightPx={honorDocConfig.teacherNameGapPx}
           />
           {resolvedHonorTeacherName && (
@@ -4456,20 +4559,22 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             </label>
           )}
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsDocEditorOpen((v) => !v)}
-              aria-expanded={isDocEditorOpen}
-              className={`h-7 sm:h-8 px-2.5 sm:px-3 rounded-full border text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-colors whitespace-nowrap cursor-pointer ${
-                isDocEditorOpen
-                  ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-200'
-                  : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
-              }`}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="sm:hidden">កែប្រែ</span>
-              <span className="hidden sm:inline">កែប្រែឯកសារ</span>
-            </button>
+            {!isPrincipalReviewMode && (
+              <button
+                type="button"
+                onClick={() => setIsDocEditorOpen((v) => !v)}
+                aria-expanded={isDocEditorOpen}
+                className={`h-7 sm:h-8 px-2.5 sm:px-3 rounded-full border text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-colors whitespace-nowrap cursor-pointer ${
+                  isDocEditorOpen
+                    ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-200'
+                    : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span className="sm:hidden">កែប្រែ</span>
+                <span className="hidden sm:inline">កែប្រែឯកសារ</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void handleOpenPdfPreview()}

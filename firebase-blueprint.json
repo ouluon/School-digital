@@ -190,8 +190,20 @@
         },
         "signatureDataUrl": {
           "type": "string",
-          "description": "Client-compressed transparent PNG teacher signature data URL.",
+          "description": "Client-compressed transparent PNG homeroom teacher signature data URL.",
           "maxLength": 120000,
+          "pattern": "^data:image/png;base64,[A-Za-z0-9+/=]+$"
+        },
+        "principalSignatureDataUrl": {
+          "type": "string",
+          "description": "Client-compressed transparent PNG principal signature data URL, stored independently from teacher signatureDataUrl.",
+          "maxLength": 120000,
+          "pattern": "^data:image/png;base64,[A-Za-z0-9+/=]+$"
+        },
+        "stampDataUrl": {
+          "type": "string",
+          "description": "Client-compressed transparent PNG principal official school stamp data URL.",
+          "maxLength": 140000,
           "pattern": "^data:image/png;base64,[A-Za-z0-9+/=]+$"
         },
         "createdAt": {
@@ -1019,6 +1031,127 @@
         }
       },
       "required": ["userId", "configId", "config", "createdAt", "updatedAt"]
+    },
+    "ReportApproval": {
+      "title": "ReportApproval",
+      "description": "Teacher submission and Principal signature/stamp approval record for a specific class report and period.",
+      "type": "object",
+      "properties": {
+        "schoolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "className": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "teacherUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "teacherName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "reportType": {
+          "type": "string",
+          "enum": [
+            "ranking",
+            "honor",
+            "score_sheet",
+            "attendance_monthly_extract",
+            "attendance_monthly_summary",
+            "attendance_annual",
+            "study_tracking_book"
+          ]
+        },
+        "periodKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "periodLabel": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "teacherSigned": {
+          "type": "boolean"
+        },
+        "teacherSignedAt": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "teacherSignatureDataUrl": {
+          "type": "string",
+          "maxLength": 120000
+        },
+        "principalSigned": {
+          "type": "boolean"
+        },
+        "principalUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "principalName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "principalSignedAt": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "principalSignatureDataUrl": {
+          "type": "string",
+          "maxLength": 120000
+        },
+        "principalStampDataUrl": {
+          "type": "string",
+          "maxLength": 140000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "pending", "approved"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "schoolId",
+        "classId",
+        "className",
+        "teacherUid",
+        "teacherName",
+        "reportType",
+        "periodKey",
+        "periodLabel",
+        "teacherSigned",
+        "teacherSignedAt",
+        "teacherSignatureDataUrl",
+        "principalSigned",
+        "principalUid",
+        "principalName",
+        "principalSignedAt",
+        "principalSignatureDataUrl",
+        "principalStampDataUrl",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1069,6 +1202,10 @@
     "/schools/{schoolId}/tasks/{taskId}": {
       "schema": { "$ref": "#/entities/SchoolTask" },
       "description": "Tasks assigned by the Principal to teachers in the school."
+    },
+    "/schools/{schoolId}/reportApprovals/{approvalId}": {
+      "schema": { "$ref": "#/entities/ReportApproval" },
+      "description": "Teacher signatures and Principal approval signatures/stamps for school reports."
     },
     "/schoolCodes/{code}": {
       "schema": { "$ref": "#/entities/SchoolCodeLookup" },

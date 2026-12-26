@@ -224,6 +224,8 @@ service cloud.firestore {
           'bio',
           'photoDataUrl',
           'signatureDataUrl',
+          'principalSignatureDataUrl',
+          'stampDataUrl',
           'createdAt',
           'updatedAt'
         ]) &&
@@ -257,6 +259,22 @@ service cloud.firestore {
           (
             data.signatureDataUrl == '' ||
             data.signatureDataUrl.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$')
+          )
+        )) &&
+        (!('principalSignatureDataUrl' in data) || (
+          data.principalSignatureDataUrl is string &&
+          data.principalSignatureDataUrl.size() <= 120000 &&
+          (
+            data.principalSignatureDataUrl == '' ||
+            data.principalSignatureDataUrl.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$')
+          )
+        )) &&
+        (!('stampDataUrl' in data) || (
+          data.stampDataUrl is string &&
+          data.stampDataUrl.size() <= 140000 &&
+          (
+            data.stampDataUrl == '' ||
+            data.stampDataUrl.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$')
           )
         )) &&
         data.createdAt is timestamp &&
@@ -851,6 +869,107 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidReportApproval(data, schoolId) {
+      return data.keys().hasAll([
+          'schoolId',
+          'classId',
+          'className',
+          'teacherUid',
+          'teacherName',
+          'reportType',
+          'periodKey',
+          'periodLabel',
+          'teacherSigned',
+          'teacherSignedAt',
+          'teacherSignatureDataUrl',
+          'principalSigned',
+          'principalUid',
+          'principalName',
+          'principalSignedAt',
+          'principalSignatureDataUrl',
+          'principalStampDataUrl',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'schoolId',
+          'classId',
+          'className',
+          'teacherUid',
+          'teacherName',
+          'reportType',
+          'periodKey',
+          'periodLabel',
+          'teacherSigned',
+          'teacherSignedAt',
+          'teacherSignatureDataUrl',
+          'principalSigned',
+          'principalUid',
+          'principalName',
+          'principalSignedAt',
+          'principalSignatureDataUrl',
+          'principalStampDataUrl',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.schoolId is string &&
+        isValidId(data.schoolId) &&
+        data.schoolId == schoolId &&
+        data.classId is string &&
+        isValidId(data.classId) &&
+        data.className is string &&
+        data.className.size() <= 100 &&
+        data.teacherUid is string &&
+        data.teacherUid.size() <= 128 &&
+        (data.teacherUid == '' || data.teacherUid.matches('^[a-zA-Z0-9_\\-]+$')) &&
+        data.teacherName is string &&
+        data.teacherName.size() <= 100 &&
+        data.reportType is string &&
+        data.reportType in [
+          'ranking',
+          'honor',
+          'score_sheet',
+          'attendance_monthly_extract',
+          'attendance_monthly_summary',
+          'attendance_annual',
+          'study_tracking_book'
+        ] &&
+        data.periodKey is string &&
+        data.periodKey.size() >= 1 &&
+        data.periodKey.size() <= 40 &&
+        data.periodKey.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.periodLabel is string &&
+        data.periodLabel.size() <= 100 &&
+        data.teacherSigned is bool &&
+        data.teacherSignedAt is string &&
+        data.teacherSignedAt.size() <= 20 &&
+        (data.teacherSignedAt == '' || data.teacherSignedAt.matches('^\\d{4}-\\d{2}-\\d{2}$')) &&
+        data.teacherSignatureDataUrl is string &&
+        data.teacherSignatureDataUrl.size() <= 120000 &&
+        (data.teacherSignatureDataUrl == '' || data.teacherSignatureDataUrl.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$')) &&
+        data.principalSigned is bool &&
+        data.principalUid is string &&
+        data.principalUid.size() <= 128 &&
+        (data.principalUid == '' || data.principalUid.matches('^[a-zA-Z0-9_\\-]+$')) &&
+        data.principalName is string &&
+        data.principalName.size() <= 100 &&
+        data.principalSignedAt is string &&
+        data.principalSignedAt.size() <= 20 &&
+        (data.principalSignedAt == '' || data.principalSignedAt.matches('^\\d{4}-\\d{2}-\\d{2}$')) &&
+        data.principalSignatureDataUrl is string &&
+        data.principalSignatureDataUrl.size() <= 120000 &&
+        (data.principalSignatureDataUrl == '' || data.principalSignatureDataUrl.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$')) &&
+        data.principalStampDataUrl is string &&
+        data.principalStampDataUrl.size() <= 140000 &&
+        (data.principalStampDataUrl == '' || data.principalStampDataUrl.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$')) &&
+        data.status is string &&
+        data.status in ['draft', 'pending', 'approved'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function hasValidPendingInviteForSelf(data) {
       return ('inviteId' in data) &&
         data.inviteId is string &&
@@ -980,6 +1099,8 @@ service cloud.firestore {
             'bio',
             'photoDataUrl',
             'signatureDataUrl',
+            'principalSignatureDataUrl',
+            'stampDataUrl',
             'updatedAt'
           ]);
 
@@ -1068,7 +1189,7 @@ service cloud.firestore {
           existing().userId == request.auth.uid;
       }
 
-      // Per-Teacher Report / Document Editor Configs (Strictly Owner-Isolated, Cross-Device Sync)
+      // Per-Teacher Report / Document Editor Configs (Owner-managed; readable by school principal / system admin)
       match /docConfigs/{configId} {
         allow get: if isValidId(userId) &&
           isValidId(configId) &&
@@ -1080,9 +1201,11 @@ service cloud.firestore {
             'attendance_monthly_extract',
             'attendance_monthly_summary',
             'attendance_annual'
-          ] &&
-          isOwner(userId) &&
-          (resource == null || existing().userId == request.auth.uid);
+          ] && (
+            (isOwner(userId) && (resource == null || existing().userId == request.auth.uid)) ||
+            (isSystemAdminToken() && (resource == null || existing().userId == userId)) ||
+            (isSameSchoolAdminAsUser(userId) && (resource == null || existing().userId == userId))
+          );
 
         allow list: if false;
 
@@ -1392,6 +1515,100 @@ service cloud.firestore {
 
         allow delete: if isValidId(schoolId) &&
           isValidId(taskId) &&
+          isPrincipalOfSchool(schoolId) &&
+          existing().schoolId == schoolId;
+      }
+
+      // Report Submission & Principal Approval Signatures/Stamps
+      match /reportApprovals/{approvalId} {
+        allow get: if isValidId(schoolId) &&
+          isValidId(approvalId) && (
+            (isPrincipalOfSchool(schoolId) && (resource == null || existing().schoolId == schoolId)) ||
+            (isMemberOfSchool(schoolId) && (resource == null || existing().teacherUid == request.auth.uid))
+          );
+
+        allow list: if isValidId(schoolId) &&
+          existing().schoolId == schoolId && (
+            isPrincipalOfSchool(schoolId) ||
+            (isMemberOfSchool(schoolId) && existing().teacherUid == request.auth.uid)
+          );
+
+        allow create: if isValidId(schoolId) &&
+          isValidId(approvalId) &&
+          isValidReportApproval(incoming(), schoolId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time && (
+            (
+              isPrincipalOfSchool(schoolId) && (
+                incoming().principalSigned == false ||
+                incoming().principalUid == request.auth.uid
+              )
+            ) ||
+            (
+              isMemberOfSchool(schoolId) &&
+              incoming().teacherUid == request.auth.uid &&
+              incoming().principalSigned == false &&
+              incoming().principalUid == '' &&
+              incoming().principalName == '' &&
+              incoming().principalSignedAt == '' &&
+              incoming().principalSignatureDataUrl == '' &&
+              incoming().principalStampDataUrl == '' &&
+              incoming().status in ['draft', 'pending']
+            )
+          );
+
+        allow update: if isValidId(schoolId) &&
+          isValidId(approvalId) &&
+          isValidReportApproval(incoming(), schoolId) &&
+          incoming().schoolId == existing().schoolId &&
+          incoming().classId == existing().classId &&
+          incoming().reportType == existing().reportType &&
+          incoming().periodKey == existing().periodKey &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            (
+              isPrincipalOfSchool(schoolId) && (
+                incoming().principalSigned == false ||
+                incoming().principalUid == request.auth.uid
+              ) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'className',
+                'teacherUid',
+                'teacherName',
+                'periodLabel',
+                'principalSigned',
+                'principalUid',
+                'principalName',
+                'principalSignedAt',
+                'principalSignatureDataUrl',
+                'principalStampDataUrl',
+                'status',
+                'updatedAt'
+              ])
+            ) ||
+            (
+              isMemberOfSchool(schoolId) &&
+              existing().teacherUid == request.auth.uid &&
+              incoming().teacherUid == existing().teacherUid &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'className',
+                'teacherName',
+                'periodLabel',
+                'teacherSigned',
+                'teacherSignedAt',
+                'teacherSignatureDataUrl',
+                'status',
+                'updatedAt'
+              ]) &&
+              (
+                (existing().principalSigned == true && incoming().status == 'approved') ||
+                (existing().principalSigned == false && incoming().status in ['draft', 'pending'])
+              )
+            )
+          );
+
+        allow delete: if isValidId(schoolId) &&
+          isValidId(approvalId) &&
           isPrincipalOfSchool(schoolId) &&
           existing().schoolId == schoolId;
       }

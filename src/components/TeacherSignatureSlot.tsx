@@ -1,6 +1,8 @@
 import React from 'react';
 import { Pencil, X } from 'lucide-react';
+import { useReportApprovalContext } from '../contexts/ReportApprovalContext';
 import { useUserProfileContext } from '../contexts/UserProfileContext';
+import { ReportApprovalType } from '../services/reportApprovals';
 import { isValidProfileSignatureUrl } from '../services/userProfile';
 
 interface TeacherSignatureSlotProps {
@@ -11,11 +13,17 @@ interface TeacherSignatureSlotProps {
   maxImgWidthPx?: number;
   padTopPx?: number;
   compact?: boolean;
+  reportType?: ReportApprovalType;
+  periodKey?: string;
 }
 
 /**
  * Interactive signature slot displayed strictly inside the live report preview
  * right below "គ្រូបន្ទុកថ្នាក់" and above the teacher's name.
+ *
+ * In Teacher mode: lets the teacher sign / remove their own signature.
+ * In Principal review mode: strictly read-only, displays the teacher's synced
+ * signature from reportApprovals (never the Principal's own signature).
  *
  * The outer spacer height strictly equals gapHeightPx so adjusting the teacher
  * name spacing slider moves the name freely up/down without changing the
@@ -30,17 +38,58 @@ export const TeacherSignatureSlot: React.FC<TeacherSignatureSlotProps> = ({
   maxImgWidthPx,
   padTopPx,
   compact = false,
+  reportType,
+  periodKey,
 }) => {
   const { profile, openSignaturePad } = useUserProfileContext();
-  const savedSignature =
-    profile?.signatureDataUrl && isValidProfileSignatureUrl(profile.signatureDataUrl)
-      ? profile.signatureDataUrl
-      : '';
+  const { isPrincipalReviewMode, getApproval } = useReportApprovalContext();
 
   const safeGap = Math.max(8, Math.round(gapHeightPx));
   const resolvedTopPx = Math.round(padTopPx ?? (compact ? 1 : 4));
   const resolvedMaxImgH = Math.round(maxImgHeightPx ?? (compact ? 44 : 72));
   const resolvedMaxImgW = Math.round(maxImgWidthPx ?? (compact ? 175 : 225));
+
+  // Principal review mode: strictly show the teacher's synced signature (read-only)
+  if (isPrincipalReviewMode) {
+    const approval = reportType ? getApproval(reportType, periodKey) : null;
+    const teacherSigUrl =
+      approval?.teacherSigned &&
+      approval.teacherSignatureDataUrl &&
+      isValidProfileSignatureUrl(approval.teacherSignatureDataUrl)
+        ? approval.teacherSignatureDataUrl
+        : '';
+
+    if (teacherSigUrl) {
+      return (
+        <div
+          style={{ height: `${safeGap}px` }}
+          className="relative overflow-visible pointer-events-none"
+        >
+          <div
+            style={{ top: `${resolvedTopPx}px` }}
+            className="absolute left-0 right-0 flex justify-center z-10"
+          >
+            <img
+              src={teacherSigUrl}
+              alt="ហត្ថលេខាគ្រូបន្ទុកថ្នាក់"
+              style={{
+                maxHeight: `${resolvedMaxImgH}px`,
+                maxWidth: `${resolvedMaxImgW}px`,
+              }}
+              className="w-auto h-auto object-contain select-none block"
+            />
+          </div>
+        </div>
+      );
+    }
+
+    return <div style={{ height: `${safeGap}px` }} />;
+  }
+
+  const savedSignature =
+    profile?.signatureDataUrl && isValidProfileSignatureUrl(profile.signatureDataUrl)
+      ? profile.signatureDataUrl
+      : '';
 
   const handleSignClick = () => {
     if (savedSignature) {

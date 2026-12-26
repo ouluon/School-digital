@@ -112,6 +112,7 @@ import {
   StudentPhotosMap,
 } from './services/studentPhotos';
 import { UserProfileProvider } from './contexts/UserProfileContext';
+import { ReportApprovalProvider } from './contexts/ReportApprovalContext';
 import {
   getCalendarYearForAcademicMonth,
   hasManualAttendanceMonthOverride,
@@ -138,6 +139,7 @@ import {
   TeacherSignatureOverviewModal,
   TeacherSignaturePadModal,
 } from './components/TeacherSignatureModal';
+import { PrincipalSignatureStampModal } from './components/PrincipalSignatureStampModal';
 import { NotificationBell } from './components/NotificationBell';
 import { UserProfileMenu } from './components/UserProfileMenu';
 import { WorkspaceRoleDropdown } from './components/WorkspaceRoleDropdown';
@@ -627,6 +629,8 @@ export default function App() {
   const [isAccountSheetsModalOpen, setIsAccountSheetsModalOpen] = useState(false);
   const [isSignatureOverviewOpen, setIsSignatureOverviewOpen] = useState(false);
   const [isSignaturePadOpen, setIsSignaturePadOpen] = useState(false);
+  const [isSignatureStampOpen, setIsSignatureStampOpen] = useState(false);
+  const [isPrincipalSignaturePadOpen, setIsPrincipalSignaturePadOpen] = useState(false);
   const signatureSavedCallbackRef = useRef<((dataUrl: string) => void) | null>(null);
   const [authRefreshTick, setAuthRefreshTick] = useState(0);
   const [hasToken, setHasToken] = useState(false);
@@ -2098,6 +2102,14 @@ export default function App() {
         nextProfile.signatureDataUrl !== undefined
           ? nextProfile.signatureDataUrl
           : userProfile?.signatureDataUrl || '',
+      principalSignatureDataUrl:
+        nextProfile.principalSignatureDataUrl !== undefined
+          ? nextProfile.principalSignatureDataUrl
+          : userProfile?.principalSignatureDataUrl || '',
+      stampDataUrl:
+        nextProfile.stampDataUrl !== undefined
+          ? nextProfile.stampDataUrl
+          : userProfile?.stampDataUrl || '',
       updatedAtMs: Date.now(),
     };
 
@@ -2144,6 +2156,70 @@ export default function App() {
     signatureSavedCallbackRef.current = onSaved || null;
     setIsSignaturePadOpen(true);
   }, []);
+
+  const handleOpenSignatureAndStamp = useCallback(() => {
+    setIsSignatureStampOpen(true);
+  }, []);
+
+  const handleSavePrincipalSignature = useCallback(
+    async (dataUrl: string) => {
+      if (!user?.uid) return;
+      const baseProfile: UserProfileData = userProfile || {
+        displayName:
+          user.displayName || settings.teacherName || user.email?.split('@')[0] || 'នាយកសាលា',
+        schoolName: settings.schoolName || '',
+      };
+      const nextProfile: UserProfileData = {
+        ...baseProfile,
+        principalSignatureDataUrl: dataUrl,
+        updatedAtMs: Date.now(),
+      };
+      saveLocalUserProfile(user.uid, nextProfile);
+      setUserProfile(nextProfile);
+
+      if (user.emailVerified) {
+        await saveUserProfileToCloud(user.uid, nextProfile);
+      }
+
+      setBannerMsg({
+        type: 'success',
+        text: dataUrl
+          ? 'បានរក្សាទុកហត្ថលេខានាយកសាលារួចរាល់។'
+          : 'បានលុបហត្ថលេខានាយកសាលារួចរាល់។',
+      });
+    },
+    [user, userProfile, settings.teacherName, settings.schoolName]
+  );
+
+  const handleSaveStamp = useCallback(
+    async (dataUrl: string) => {
+      if (!user?.uid) return;
+      const baseProfile: UserProfileData = userProfile || {
+        displayName:
+          user.displayName || settings.teacherName || user.email?.split('@')[0] || 'នាយកសាលា',
+        schoolName: settings.schoolName || '',
+      };
+      const nextProfile: UserProfileData = {
+        ...baseProfile,
+        stampDataUrl: dataUrl,
+        updatedAtMs: Date.now(),
+      };
+      saveLocalUserProfile(user.uid, nextProfile);
+      setUserProfile(nextProfile);
+
+      if (user.emailVerified) {
+        await saveUserProfileToCloud(user.uid, nextProfile);
+      }
+
+      setBannerMsg({
+        type: 'success',
+        text: dataUrl
+          ? 'បានរក្សាទុកត្រាសាលារួចរាល់។'
+          : 'បានលុបត្រាសាលារួចរាល់។',
+      });
+    },
+    [user, userProfile, settings.teacherName, settings.schoolName]
+  );
 
   const handleSaveTeacherSignature = useCallback(
     async (dataUrl: string) => {
@@ -3634,6 +3710,7 @@ export default function App() {
           openProfileEditor: () => setIsProfileModalOpen(true),
           openSignatureOverview: handleOpenSignatureOverview,
           openSignaturePad: handleOpenSignaturePad,
+          openSignatureAndStampModal: handleOpenSignatureAndStamp,
         }}
       >
         <PrincipalDashboard
@@ -3707,6 +3784,27 @@ export default function App() {
         {topToastNode}
         {signOutConfirmNode}
         {signatureModalsNode}
+        <PrincipalSignatureStampModal
+          open={isSignatureStampOpen}
+          signatureDataUrl={userProfile?.principalSignatureDataUrl}
+          stampDataUrl={userProfile?.stampDataUrl}
+          onClose={() => setIsSignatureStampOpen(false)}
+          onOpenSignaturePad={() => {
+            setIsPrincipalSignaturePadOpen(true);
+          }}
+          onRemoveSignature={async () => {
+            await handleSavePrincipalSignature('');
+          }}
+          onSaveStamp={handleSaveStamp}
+          onRemoveStamp={async () => {
+            await handleSaveStamp('');
+          }}
+        />
+        <TeacherSignaturePadModal
+          open={isPrincipalSignaturePadOpen}
+          onClose={() => setIsPrincipalSignaturePadOpen(false)}
+          onSaveSignature={handleSavePrincipalSignature}
+        />
         <OfflineIndicator />
       </UserProfileProvider>
     );
@@ -3805,6 +3903,17 @@ export default function App() {
         openSignatureOverview: handleOpenSignatureOverview,
         openSignaturePad: handleOpenSignaturePad,
       }}
+    >
+    <ReportApprovalProvider
+      schoolId={directoryEntry?.schoolId}
+      teacherUid={user.uid}
+      teacherName={userProfile?.displayName || settings.teacherName || user.displayName || ''}
+      fallbackClassName={settings.className}
+      enabled={Boolean(
+        user.emailVerified &&
+          directoryEntry?.schoolId &&
+          directoryEntry?.status === 'active'
+      )}
     >
     <div className="min-h-screen w-full max-w-full overflow-x-clip text-slate-900 dark:text-slate-100 pb-24 lg:pb-0 flex flex-col">
       {/* Top Bar (56px / 60px desktop height) */}
@@ -4800,6 +4909,7 @@ export default function App() {
       {/* Offline Status Indicator */}
       <OfflineIndicator />
     </div>
+    </ReportApprovalProvider>
     </UserProfileProvider>
   );
 }

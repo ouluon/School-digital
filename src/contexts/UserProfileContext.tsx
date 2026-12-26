@@ -6,6 +6,7 @@ interface UserProfileContextValue {
   openProfileEditor: () => void;
   openSignatureOverview: () => void;
   openSignaturePad: (onSaved?: (dataUrl: string) => void) => void;
+  openSignatureAndStampModal?: () => void;
 }
 
 const UserProfileContext = createContext<UserProfileContextValue>({
@@ -13,6 +14,7 @@ const UserProfileContext = createContext<UserProfileContextValue>({
   openProfileEditor: () => {},
   openSignatureOverview: () => {},
   openSignaturePad: () => {},
+  openSignatureAndStampModal: () => {},
 });
 
 export const UserProfileProvider: React.FC<{

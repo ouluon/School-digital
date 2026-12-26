@@ -12,6 +12,7 @@ interface UseCloudDocConfigSyncOptions<T extends object> {
   config: T;
   defaultConfig: T;
   enabled?: boolean;
+  readOnly?: boolean;
   normalize: (raw: Partial<T>) => T;
   onApplyRemote: (next: T) => void;
 }
@@ -24,6 +25,7 @@ export function useCloudDocConfigSync<T extends object>({
   config,
   defaultConfig,
   enabled = true,
+  readOnly = false,
   normalize,
   onApplyRemote,
 }: UseCloudDocConfigSyncOptions<T>): void {
@@ -55,6 +57,7 @@ export function useCloudDocConfigSync<T extends object>({
 
   const flushSaveNow = (uid: string, id: DocConfigId, explicitConfig?: T) => {
     clearSaveTimer();
+    if (readOnly) return;
     const targetSessionKey = `${uid}::${id}`;
     const snap = lastLocalSnapshotRef.current;
     const curConfig =
@@ -123,9 +126,9 @@ export function useCloudDocConfigSync<T extends object>({
 
         // First-time migration: if user already customized locally before cloud sync existed
         // (or edited during initial loading), push it to Firestore once.
-        if (!wasHydrated && curJson !== defaultJson) {
+        if (!readOnly && !wasHydrated && curJson !== defaultJson) {
           scheduleSave(userId, configId, 200);
-        } else if (dirtySinceSessionRef.current && curJson !== defaultJson) {
+        } else if (!readOnly && dirtySinceSessionRef.current && curJson !== defaultJson) {
           scheduleSave(userId, configId, SAVE_DEBOUNCE_MS);
         }
         return;
@@ -176,18 +179,18 @@ export function useCloudDocConfigSync<T extends object>({
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       // Best-effort flush if user leaves this report view right after editing
-      if (dirtySinceSessionRef.current && sessionKeyRef.current === sessionKey) {
+      if (!readOnly && dirtySinceSessionRef.current && sessionKeyRef.current === sessionKey) {
         flushSaveNow(userId, configId);
       }
       clearSaveTimer();
       unsubscribe();
     };
-  }, [userId, configId, enabled]);
+  }, [userId, configId, enabled, readOnly]);
 
   // Debounced upload on local config changes
   const serializedConfig = canonicalizeDocConfig(config);
   useEffect(() => {
-    if (!enabled || !userId) return;
+    if (!enabled || !userId || readOnly) return;
     const sessionKey = `${userId}::${configId}`;
     if (sessionKeyRef.current !== sessionKey) return;
 

@@ -50,6 +50,11 @@ import {
 import { MottoDivider, getMottoDividerHtml } from './MottoDivider';
 import { useCloudDocConfigSync } from '../hooks/useCloudDocConfigSync';
 import { useUserProfileContext } from '../contexts/UserProfileContext';
+import { useReportApprovalContext } from '../contexts/ReportApprovalContext';
+import {
+  PrincipalApprovalSlot,
+  buildPrincipalApprovalPdfGapHtml,
+} from './PrincipalApprovalSlot';
 import {
   PdfMarginsMm,
   renderCustomHtmlPagesPdfPreview,
@@ -482,14 +487,29 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
   userId,
 }) => {
   const { profile } = useUserProfileContext();
+  const {
+    getApproval,
+    syncTeacherSignature,
+    isPrincipalReviewMode,
+    initialPeriodType,
+    initialMonth,
+  } = useReportApprovalContext();
   const initialPeriod = getMonthlyScoresMonthYear(settings);
 
-  const [periodType, setPeriodType] = useState<BookletPeriodType>('monthly');
-  const [selectedMonth, setSelectedMonth] = useState<number>(initialPeriod.month);
+  const [periodType, setPeriodType] = useState<BookletPeriodType>(
+    initialPeriodType === 'semester1' || initialPeriodType === 'semester2'
+      ? initialPeriodType
+      : 'monthly'
+  );
+  const [selectedMonth, setSelectedMonth] = useState<number>(
+    initialMonth ?? initialPeriod.month
+  );
   const [selectedStudentId, setSelectedStudentId] = useState<string>(students[0]?.id || '');
 
   const [docConfig, setDocConfig] = useState<StudyTrackingDocConfig>(() =>
-    loadLocalStudyTrackingConfig()
+    isPrincipalReviewMode
+      ? { ...DEFAULT_STUDY_TRACKING_CONFIG }
+      : loadLocalStudyTrackingConfig()
   );
   const [isDocEditorOpen, setIsDocEditorOpen] = useState(false);
   const [docEditorTab, setDocEditorTab] = useState<'cover' | 'remarks' | 'signatures' | 'margins'>(
@@ -535,14 +555,22 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
     }
   }, [students, selectedStudentId]);
 
-  // Persist locally
+  // Honor initial month when opening in Principal review mode
   useEffect(() => {
+    if (initialMonth !== undefined) {
+      setSelectedMonth(initialMonth);
+    }
+  }, [initialMonth]);
+
+  // Persist locally (Teacher mode only)
+  useEffect(() => {
+    if (isPrincipalReviewMode) return;
     try {
       window.localStorage.setItem(STUDY_TRACKING_CONFIG_STORAGE_KEY, JSON.stringify(docConfig));
     } catch {
       // ignore storage errors
     }
-  }, [docConfig]);
+  }, [docConfig, isPrincipalReviewMode]);
 
   // Sync across devices (PC / Tablet / Phone) via Firestore
   useCloudDocConfigSync<StudyTrackingDocConfig>({
@@ -550,6 +578,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
     configId: 'study_tracking_book',
     config: docConfig,
     defaultConfig: DEFAULT_STUDY_TRACKING_CONFIG,
+    readOnly: isPrincipalReviewMode,
     normalize: normalizeStudyTrackingDocConfig,
     onApplyRemote: (remote) => setDocConfig(remote),
   });
@@ -609,6 +638,23 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
       : periodType === 'semester1'
       ? 'ឆមាសទី១'
       : 'ឆមាសទី២';
+
+  const approvalPeriodKey = useMemo(() => {
+    if (periodType === 'monthly') {
+      const targetYear = getCalendarYearForAcademicMonth(
+        settings.academicYear,
+        selectedMonth,
+        settings.year
+      );
+      return `${targetYear}-${String(selectedMonth).padStart(2, '0')}`;
+    }
+    if (periodType === 'semester1') {
+      return `sem1-${(settings.academicYear || '').replace(/[^0-9-]/g, '') || settings.year}`;
+    }
+    return `sem2-${(settings.academicYear || '').replace(/[^0-9-]/g, '') || settings.year}`;
+  }, [periodType, settings.academicYear, settings.year, selectedMonth]);
+
+  const trackingBookApproval = getApproval('study_tracking_book', approvalPeriodKey);
 
   // Compute table rows structure matching the 2 reference screenshots
   const tableRows: BookletTableRowDef[] = useMemo(() => {
@@ -909,7 +955,11 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
       ? `<div style="text-align:center;min-width:170px;">
           <div style="${moulStyle}font-size:11px;line-height:1.65;">${escapeHtml(docConfig.directorLine1)}</div>
           <div style="${moulStyle}font-size:11px;line-height:1.65;">${escapeHtml(docConfig.directorTitle)}</div>
-          <div style="height:${Math.max(10, docConfig.directorNameGapPx - 15)}px;"></div>
+          ${buildPrincipalApprovalPdfGapHtml(
+            trackingBookApproval,
+            Math.max(10, docConfig.directorNameGapPx - 15),
+            { maxSigHeightPx: 42, maxSigWidthPx: 115, maxStampSizePx: 58, padTopPx: 4 }
+          )}
           ${
             docConfig.directorName.trim()
               ? `<div style="${bodyStyle}font-size:11.5px;font-weight:700;transform:translateX(${docConfig.directorNameOffsetX}px);">${escapeHtml(docConfig.directorName.trim())}</div>`
@@ -1015,8 +1065,12 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                 <div style="font-size:10.5px;line-height:1.4;">${escapeHtml(resolvedSolarDate)}</div>
                 <div style="${moulStyle}font-size:11px;line-height:1.55;">${escapeHtml(docConfig.teacherTitle)}</div>
                 ${buildTeacherSignaturePdfGapHtml(
-                  docConfig.teacherSigned,
-                  profile?.signatureDataUrl,
+                  isPrincipalReviewMode
+                    ? Boolean(trackingBookApproval?.teacherSigned)
+                    : docConfig.teacherSigned,
+                  isPrincipalReviewMode
+                    ? trackingBookApproval?.teacherSignatureDataUrl
+                    : profile?.signatureDataUrl,
                   Math.max(10, docConfig.teacherNameGapPx - 15),
                   44,
                   { maxImgWidthPx: 175, padTopPx: 8 }
@@ -1545,7 +1599,17 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                     <div className="font-['Moul','Hanuman',serif] font-normal text-[11px] leading-snug">
                       {docConfig.directorTitle}
                     </div>
-                    <div style={{ height: `${Math.max(10, docConfig.directorNameGapPx - 15)}px` }} />
+                    <PrincipalApprovalSlot
+                      reportType="study_tracking_book"
+                      periodKey={approvalPeriodKey}
+                      periodLabel={periodTitleRed}
+                      gapHeightPx={Math.max(10, docConfig.directorNameGapPx - 15)}
+                      maxSigHeightPx={42}
+                      maxSigWidthPx={115}
+                      maxStampSizePx={58}
+                      compact
+                      hasDirectorName={Boolean(docConfig.directorName.trim())}
+                    />
                     {docConfig.directorName.trim() && (
                       <div
                         style={{
@@ -1569,7 +1633,20 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                   </div>
                   <TeacherSignatureSlot
                     signed={docConfig.teacherSigned}
-                    onToggleSigned={(next) => updateDocConfig('teacherSigned', next)}
+                    reportType="study_tracking_book"
+                    periodKey={approvalPeriodKey}
+                    onToggleSigned={(next) => {
+                      updateDocConfig('teacherSigned', next);
+                      void syncTeacherSignature({
+                        reportType: 'study_tracking_book',
+                        periodKey: approvalPeriodKey,
+                        periodLabel: periodTitleRed,
+                        teacherSigned: next,
+                        teacherSignatureDataUrl: next
+                          ? profile?.signatureDataUrl
+                          : '',
+                      });
+                    }}
                     gapHeightPx={Math.max(10, docConfig.teacherNameGapPx - 15)}
                     maxImgHeightPx={44}
                     maxImgWidthPx={175}
@@ -1634,20 +1711,22 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
       <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2.5 sm:px-5 sm:py-3 shadow-xs flex flex-col lg:flex-row lg:items-start lg:justify-between gap-2.5 sm:gap-3.5">
         {/* Compact Action Pill Buttons (top-right inside card) */}
         <div className="order-first lg:order-last flex items-center justify-end flex-nowrap gap-1.5 shrink-0 lg:self-start">
-          <button
-            type="button"
-            onClick={() => setIsDocEditorOpen(true)}
-            aria-label="កែប្រែឯកសារ"
-            className={`h-7 px-2 sm:px-2.5 rounded-full border text-[10.5px] sm:text-[11px] font-bold inline-flex items-center gap-1 shadow-2xs transition-colors whitespace-nowrap cursor-pointer ${
-              isDocEditorOpen
-                ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-200'
-                : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
-            }`}
-          >
-            <SlidersHorizontal className="w-3 h-3 shrink-0" />
-            <span className="sm:hidden">កែប្រែ</span>
-            <span className="hidden sm:inline">កែប្រែឯកសារ</span>
-          </button>
+          {!isPrincipalReviewMode && (
+            <button
+              type="button"
+              onClick={() => setIsDocEditorOpen(true)}
+              aria-label="កែប្រែឯកសារ"
+              className={`h-7 px-2 sm:px-2.5 rounded-full border text-[10.5px] sm:text-[11px] font-bold inline-flex items-center gap-1 shadow-2xs transition-colors whitespace-nowrap cursor-pointer ${
+                isDocEditorOpen
+                  ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-200'
+                  : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              <SlidersHorizontal className="w-3 h-3 shrink-0" />
+              <span className="sm:hidden">កែប្រែ</span>
+              <span className="hidden sm:inline">កែប្រែឯកសារ</span>
+            </button>
+          )}
 
           <button
             type="button"

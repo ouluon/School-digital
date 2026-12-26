@@ -44,6 +44,11 @@ import {
   buildTeacherSignaturePdfGapHtml,
 } from './TeacherSignatureSlot';
 import { useUserProfileContext } from '../contexts/UserProfileContext';
+import { useReportApprovalContext } from '../contexts/ReportApprovalContext';
+import {
+  PrincipalApprovalSlot,
+  buildPrincipalApprovalPdfGapHtml,
+} from './PrincipalApprovalSlot';
 import {
   CambodiaHoliday,
   fetchCambodiaHolidays,
@@ -360,15 +365,32 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
   userId,
 }) => {
   const { profile: teacherProfile } = useUserProfileContext();
+  const {
+    getApproval,
+    syncTeacherSignature,
+    isPrincipalReviewMode,
+    initialMonth,
+  } = useReportApprovalContext();
   const isPortrait = reportType === 'monthly-extract';
   const initialAtt = getAttendanceMonthYear(settings);
-  const [selectedMonth, setSelectedMonth] = useState<number>(initialAtt.month || 12);
+  const [selectedMonth, setSelectedMonth] = useState<number>(
+    initialMonth ?? (initialAtt.month || 12)
+  );
   const [docConfigState, setDocConfigState] = useState<{
     type: AttendanceReportType;
     config: AttendanceDocConfig;
-  }>(() => ({ type: reportType, config: loadDocConfig(reportType, true) }));
+  }>(() => ({
+    type: reportType,
+    config: isPrincipalReviewMode
+      ? getDefaultDocConfig(reportType)
+      : loadDocConfig(reportType, true),
+  }));
   const docConfig =
-    docConfigState.type === reportType ? docConfigState.config : loadDocConfig(reportType, false);
+    docConfigState.type === reportType
+      ? docConfigState.config
+      : isPrincipalReviewMode
+      ? getDefaultDocConfig(reportType)
+      : loadDocConfig(reportType, false);
   const setDocConfig = (
     action: AttendanceDocConfig | ((prev: AttendanceDocConfig) => AttendanceDocConfig)
   ) => {
@@ -416,12 +438,25 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
     setDocConfigState((prev) =>
       prev.type === reportType
         ? prev
-        : { type: reportType, config: loadDocConfig(reportType, true) }
+        : {
+            type: reportType,
+            config: isPrincipalReviewMode
+              ? getDefaultDocConfig(reportType)
+              : loadDocConfig(reportType, true),
+          }
     );
-  }, [reportType]);
+  }, [reportType, isPrincipalReviewMode]);
 
-  // Persist config changes only when state matches active reportType
+  // Honor initial month when opening in Principal review mode
   useEffect(() => {
+    if (initialMonth !== undefined) {
+      setSelectedMonth(initialMonth);
+    }
+  }, [initialMonth]);
+
+  // Persist config changes only when state matches active reportType (Teacher mode only)
+  useEffect(() => {
+    if (isPrincipalReviewMode) return;
     if (typeof window === 'undefined') return;
     if (docConfigState.type !== reportType) return;
     try {
@@ -432,7 +467,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
     } catch {
       // Ignore storage quota errors
     }
-  }, [docConfigState, reportType]);
+  }, [docConfigState, reportType, isPrincipalReviewMode]);
 
   const cloudConfigId: DocConfigId =
     reportType === 'monthly-extract'
@@ -448,6 +483,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
     config: docConfig,
     defaultConfig: defaultReportConfig,
     enabled: Boolean(userId) && docConfigState.type === reportType,
+    readOnly: isPrincipalReviewMode,
     normalize: (raw) => normalizeAttendanceDocConfig(reportType, raw, false),
     onApplyRemote: (next) => {
       setDocConfigState({ type: reportType, config: next });
@@ -587,6 +623,15 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
     getShortSchoolLocationName(docConfig.customSolarDate) || defaultSolarLine;
   const resolvedDirectorLine1 = docConfig.directorLine1.trim() || 'បានឃើញ និងឯកភាព';
   const resolvedDirectorTitle = docConfig.directorTitle.trim() || 'នាយកសាលា';
+
+  const approvalPeriodKey = useMemo(() => {
+    if (reportType === 'annual') {
+      return `annual-${(settings.academicYear || '').replace(/[^0-9-]/g, '') || settings.year}`;
+    }
+    return `${selectedCalendarYear}-${String(selectedMonth).padStart(2, '0')}`;
+  }, [reportType, settings.academicYear, settings.year, selectedCalendarYear, selectedMonth]);
+
+  const attendanceApproval = getApproval(cloudConfigId, approvalPeriodKey);
   const resolvedDirectorName = docConfig.directorName.trim();
   const resolvedTeacherTitle = docConfig.teacherTitle.trim() || 'គ្រូបន្ទុកថ្នាក់';
   const resolvedSignTeacherName = docConfig.customTeacherName.trim() || baseTeacherName;
@@ -783,9 +828,13 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             ? `<div style="text-align:center;min-width:200px;padding-top:12px;padding-bottom:8px;">
                 <div style="${moulStyle}font-size:${Math.max(9.5, footerFontPx - 0.5)}px;line-height:1.7;">${escapeHtml(resolvedDirectorLine1)}</div>
                 <div style="${moulStyle}font-size:${Math.max(9.5, footerFontPx - 0.5)}px;line-height:1.7;margin-top:3px;">${escapeHtml(resolvedDirectorTitle)}</div>
+                ${buildPrincipalApprovalPdfGapHtml(
+                  attendanceApproval,
+                  docConfig.directorNameGapPx
+                )}
                 ${
                   resolvedDirectorName
-                    ? `<div style="font-weight:700;font-size:${footerFontPx + 0.5}px;line-height:1.85;margin-top:${docConfig.directorNameGapPx}px;position:relative;left:${docConfig.directorNameOffsetX}px;padding-bottom:10px;">${escapeHtml(resolvedDirectorName)}</div>`
+                    ? `<div style="font-weight:700;font-size:${footerFontPx + 0.5}px;line-height:1.85;position:relative;left:${docConfig.directorNameOffsetX}px;padding-bottom:10px;">${escapeHtml(resolvedDirectorName)}</div>`
                     : ''
                 }
               </div>`
@@ -796,8 +845,12 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
           <div style="font-size:${footerFontPx}px;line-height:1.7;margin-top:2px;">${escapeHtml(resolvedSolarDate)}</div>
           <div style="${moulStyle}font-size:${Math.max(9.5, footerFontPx - 0.5)}px;line-height:1.7;margin-top:4px;">${escapeHtml(resolvedTeacherTitle)}</div>
           ${buildTeacherSignaturePdfGapHtml(
-            docConfig.teacherSigned,
-            teacherProfile?.signatureDataUrl,
+            isPrincipalReviewMode
+              ? Boolean(attendanceApproval?.teacherSigned)
+              : docConfig.teacherSigned,
+            isPrincipalReviewMode
+              ? attendanceApproval?.teacherSignatureDataUrl
+              : teacherProfile?.signatureDataUrl,
             docConfig.teacherNameGapPx
           )}
           ${
@@ -1535,11 +1588,21 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
           >
             {resolvedDirectorTitle}
           </div>
+          <PrincipalApprovalSlot
+            reportType={cloudConfigId}
+            periodKey={approvalPeriodKey}
+            periodLabel={
+              reportType === 'annual'
+                ? `ប្រចាំឆ្នាំ ${settings.academicYear || settings.year}`
+                : `ខែ ${selectedMonthLabel} ${selectedCalendarYear}`
+            }
+            gapHeightPx={docConfig.directorNameGapPx}
+            hasDirectorName={Boolean(resolvedDirectorName)}
+          />
           {resolvedDirectorName && (
             <div
               style={{
                 fontSize: `${footerFontPx + 0.5}px`,
-                marginTop: `${docConfig.directorNameGapPx}px`,
                 position: 'relative',
                 left: `${docConfig.directorNameOffsetX}px`,
               }}
@@ -1574,7 +1637,23 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
         </div>
         <TeacherSignatureSlot
           signed={docConfig.teacherSigned}
-          onToggleSigned={(next) => updateDocConfig('teacherSigned', next)}
+          reportType={cloudConfigId}
+          periodKey={approvalPeriodKey}
+          onToggleSigned={(next) => {
+            updateDocConfig('teacherSigned', next);
+            void syncTeacherSignature({
+              reportType: cloudConfigId,
+              periodKey: approvalPeriodKey,
+              periodLabel:
+                reportType === 'annual'
+                  ? `ប្រចាំឆ្នាំ ${settings.academicYear || settings.year}`
+                  : `ខែ ${selectedMonthLabel} ${selectedCalendarYear}`,
+              teacherSigned: next,
+              teacherSignatureDataUrl: next
+                ? teacherProfile?.signatureDataUrl
+                : '',
+            });
+          }}
           gapHeightPx={docConfig.teacherNameGapPx}
         />
         {resolvedSignTeacherName && (
@@ -3025,18 +3104,20 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => setDocEditorOpen((v) => !v)}
-            className={`h-10 px-3.5 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer ${
-              docEditorOpen
-                ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-400 dark:border-blue-600 text-blue-700 dark:text-blue-300'
-                : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
-            }`}
-          >
-            <SlidersHorizontal className="w-4 h-4" />
-            <span>កែប្រែឯកសារ</span>
-          </button>
+          {!isPrincipalReviewMode && (
+            <button
+              type="button"
+              onClick={() => setDocEditorOpen((v) => !v)}
+              className={`h-10 px-3.5 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer ${
+                docEditorOpen
+                  ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-400 dark:border-blue-600 text-blue-700 dark:text-blue-300'
+                  : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+              <span>កែប្រែឯកសារ</span>
+            </button>
+          )}
 
           <button
             type="button"

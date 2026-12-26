@@ -80,12 +80,17 @@ import {
   updateSchoolStudent,
   updateSchoolTaskProgress,
 } from '../services/principalPortal';
+import {
+  ReportApprovalRecord,
+  listSchoolReportApprovals,
+} from '../services/reportApprovals';
 import { UserProfileData } from '../services/userProfile';
 import { DEFAULT_ACADEMIC_YEAR, Gender, Student } from '../types/gradebook';
 import { formatKhmerOfficialDate, toKhmerDigits } from '../utils/khmerCalendar';
 import { ThemeMode } from '../utils/theme';
 import { NotificationBell } from './NotificationBell';
 import { PrincipalClassDetailView } from './PrincipalClassDetailView';
+import { PrincipalReportApprovalView } from './PrincipalReportApprovalView';
 import {
   PrincipalAssignTeacherModal,
   PrincipalClassFormModal,
@@ -248,6 +253,12 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
   const [teachers, setTeachers] = useState<TeacherDirectoryEntry[]>([]);
   const [schoolInvites, setSchoolInvites] = useState<TeacherInvite[]>([]);
   const [tasks, setTasks] = useState<SchoolTaskRecord[]>([]);
+  const [reportApprovals, setReportApprovals] = useState<ReportApprovalRecord[]>(
+    []
+  );
+  const [tasksSubTab, setTasksSubTab] = useState<'approvals' | 'teacher_tasks'>(
+    'approvals'
+  );
   const [gradebooksByTeacher, setGradebooksByTeacher] = useState<
     Record<string, TeacherGradebookSnapshot>
   >({});
@@ -369,6 +380,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
           setTeachers([]);
           setSchoolInvites([]);
           setTasks([]);
+          setReportApprovals([]);
           setGradebooksByTeacher({});
           return;
         }
@@ -378,19 +390,22 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
           (directoryEntry?.schoolId === targetId &&
             directoryEntry?.status === 'active');
 
-        const [clsList, stuList, tchList, invList, tskList] = await Promise.all([
-          listSchoolClasses(targetId),
-          listSchoolStudents(targetId),
-          listSchoolTeachers(targetId, resolvedSchool?.code),
-          canListInvites ? listSchoolInvites(targetId) : Promise.resolve([]),
-          listSchoolTasks(targetId),
-        ]);
+        const [clsList, stuList, tchList, invList, tskList, approvalList] =
+          await Promise.all([
+            listSchoolClasses(targetId),
+            listSchoolStudents(targetId),
+            listSchoolTeachers(targetId, resolvedSchool?.code),
+            canListInvites ? listSchoolInvites(targetId) : Promise.resolve([]),
+            listSchoolTasks(targetId),
+            listSchoolReportApprovals(targetId).catch(() => []),
+          ]);
 
         setClasses(clsList);
         setPrincipalStudents(stuList);
         setTeachers(tchList);
         setSchoolInvites(invList);
         setTasks(tskList);
+        setReportApprovals(approvalList);
 
         const teacherUids = Array.from(
           new Set([
@@ -1296,6 +1311,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
               onOpenSchoolInfo={onOpenSchoolInfo}
               onOpenAccountInfo={onOpenAccountSheets}
               onSignOut={onSignOut}
+              isPrincipalMode={true}
             />
           </div>
         </div>
@@ -2679,20 +2695,84 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
                   <div className="space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <h1 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
-                        ការងាររបស់គ្រូ
+                        ការងារ
                       </h1>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTaskPreselectTeacherUid(undefined);
-                          setCreateTaskOpen(true);
-                        }}
-                        className="min-h-[40px] px-3.5 rounded-xl bg-[#0F4C81] hover:bg-[#0c3c66] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
-                      >
-                        <Plus className="w-4 h-4" />
-                        <span>ចាត់ការងារ</span>
-                      </button>
+                      {tasksSubTab === 'teacher_tasks' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTaskPreselectTeacherUid(undefined);
+                            setCreateTaskOpen(true);
+                          }}
+                          className="min-h-[40px] px-3.5 rounded-xl bg-[#0F4C81] hover:bg-[#0c3c66] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>ចាត់ការងារ</span>
+                        </button>
+                      )}
                     </div>
+
+                    {/* Segmented 2-Tab Pill Bar (Screenshot 1) */}
+                    <div className="flex justify-center">
+                      <div
+                        role="tablist"
+                        aria-label="ប្រភេទការងារ"
+                        className="w-full max-w-[540px] p-1 rounded-full bg-slate-200/80 dark:bg-slate-800 border border-slate-300/80 dark:border-slate-700 grid grid-cols-2 gap-1"
+                      >
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={tasksSubTab === 'approvals'}
+                          onClick={() => setTasksSubTab('approvals')}
+                          className={`min-h-[42px] px-4 rounded-full text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+                            tasksSubTab === 'approvals'
+                              ? 'bg-[#b3c5e4] dark:bg-blue-900/80 text-slate-900 dark:text-white shadow-xs border border-blue-300/60 dark:border-blue-700'
+                              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          ការងារត្រូវអនុម័ត
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={tasksSubTab === 'teacher_tasks'}
+                          onClick={() => setTasksSubTab('teacher_tasks')}
+                          className={`min-h-[42px] px-4 rounded-full text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+                            tasksSubTab === 'teacher_tasks'
+                              ? 'bg-[#b3c5e4] dark:bg-blue-900/80 text-slate-900 dark:text-white shadow-xs border border-blue-300/60 dark:border-blue-700'
+                              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          ការងាររបស់គ្រូ
+                        </button>
+                      </div>
+                    </div>
+
+                    {tasksSubTab === 'approvals' && activeSchool ? (
+                      <PrincipalReportApprovalView
+                        user={user}
+                        userProfile={userProfile}
+                        school={activeSchool}
+                        classes={classes}
+                        principalStudents={principalStudents}
+                        teachers={teachers}
+                        gradebooksByTeacher={gradebooksByTeacher}
+                        reportApprovals={reportApprovals}
+                        onApprovalChanged={(next) => {
+                          setReportApprovals((prev) => {
+                            const exists = prev.some((r) => r.id === next.id);
+                            if (exists) {
+                              return prev.map((r) =>
+                                r.id === next.id ? next : r
+                              );
+                            }
+                            return [...prev, next];
+                          });
+                        }}
+                        onShowToast={showToast}
+                      />
+                    ) : (
+                      <>
 
                     {/* Status Filter Chips */}
                     <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -2881,6 +2961,8 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
                           }
                         )}
                       </div>
+                    )}
+                      </>
                     )}
                   </div>
                 )}

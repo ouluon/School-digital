@@ -25,6 +25,7 @@ export const PROFILE_LIMITS = {
   BIO_MAX: 300,
   PHOTO_DATA_URL_MAX: 120000,
   SIGNATURE_DATA_URL_MAX: 120000,
+  STAMP_DATA_URL_MAX: 140000,
 } as const;
 
 const PHOTO_DATA_URL_REGEX =
@@ -44,6 +45,8 @@ export interface UserProfileData {
   bio?: string;
   photoDataUrl?: string;
   signatureDataUrl?: string;
+  principalSignatureDataUrl?: string;
+  stampDataUrl?: string;
   updatedAtMs?: number;
 }
 
@@ -62,6 +65,12 @@ export function isValidProfilePhotoUrl(value?: string | null): boolean {
 export function isValidProfileSignatureUrl(value?: string | null): boolean {
   if (!value) return true;
   if (value.length > PROFILE_LIMITS.SIGNATURE_DATA_URL_MAX) return false;
+  return SIGNATURE_DATA_URL_REGEX.test(value);
+}
+
+export function isValidProfileStampUrl(value?: string | null): boolean {
+  if (!value) return true;
+  if (value.length > PROFILE_LIMITS.STAMP_DATA_URL_MAX) return false;
   return SIGNATURE_DATA_URL_REGEX.test(value);
 }
 
@@ -85,6 +94,18 @@ export function sanitizeUserProfile(
   const rawSignature =
     typeof raw?.signatureDataUrl === 'string' ? raw.signatureDataUrl.trim() : '';
   const safeSignature = isValidProfileSignatureUrl(rawSignature) ? rawSignature : '';
+
+  const rawPrincipalSignature =
+    typeof raw?.principalSignatureDataUrl === 'string'
+      ? raw.principalSignatureDataUrl.trim()
+      : '';
+  const safePrincipalSignature = isValidProfileSignatureUrl(rawPrincipalSignature)
+    ? rawPrincipalSignature
+    : '';
+
+  const rawStamp =
+    typeof raw?.stampDataUrl === 'string' ? raw.stampDataUrl.trim() : '';
+  const safeStamp = isValidProfileStampUrl(rawStamp) ? rawStamp : '';
 
   return {
     displayName: safeName,
@@ -111,6 +132,8 @@ export function sanitizeUserProfile(
         : '',
     photoDataUrl: safePhoto,
     signatureDataUrl: safeSignature,
+    principalSignatureDataUrl: safePrincipalSignature,
+    stampDataUrl: safeStamp,
     updatedAtMs:
       typeof raw?.updatedAtMs === 'number' && Number.isFinite(raw.updatedAtMs)
         ? raw.updatedAtMs
@@ -177,6 +200,12 @@ export async function loadUserProfileFromCloud(
         typeof raw.photoDataUrl === 'string' ? raw.photoDataUrl : '',
       signatureDataUrl:
         typeof raw.signatureDataUrl === 'string' ? raw.signatureDataUrl : '',
+      principalSignatureDataUrl:
+        typeof raw.principalSignatureDataUrl === 'string'
+          ? raw.principalSignatureDataUrl
+          : '',
+      stampDataUrl:
+        typeof raw.stampDataUrl === 'string' ? raw.stampDataUrl : '',
       updatedAtMs,
     });
   } catch (error) {
@@ -207,6 +236,8 @@ export async function saveUserProfileToCloud(
     bio: clean.bio || '',
     photoDataUrl: clean.photoDataUrl || '',
     signatureDataUrl: clean.signatureDataUrl || '',
+    principalSignatureDataUrl: clean.principalSignatureDataUrl || '',
+    stampDataUrl: clean.stampDataUrl || '',
   };
 
   let cachedCreatedAt = profileCreatedAtCache.get(uid);

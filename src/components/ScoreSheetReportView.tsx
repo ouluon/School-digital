@@ -47,6 +47,11 @@ import {
   buildTeacherSignaturePdfGapHtml,
 } from './TeacherSignatureSlot';
 import { useUserProfileContext } from '../contexts/UserProfileContext';
+import { useReportApprovalContext } from '../contexts/ReportApprovalContext';
+import {
+  PrincipalApprovalSlot,
+  buildPrincipalApprovalPdfGapHtml,
+} from './PrincipalApprovalSlot';
 import {
   isIosDevice,
   isIosThirdPartyBrowser,
@@ -429,10 +434,25 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
   userId,
 }) => {
   const { profile: teacherProfile } = useUserProfileContext();
+  const {
+    getApproval,
+    syncTeacherSignature,
+    isPrincipalReviewMode,
+    initialPeriodType,
+    initialMonth,
+  } = useReportApprovalContext();
   const defaultMonthly = getMonthlyScoresMonthYear(settings);
-  const [periodType, setPeriodType] = useState<ScoreSheetPeriodType>('monthly');
-  const [selectedMonth, setSelectedMonth] = useState<number>(defaultMonthly.month);
-  const [docConfig, setDocConfig] = useState<ScoreSheetDocConfig>(() => loadConfig());
+  const [periodType, setPeriodType] = useState<ScoreSheetPeriodType>(
+    initialPeriodType === 'semester1' || initialPeriodType === 'semester2'
+      ? initialPeriodType
+      : 'monthly'
+  );
+  const [selectedMonth, setSelectedMonth] = useState<number>(
+    initialMonth ?? defaultMonthly.month
+  );
+  const [docConfig, setDocConfig] = useState<ScoreSheetDocConfig>(() =>
+    isPrincipalReviewMode ? { ...DEFAULT_CONFIG } : loadConfig()
+  );
   const [isDocEditorOpen, setIsDocEditorOpen] = useState(false);
   const [docEditorTab, setDocEditorTab] = useState<'table' | 'margins' | 'header-sign'>('table');
   const [pdfPreviewModal, setPdfPreviewModal] = useState<{
@@ -462,12 +482,13 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
   });
 
   useEffect(() => {
+    if (isPrincipalReviewMode) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(docConfig));
     } catch {
       // Ignore storage quota errors
     }
-  }, [docConfig]);
+  }, [docConfig, isPrincipalReviewMode]);
 
   useCloudDocConfigSync<ScoreSheetDocConfig>({
     userId,
@@ -475,13 +496,18 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
     config: docConfig,
     defaultConfig: DEFAULT_CONFIG,
     enabled: Boolean(userId),
+    readOnly: isPrincipalReviewMode,
     normalize: normalizeScoreSheetConfig,
     onApplyRemote: setDocConfig,
   });
 
   useEffect(() => {
+    if (initialMonth !== undefined) {
+      setSelectedMonth(initialMonth);
+      return;
+    }
     setSelectedMonth(defaultMonthly.month);
-  }, [defaultMonthly.month]);
+  }, [defaultMonthly.month, initialMonth]);
 
   useEffect(() => {
     return () => {
@@ -562,6 +588,26 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
     getShortSchoolLocationName(docConfig.customSolarDate) || defaultSolarLine;
   const resolvedDirectorLine1 = docConfig.directorLine1.trim() || 'បានឃើញ និងឯកភាព';
   const resolvedDirectorTitle = docConfig.directorTitle.trim() || 'នាយកសាលា';
+
+  const approvalPeriodKey = useMemo(() => {
+    if (periodType === 'monthly') {
+      const targetYear = getCalendarYearForAcademicMonth(
+        settings.academicYear,
+        selectedMonth,
+        settings.year
+      );
+      return `${targetYear}-${String(selectedMonth).padStart(2, '0')}`;
+    }
+    if (periodType === 'semester1') {
+      return `sem1-${(settings.academicYear || '').replace(/[^0-9-]/g, '') || settings.year}`;
+    }
+    if (periodType === 'semester2') {
+      return `sem2-${(settings.academicYear || '').replace(/[^0-9-]/g, '') || settings.year}`;
+    }
+    return `annual-${(settings.academicYear || '').replace(/[^0-9-]/g, '') || settings.year}`;
+  }, [periodType, settings.academicYear, settings.year, selectedMonth]);
+
+  const scoreSheetApproval = getApproval('score_sheet', approvalPeriodKey);
   const resolvedDirectorName = docConfig.directorName.trim();
   const resolvedTeacherTitle = docConfig.teacherTitle.trim() || 'គ្រូបន្ទុកថ្នាក់';
   const resolvedSignTeacherName = docConfig.customTeacherName.trim() || baseTeacherName;
@@ -1042,9 +1088,13 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
       ? `<div style="text-align:center;min-width:200px;padding-top:8px;padding-bottom:6px;">
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${Math.max(10, docConfig.footerFontSize - 0.5)}px;line-height:1.65;">${escapeHtml(resolvedDirectorLine1)}</div>
           <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${Math.max(10, docConfig.footerFontSize - 0.5)}px;line-height:1.65;margin-top:3px;">${escapeHtml(resolvedDirectorTitle)}</div>
+          ${buildPrincipalApprovalPdfGapHtml(
+            scoreSheetApproval,
+            docConfig.directorNameGapPx
+          )}
           ${
             resolvedDirectorName
-              ? `<div style="font-weight:700;font-size:${docConfig.footerFontSize + 1}px;line-height:1.85;margin-top:${docConfig.directorNameGapPx}px;position:relative;left:${docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(resolvedDirectorName)}</div>`
+              ? `<div style="font-weight:700;font-size:${docConfig.footerFontSize + 1}px;line-height:1.85;position:relative;left:${docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(resolvedDirectorName)}</div>`
               : ''
           }
         </div>`
@@ -1100,8 +1150,12 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
             <div style="font-size:${docConfig.footerFontSize}px;line-height:1.65;margin-top:2px;">${escapeHtml(resolvedSolarDate)}</div>
             <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${Math.max(10, docConfig.footerFontSize - 0.5)}px;line-height:1.65;margin-top:4px;">${escapeHtml(resolvedTeacherTitle)}</div>
             ${buildTeacherSignaturePdfGapHtml(
-              docConfig.teacherSigned,
-              teacherProfile?.signatureDataUrl,
+              isPrincipalReviewMode
+                ? Boolean(scoreSheetApproval?.teacherSigned)
+                : docConfig.teacherSigned,
+              isPrincipalReviewMode
+                ? scoreSheetApproval?.teacherSignatureDataUrl
+                : teacherProfile?.signatureDataUrl,
               docConfig.teacherNameGapPx
             )}
             ${
@@ -2189,11 +2243,17 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
             >
               {resolvedDirectorTitle}
             </div>
+            <PrincipalApprovalSlot
+              reportType="score_sheet"
+              periodKey={approvalPeriodKey}
+              periodLabel={periodSubtitleLabel}
+              gapHeightPx={docConfig.directorNameGapPx}
+              hasDirectorName={Boolean(resolvedDirectorName)}
+            />
             {resolvedDirectorName && (
               <div
                 style={{
                   fontSize: `${docConfig.footerFontSize + 1}px`,
-                  marginTop: `${docConfig.directorNameGapPx}px`,
                   position: 'relative',
                   left: `${docConfig.directorNameOffsetX}px`,
                 }}
@@ -2228,7 +2288,20 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
           </div>
           <TeacherSignatureSlot
             signed={docConfig.teacherSigned}
-            onToggleSigned={(next) => updateDocConfig('teacherSigned', next)}
+            reportType="score_sheet"
+            periodKey={approvalPeriodKey}
+            onToggleSigned={(next) => {
+              updateDocConfig('teacherSigned', next);
+              void syncTeacherSignature({
+                reportType: 'score_sheet',
+                periodKey: approvalPeriodKey,
+                periodLabel: periodSubtitleLabel,
+                teacherSigned: next,
+                teacherSignatureDataUrl: next
+                  ? teacherProfile?.signatureDataUrl
+                  : '',
+              });
+            }}
             gapHeightPx={docConfig.teacherNameGapPx}
           />
           {resolvedSignTeacherName && (
@@ -2852,20 +2925,22 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
             ជ្រើសរើស ប្រចាំខែ ឆមាសទី១ ឬឆមាសទី២ និងប្រចាំឆ្នាំ
           </label>
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsDocEditorOpen((v) => !v)}
-              aria-expanded={isDocEditorOpen}
-              className={`h-7 sm:h-8 px-2.5 sm:px-3 rounded-full border text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-colors whitespace-nowrap cursor-pointer ${
-                isDocEditorOpen
-                  ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-200'
-                  : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
-              }`}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="sm:hidden">កែប្រែ</span>
-              <span className="hidden sm:inline">កែប្រែឯកសារ</span>
-            </button>
+            {!isPrincipalReviewMode && (
+              <button
+                type="button"
+                onClick={() => setIsDocEditorOpen((v) => !v)}
+                aria-expanded={isDocEditorOpen}
+                className={`h-7 sm:h-8 px-2.5 sm:px-3 rounded-full border text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-colors whitespace-nowrap cursor-pointer ${
+                  isDocEditorOpen
+                    ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-200'
+                    : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span className="sm:hidden">កែប្រែ</span>
+                <span className="hidden sm:inline">កែប្រែឯកសារ</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void handleOpenPdfPreview()}
