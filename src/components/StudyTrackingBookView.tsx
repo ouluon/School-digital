@@ -54,6 +54,7 @@ import { useReportApprovalContext } from '../contexts/ReportApprovalContext';
 import {
   PrincipalApprovalSlot,
   buildPrincipalApprovalPdfGapHtml,
+  calcPrincipalStampSizePx,
 } from './PrincipalApprovalSlot';
 import {
   PdfMarginsMm,
@@ -952,17 +953,29 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
       : '........';
 
     const directorHtml = docConfig.showDirectorBlock
-      ? `<div style="text-align:center;min-width:170px;">
-          <div style="${moulStyle}font-size:11px;line-height:1.65;">${escapeHtml(docConfig.directorLine1)}</div>
-          <div style="${moulStyle}font-size:11px;line-height:1.65;">${escapeHtml(docConfig.directorTitle)}</div>
+      ? `<div style="position:relative;isolation:isolate;text-align:center;min-width:170px;overflow:visible;">
+          <div style="position:relative;z-index:2;${moulStyle}font-size:11px;line-height:1.65;">${escapeHtml(docConfig.directorLine1)}</div>
+          <div style="position:relative;z-index:2;${moulStyle}font-size:11px;line-height:1.65;">${escapeHtml(docConfig.directorTitle)}</div>
           ${buildPrincipalApprovalPdfGapHtml(
             trackingBookApproval,
             Math.max(10, docConfig.directorNameGapPx - 15),
-            { maxSigHeightPx: 42, maxSigWidthPx: 115, maxStampSizePx: 58, padTopPx: 4 }
+            {
+              stampSizePx: calcPrincipalStampSizePx({
+                orientation: 'landscape',
+                widthPx: BOOKLET_WIDTH_PX,
+                marginLeftMm: docConfig.marginLeftMm,
+                marginRightMm: docConfig.marginRightMm,
+              }),
+              stampOffsetTopPx: 40,
+              maxSigHeightPx: 58,
+              maxSigWidthPx: 145,
+              padTopPx: 0,
+              compact: true,
+            }
           )}
           ${
             docConfig.directorName.trim()
-              ? `<div style="${bodyStyle}font-size:11.5px;font-weight:700;transform:translateX(${docConfig.directorNameOffsetX}px);">${escapeHtml(docConfig.directorName.trim())}</div>`
+              ? `<div style="position:relative;z-index:2;${bodyStyle}font-size:11.5px;font-weight:700;transform:translateX(${docConfig.directorNameOffsetX}px);">${escapeHtml(docConfig.directorName.trim())}</div>`
               : ''
           }
         </div>`
@@ -1592,11 +1605,11 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
 
               <div className="flex items-start justify-between gap-2 px-2 pt-0.5">
                 {docConfig.showDirectorBlock ? (
-                  <div className="text-center min-w-[170px] pt-1">
-                    <div className="font-['Moul','Hanuman',serif] font-normal text-[11px] leading-snug">
+                  <div className="relative isolate overflow-visible text-center min-w-[170px] pt-1">
+                    <div className="relative z-[2] font-['Moul','Hanuman',serif] font-normal text-[11px] leading-snug">
                       {docConfig.directorLine1}
                     </div>
-                    <div className="font-['Moul','Hanuman',serif] font-normal text-[11px] leading-snug">
+                    <div className="relative z-[2] font-['Moul','Hanuman',serif] font-normal text-[11px] leading-snug">
                       {docConfig.directorTitle}
                     </div>
                     <PrincipalApprovalSlot
@@ -1604,9 +1617,15 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                       periodKey={approvalPeriodKey}
                       periodLabel={periodTitleRed}
                       gapHeightPx={Math.max(10, docConfig.directorNameGapPx - 15)}
-                      maxSigHeightPx={42}
-                      maxSigWidthPx={115}
-                      maxStampSizePx={58}
+                      stampSizePx={calcPrincipalStampSizePx({
+                        orientation: 'landscape',
+                        widthPx: BOOKLET_WIDTH_PX,
+                        marginLeftMm: docConfig.marginLeftMm,
+                        marginRightMm: docConfig.marginRightMm,
+                      })}
+                      stampOffsetTopPx={36}
+                      maxSigHeightPx={58}
+                      maxSigWidthPx={145}
                       compact
                       hasDirectorName={Boolean(docConfig.directorName.trim())}
                     />
@@ -1615,7 +1634,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                         style={{
                           transform: `translateX(${docConfig.directorNameOffsetX}px)`,
                         }}
-                        className="text-[11.5px] font-bold"
+                        className="relative z-[2] text-[11.5px] font-bold"
                       >
                         {docConfig.directorName.trim()}
                       </div>

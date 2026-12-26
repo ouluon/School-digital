@@ -7,14 +7,36 @@ import {
   isValidProfileStampUrl,
 } from '../services/userProfile';
 
+/**
+ * Computes the exact CSS pixel dimension of an official 3.4cm × 3.4cm
+ * (34mm × 34mm) Cambodian school stamp for a given A4 report canvas width
+ * and page margins, so live previews and printed PDFs match to the millimeter.
+ */
+export function calcPrincipalStampSizePx(params: {
+  orientation: 'portrait' | 'landscape';
+  widthPx: number;
+  marginLeftMm: number;
+  marginRightMm: number;
+}): number {
+  const pageWidthMm = params.orientation === 'landscape' ? 297 : 210;
+  const printableWidthMm = Math.max(
+    80,
+    pageWidthMm - Math.max(0, params.marginLeftMm) - Math.max(0, params.marginRightMm)
+  );
+  return Math.round((34 / printableWidthMm) * params.widthPx);
+}
+
 interface PrincipalApprovalSlotProps {
   reportType: ReportApprovalType;
   periodKey?: string;
   periodLabel?: string;
   gapHeightPx: number;
+  /** Exact pixel width/height corresponding to 3.4cm × 3.4cm on the A4 sheet */
+  stampSizePx?: number;
+  /** How far above the slot (in px) the stamp's top edge rises behind "បានឃើញ និងឯកភាព" */
+  stampOffsetTopPx?: number;
   maxSigHeightPx?: number;
   maxSigWidthPx?: number;
-  maxStampSizePx?: number;
   compact?: boolean;
   hasDirectorName?: boolean;
 }
@@ -22,9 +44,10 @@ interface PrincipalApprovalSlotProps {
 /**
  * Displays right below "បានឃើញ និងឯកភាព / នាយកសាលា" inside the live report
  * preview across all reports in Tab "ផ្សេងៗ":
- *  - When the Principal has signed & stamped this report: renders their real
- *    transparent signature overlaid with the official school stamp.
- *    (In Principal review mode, hovering also exposes a quick remove button.)
+ *  - Official layout matching Cambodian school documents:
+ *      • 3.4cm × 3.4cm round stamp behind the left side of "បានឃើញ និងឯកភាព" / "នាយកសាលា" (z-0)
+ *      • Text lines in front (z-2 — set on parent director block lines)
+ *      • Principal's blue signature just below "នាយកសាលា", overlapping the lower-right of the stamp (z-3)
  *  - When not yet signed:
  *      • In Teacher mode: displays a subtle "រង់ចាំអនុម័ត" indicator.
  *      • In Principal review mode: displays an interactive "ចុះហត្ថលេខា" button.
@@ -35,9 +58,10 @@ export const PrincipalApprovalSlot: React.FC<PrincipalApprovalSlotProps> = ({
   periodKey,
   periodLabel,
   gapHeightPx,
+  stampSizePx,
+  stampOffsetTopPx,
   maxSigHeightPx,
   maxSigWidthPx,
-  maxStampSizePx,
   compact = false,
   hasDirectorName = false,
 }) => {
@@ -67,10 +91,16 @@ export const PrincipalApprovalSlot: React.FC<PrincipalApprovalSlotProps> = ({
   const isApproved = Boolean(approval?.principalSigned && (sigUrl || stampUrl));
 
   if (isApproved) {
-    const resolvedSigH = Math.round(maxSigHeightPx ?? (compact ? 42 : 76));
-    const resolvedSigW = Math.round(maxSigWidthPx ?? (compact ? 115 : 165));
-    const resolvedStamp = Math.round(maxStampSizePx ?? (compact ? 58 : 98));
-    const padTop = compact ? 1 : 6;
+    // Official stamp size: 3.4cm × 3.4cm (approx 129px–145px on A4 canvas)
+    const resolvedStamp = Math.round(stampSizePx ?? 136);
+    const resolvedStampTop = -Math.round(stampOffsetTopPx ?? (compact ? 40 : 48));
+    const resolvedStampMarginLeft = -Math.round(resolvedStamp * 0.78);
+
+    // Signature sits below "នាយកសាលា", overlapping the lower-right rim of the stamp
+    const resolvedSigH = Math.round(maxSigHeightPx ?? (compact ? 62 : 78));
+    const resolvedSigW = Math.round(maxSigWidthPx ?? (compact ? 155 : 195));
+    const resolvedSigTop = compact ? -2 : 4;
+    const resolvedSigShiftX = Math.round(resolvedStamp * 0.24);
 
     return (
       <div
@@ -79,22 +109,36 @@ export const PrincipalApprovalSlot: React.FC<PrincipalApprovalSlotProps> = ({
           isPrincipalReviewMode ? 'group' : 'pointer-events-none'
         }`}
       >
-        <div
-          style={{ top: `${padTop}px`, height: `${Math.max(resolvedSigH + 10, resolvedStamp)}px` }}
-          className="absolute left-0 right-0 flex items-center justify-center z-10 pointer-events-none"
-        >
-          {stampUrl && (
-            <img
-              src={stampUrl}
-              alt="ត្រាសាលា"
-              style={{
-                maxHeight: `${resolvedStamp}px`,
-                maxWidth: `${resolvedStamp}px`,
-              }}
-              className="absolute left-[28%] top-1/2 -translate-x-1/2 -translate-y-1/2 w-auto h-auto object-contain opacity-90 select-none block"
-            />
-          )}
-          {sigUrl && (
+        {/* 3.4cm × 3.4cm Official Stamp (z-0, behind "បានឃើញ និងឯកភាព" & signature) */}
+        {stampUrl && (
+          <img
+            src={stampUrl}
+            alt="ត្រាសាលា"
+            style={{
+              position: 'absolute',
+              top: `${resolvedStampTop}px`,
+              left: '50%',
+              marginLeft: `${resolvedStampMarginLeft}px`,
+              width: `${resolvedStamp}px`,
+              height: `${resolvedStamp}px`,
+              objectFit: 'contain',
+              opacity: 0.88,
+              zIndex: 0,
+            }}
+            className="pointer-events-none select-none block max-w-none"
+          />
+        )}
+
+        {/* Principal Signature (z-3, in front of stamp, overlapping lower-right) */}
+        {sigUrl && (
+          <div
+            style={{
+              top: `${resolvedSigTop}px`,
+              marginLeft: `${resolvedSigShiftX}px`,
+              zIndex: 3,
+            }}
+            className="absolute left-0 right-0 flex justify-center pointer-events-none"
+          >
             <img
               src={sigUrl}
               alt="ហត្ថលេខានាយកសាលា"
@@ -102,10 +146,11 @@ export const PrincipalApprovalSlot: React.FC<PrincipalApprovalSlotProps> = ({
                 maxHeight: `${resolvedSigH}px`,
                 maxWidth: `${resolvedSigW}px`,
               }}
-              className="relative z-10 w-auto h-auto object-contain select-none block"
+              className="w-auto h-auto object-contain select-none block max-w-none"
             />
-          )}
-        </div>
+          </div>
+        )}
+
         {isPrincipalReviewMode && approval && principalUnsign && (
           <button
             type="button"
@@ -113,8 +158,8 @@ export const PrincipalApprovalSlot: React.FC<PrincipalApprovalSlotProps> = ({
             onClick={() => void principalUnsign(approval)}
             title="ដកហត្ថលេខានាយកសាលាចេញ"
             aria-label="ដកហត្ថលេខានាយកសាលាចេញ"
-            style={{ top: `${Math.max(0, padTop - 4)}px` }}
-            className="absolute right-1/2 translate-x-[96px] z-20 opacity-0 group-hover:opacity-100 focus:opacity-100 w-5 h-5 rounded-full bg-white/95 border border-rose-200 text-rose-600 shadow-xs flex items-center justify-center transition-opacity cursor-pointer disabled:opacity-50"
+            style={{ top: `${Math.max(0, resolvedSigTop - 4)}px` }}
+            className="absolute right-1/2 translate-x-[112px] z-20 opacity-0 group-hover:opacity-100 focus:opacity-100 w-5 h-5 rounded-full bg-white/95 border border-rose-200 text-rose-600 shadow-xs flex items-center justify-center transition-opacity cursor-pointer disabled:opacity-50"
           >
             <X className="w-3 h-3" />
           </button>
@@ -176,7 +221,11 @@ export const PrincipalApprovalSlot: React.FC<PrincipalApprovalSlotProps> = ({
 };
 
 /**
- * Generates clean HTML for the Principal's signature and stamp inside PDF exports.
+ * Generates clean HTML for the Principal's 3.4cm × 3.4cm round school stamp
+ * and signature inside PDF exports (matching the live preview identically).
+ *
+ * Uses zero CSS transforms (pure absolute + margin-left) so html2canvas
+ * renders the exact position and scale faithfully.
  * When unsigned, renders only the empty gap matching gapHeightPx so PDFs never
  * include the "រង់ចាំអនុម័ត" badge.
  */
@@ -184,10 +233,12 @@ export function buildPrincipalApprovalPdfGapHtml(
   approval: ReportApprovalRecord | null | undefined,
   gapHeightPx: number,
   options?: {
+    stampSizePx?: number;
+    stampOffsetTopPx?: number;
     maxSigHeightPx?: number;
     maxSigWidthPx?: number;
-    maxStampSizePx?: number;
     padTopPx?: number;
+    compact?: boolean;
   }
 ): string {
   const safeGap = Math.max(8, Math.round(gapHeightPx));
@@ -208,20 +259,22 @@ export function buildPrincipalApprovalPdfGapHtml(
     return `<div style="height:${safeGap}px;"></div>`;
   }
 
-  const maxSigH = Math.round(options?.maxSigHeightPx ?? 74);
-  const maxSigW = Math.round(options?.maxSigWidthPx ?? 165);
-  const maxStamp = Math.round(options?.maxStampSizePx ?? 98);
-  const topPx = Math.round(options?.padTopPx ?? 8);
-  const layerH = Math.max(maxSigH + 8, maxStamp);
+  const compact = Boolean(options?.compact);
+  const stampSize = Math.round(options?.stampSizePx ?? 136);
+  const stampTop = -Math.round(options?.stampOffsetTopPx ?? (compact ? 40 : 48));
+  const stampMarginLeft = -Math.round(stampSize * 0.78);
+
+  const maxSigH = Math.round(options?.maxSigHeightPx ?? (compact ? 62 : 78));
+  const maxSigW = Math.round(options?.maxSigWidthPx ?? (compact ? 155 : 195));
+  const sigTop = Math.round(options?.padTopPx ?? (compact ? 0 : 6));
+  const sigShiftLeft = Math.round(stampSize * 0.24);
 
   const stampHtml = stampUrl
-    ? `<img src="${stampUrl}" alt="" style="position:absolute;left:22%;top:50%;margin-top:-${Math.round(
-        maxStamp / 2
-      )}px;max-height:${maxStamp}px;max-width:${maxStamp}px;width:auto;height:auto;object-fit:contain;opacity:0.9;display:block;" />`
+    ? `<img src="${stampUrl}" alt="" style="position:absolute;top:${stampTop}px;left:50%;margin-left:${stampMarginLeft}px;width:${stampSize}px;height:${stampSize}px;object-fit:contain;opacity:0.88;z-index:0;display:block;max-width:none;" />`
     : '';
   const sigHtml = sigUrl
-    ? `<img src="${sigUrl}" alt="" style="position:relative;z-index:2;max-height:${maxSigH}px;max-width:${maxSigW}px;width:auto;height:auto;object-fit:contain;display:inline-block;margin:0 auto;" />`
+    ? `<div style="position:absolute;left:0;right:0;top:${sigTop}px;margin-left:${sigShiftLeft}px;text-align:center;z-index:3;pointer-events:none;"><img src="${sigUrl}" alt="" style="max-height:${maxSigH}px;max-width:${maxSigW}px;width:auto;height:auto;object-fit:contain;display:inline-block;margin:0 auto;" /></div>`
     : '';
 
-  return `<div style="position:relative;height:${safeGap}px;overflow:visible;"><div style="position:absolute;left:0;right:0;top:${topPx}px;height:${layerH}px;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:1;">${stampHtml}${sigHtml}</div></div>`;
+  return `<div style="position:relative;height:${safeGap}px;overflow:visible;">${stampHtml}${sigHtml}</div>`;
 }

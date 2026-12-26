@@ -51,6 +51,7 @@ import { useReportApprovalContext } from '../contexts/ReportApprovalContext';
 import {
   PrincipalApprovalSlot,
   buildPrincipalApprovalPdfGapHtml,
+  calcPrincipalStampSizePx,
 } from './PrincipalApprovalSlot';
 import {
   isIosDevice,
@@ -1085,16 +1086,26 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
       : '<div></div>';
 
     const directorHtml = docConfig.showDirectorBlock
-      ? `<div style="text-align:center;min-width:200px;padding-top:8px;padding-bottom:6px;">
-          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${Math.max(10, docConfig.footerFontSize - 0.5)}px;line-height:1.65;">${escapeHtml(resolvedDirectorLine1)}</div>
-          <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${Math.max(10, docConfig.footerFontSize - 0.5)}px;line-height:1.65;margin-top:3px;">${escapeHtml(resolvedDirectorTitle)}</div>
+      ? `<div style="position:relative;isolation:isolate;text-align:center;min-width:200px;padding-top:8px;padding-bottom:6px;overflow:visible;">
+          <div style="position:relative;z-index:2;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${Math.max(10, docConfig.footerFontSize - 0.5)}px;line-height:1.65;">${escapeHtml(resolvedDirectorLine1)}</div>
+          <div style="position:relative;z-index:2;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${Math.max(10, docConfig.footerFontSize - 0.5)}px;line-height:1.65;margin-top:3px;">${escapeHtml(resolvedDirectorTitle)}</div>
           ${buildPrincipalApprovalPdfGapHtml(
             scoreSheetApproval,
-            docConfig.directorNameGapPx
+            docConfig.directorNameGapPx,
+            {
+              stampSizePx: calcPrincipalStampSizePx({
+                orientation: 'landscape',
+                widthPx: SHEET_WIDTH_PX,
+                marginLeftMm: docConfig.marginLeftMm,
+                marginRightMm: docConfig.marginRightMm,
+              }),
+              stampOffsetTopPx: Math.round(Math.max(10, docConfig.footerFontSize - 0.5) * 3.8 + 6),
+              padTopPx: 8,
+            }
           )}
           ${
             resolvedDirectorName
-              ? `<div style="font-weight:700;font-size:${docConfig.footerFontSize + 1}px;line-height:1.85;position:relative;left:${docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(resolvedDirectorName)}</div>`
+              ? `<div style="position:relative;z-index:2;font-weight:700;font-size:${docConfig.footerFontSize + 1}px;line-height:1.85;left:${docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(resolvedDirectorName)}</div>`
               : ''
           }
         </div>`
@@ -2230,16 +2241,16 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
       {/* 3-Column Footer: Director | Teacher & Dates | Score Distribution */}
       <div className="flex items-start justify-between gap-5 mt-1.5 px-5 pb-2">
         {docConfig.showDirectorBlock ? (
-          <div className="text-center min-w-[200px] pt-2 pb-1.5">
+          <div className="relative isolate overflow-visible text-center min-w-[200px] pt-2 pb-1.5">
             <div
               style={{ fontSize: `${Math.max(10, docConfig.footerFontSize - 0.5)}px` }}
-              className="font-['Moul','Hanuman',serif] font-normal leading-relaxed"
+              className="relative z-[2] font-['Moul','Hanuman',serif] font-normal leading-relaxed"
             >
               {resolvedDirectorLine1}
             </div>
             <div
               style={{ fontSize: `${Math.max(10, docConfig.footerFontSize - 0.5)}px` }}
-              className="font-['Moul','Hanuman',serif] font-normal leading-relaxed mt-0.5"
+              className="relative z-[2] font-['Moul','Hanuman',serif] font-normal leading-relaxed mt-0.5"
             >
               {resolvedDirectorTitle}
             </div>
@@ -2248,6 +2259,13 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
               periodKey={approvalPeriodKey}
               periodLabel={periodSubtitleLabel}
               gapHeightPx={docConfig.directorNameGapPx}
+              stampSizePx={calcPrincipalStampSizePx({
+                orientation: 'landscape',
+                widthPx: SHEET_WIDTH_PX,
+                marginLeftMm: docConfig.marginLeftMm,
+                marginRightMm: docConfig.marginRightMm,
+              })}
+              stampOffsetTopPx={Math.round(Math.max(10, docConfig.footerFontSize - 0.5) * 3.8 + 6)}
               hasDirectorName={Boolean(resolvedDirectorName)}
             />
             {resolvedDirectorName && (
@@ -2257,7 +2275,7 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
                   position: 'relative',
                   left: `${docConfig.directorNameOffsetX}px`,
                 }}
-                className="font-bold leading-[1.85] pb-2"
+                className="relative z-[2] font-bold leading-[1.85] pb-2"
               >
                 {resolvedDirectorName}
               </div>

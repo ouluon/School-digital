@@ -50,6 +50,7 @@ import { useReportApprovalContext } from '../contexts/ReportApprovalContext';
 import {
   PrincipalApprovalSlot,
   buildPrincipalApprovalPdfGapHtml,
+  calcPrincipalStampSizePx,
 } from './PrincipalApprovalSlot';
 import {
   GOLDEN_FRAME_BOTTOM_PAD,
@@ -1313,20 +1314,30 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
     const directorHtml = docConfig.showDirectorBlock
       ? `
-          <div style="text-align:center;min-width:195px;padding-top:34px;padding-bottom:6px;">
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${rankingSignHeaderFontPx}px;line-height:1.65;">${escapeHtml(
+          <div style="position:relative;isolation:isolate;text-align:center;min-width:195px;padding-top:34px;padding-bottom:6px;overflow:visible;">
+            <div style="position:relative;z-index:2;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${rankingSignHeaderFontPx}px;line-height:1.65;">${escapeHtml(
               resolvedDirectorLine1
             )}</div>
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${rankingSignHeaderFontPx}px;line-height:1.65;margin-top:5px;">${escapeHtml(
+            <div style="position:relative;z-index:2;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${rankingSignHeaderFontPx}px;line-height:1.65;margin-top:5px;">${escapeHtml(
               resolvedDirectorTitle
             )}</div>
             ${buildPrincipalApprovalPdfGapHtml(
               rankingApproval,
-              docConfig.directorNameGapPx
+              docConfig.directorNameGapPx,
+              {
+                stampSizePx: calcPrincipalStampSizePx({
+                  orientation: 'portrait',
+                  widthPx: 780,
+                  marginLeftMm: docConfig.marginLeftMm,
+                  marginRightMm: docConfig.marginRightMm,
+                }),
+                stampOffsetTopPx: Math.round(rankingSignHeaderFontPx * 3.8 + 8),
+                padTopPx: 8,
+              }
             )}
             ${
               resolvedDirectorName
-                ? `<div style="font-weight:700;font-size:${rankingSummaryFontPx}px;line-height:1.85;position:relative;left:${docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
+                ? `<div style="position:relative;z-index:2;font-weight:700;font-size:${rankingSummaryFontPx}px;line-height:1.85;left:${docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
                     resolvedDirectorName
                   )}</div>`
                 : ''
@@ -1587,20 +1598,30 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     const slot5 = activeHonorRows[4];
 
     const directorHtml = honorDocConfig.showDirectorBlock
-      ? `<div style="text-align:center;min-width:210px;padding-top:30px;padding-bottom:6px;">
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${footerFs}px;line-height:1.65;">${escapeHtml(
+      ? `<div style="position:relative;isolation:isolate;text-align:center;min-width:210px;padding-top:30px;padding-bottom:6px;overflow:visible;">
+            <div style="position:relative;z-index:2;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${footerFs}px;line-height:1.65;">${escapeHtml(
               resolvedHonorDirectorLine1
             )}</div>
-            <div style="font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${footerFs}px;line-height:1.65;margin-top:4px;">${escapeHtml(
+            <div style="position:relative;z-index:2;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${footerFs}px;line-height:1.65;margin-top:4px;">${escapeHtml(
               resolvedHonorDirectorTitle
             )}</div>
             ${buildPrincipalApprovalPdfGapHtml(
               honorApproval,
-              honorDocConfig.directorNameGapPx
+              honorDocConfig.directorNameGapPx,
+              {
+                stampSizePx: calcPrincipalStampSizePx({
+                  orientation: 'portrait',
+                  widthPx: 780,
+                  marginLeftMm: honorDocConfig.marginLeftMm,
+                  marginRightMm: honorDocConfig.marginRightMm,
+                }),
+                stampOffsetTopPx: Math.round(footerFs * 3.8 + 8),
+                padTopPx: 8,
+              }
             )}
             ${
               resolvedHonorDirectorName
-                ? `<div style="font-weight:700;font-size:${footerFs + 1}px;line-height:1.85;position:relative;left:${honorDocConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
+                ? `<div style="position:relative;z-index:2;font-weight:700;font-size:${footerFs + 1}px;line-height:1.85;left:${honorDocConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
                     resolvedHonorDirectorName
                   )}</div>`
                 : ''
@@ -3580,16 +3601,16 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       {/* Signatures */}
       <div className="flex justify-between items-start mt-5 px-4">
         {docConfig.showDirectorBlock ? (
-          <div className="text-center min-w-[195px] pt-8">
+          <div className="relative isolate overflow-visible text-center min-w-[195px] pt-8">
             <div
               style={{ fontSize: `${rankingSignHeaderFontPx}px` }}
-              className="font-['Moul','Hanuman',serif] font-normal"
+              className="relative z-[2] font-['Moul','Hanuman',serif] font-normal"
             >
               {resolvedDirectorLine1}
             </div>
             <div
               style={{ fontSize: `${rankingSignHeaderFontPx}px` }}
-              className="font-['Moul','Hanuman',serif] font-normal mt-1"
+              className="relative z-[2] font-['Moul','Hanuman',serif] font-normal mt-1"
             >
               {resolvedDirectorTitle}
             </div>
@@ -3598,6 +3619,13 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               periodKey={approvalPeriodKey}
               periodLabel={periodSubtitleLabel}
               gapHeightPx={docConfig.directorNameGapPx}
+              stampSizePx={calcPrincipalStampSizePx({
+                orientation: 'portrait',
+                widthPx: 780,
+                marginLeftMm: docConfig.marginLeftMm,
+                marginRightMm: docConfig.marginRightMm,
+              })}
+              stampOffsetTopPx={Math.round(rankingSignHeaderFontPx * 3.8 + 8)}
               hasDirectorName={Boolean(resolvedDirectorName)}
             />
             {resolvedDirectorName && (
@@ -3607,7 +3635,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                   position: 'relative',
                   left: `${docConfig.directorNameOffsetX}px`,
                 }}
-                className="font-bold leading-[1.85] pb-2"
+                className="relative z-[2] font-bold leading-[1.85] pb-2"
               >
                 {resolvedDirectorName}
               </div>
@@ -4438,16 +4466,16 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       {/* Bottom Signatures */}
       <div className="flex justify-between items-start gap-6 mt-4 px-7 pb-5">
         {honorDocConfig.showDirectorBlock ? (
-          <div className="text-center min-w-[200px] pt-7">
+          <div className="relative isolate overflow-visible text-center min-w-[200px] pt-7">
             <div
               style={{ fontSize: `${honorDocConfig.footerFontSize}px` }}
-              className="font-['Moul','Hanuman',serif] font-normal"
+              className="relative z-[2] font-['Moul','Hanuman',serif] font-normal"
             >
               {resolvedHonorDirectorLine1}
             </div>
             <div
               style={{ fontSize: `${honorDocConfig.footerFontSize}px` }}
-              className="font-['Moul','Hanuman',serif] font-normal mt-1"
+              className="relative z-[2] font-['Moul','Hanuman',serif] font-normal mt-1"
             >
               {resolvedHonorDirectorTitle}
             </div>
@@ -4456,6 +4484,13 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               periodKey={approvalPeriodKey}
               periodLabel={periodSubtitleLabel}
               gapHeightPx={honorDocConfig.directorNameGapPx}
+              stampSizePx={calcPrincipalStampSizePx({
+                orientation: 'portrait',
+                widthPx: 780,
+                marginLeftMm: honorDocConfig.marginLeftMm,
+                marginRightMm: honorDocConfig.marginRightMm,
+              })}
+              stampOffsetTopPx={Math.round(honorDocConfig.footerFontSize * 3.8 + 8)}
               hasDirectorName={Boolean(resolvedHonorDirectorName)}
             />
             {resolvedHonorDirectorName && (
@@ -4465,7 +4500,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                   position: 'relative',
                   left: `${honorDocConfig.directorNameOffsetX}px`,
                 }}
-                className="font-bold"
+                className="relative z-[2] font-bold"
               >
                 {resolvedHonorDirectorName}
               </div>
