@@ -51,6 +51,12 @@ import {
   calcPrincipalStampSizePx,
 } from './PrincipalApprovalSlot';
 import {
+  DEFAULT_SIGNATURE_STAMP_ADJUST,
+  SignatureStampAdjustValues,
+  SignatureStampPositionControls,
+  normalizeSignatureStampAdjust,
+} from './SignatureStampPositionControls';
+import {
   CambodiaHoliday,
   fetchCambodiaHolidays,
   getHolidaysInMonth,
@@ -81,7 +87,7 @@ interface AttendanceReportViewProps {
   userId?: string | null;
 }
 
-interface AttendanceDocConfig {
+interface AttendanceDocConfig extends SignatureStampAdjustValues {
   rowPadY: number;
   tableFontSize: number;
   footerFontSize: number;
@@ -220,6 +226,7 @@ function getDefaultDocConfig(reportType: AttendanceReportType): AttendanceDocCon
     teacherNameGapPx: 44,
     teacherNameOffsetX: 0,
     teacherSigned: false,
+    ...DEFAULT_SIGNATURE_STAMP_ADJUST,
   };
 }
 
@@ -281,6 +288,7 @@ function normalizeAttendanceDocConfig(
       typeof parsed.teacherSigned === 'boolean'
         ? parsed.teacherSigned
         : defaults.teacherSigned,
+    ...normalizeSignatureStampAdjust(parsed),
   };
 }
 
@@ -840,12 +848,18 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
                       marginRightMm: docConfig.marginRightMm,
                     }),
                     stampOffsetTopPx: Math.round(Math.max(9.5, footerFontPx - 0.5) * 3.8 + 6),
+                    stampScale: docConfig.stampScale,
+                    stampOffsetX: docConfig.stampOffsetX,
+                    stampOffsetY: docConfig.stampOffsetY,
+                    principalSigScale: docConfig.principalSigScale,
+                    principalSigOffsetX: docConfig.principalSigOffsetX,
+                    principalSigOffsetY: docConfig.principalSigOffsetY,
                     padTopPx: 8,
                   }
                 )}
                 ${
                   resolvedDirectorName
-                    ? `<div style="position:relative;z-index:2;font-weight:700;font-size:${footerFontPx + 0.5}px;line-height:1.85;left:${docConfig.directorNameOffsetX}px;padding-bottom:10px;">${escapeHtml(resolvedDirectorName)}</div>`
+                    ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:${footerFontPx + 0.5}px;line-height:1.85;left:${docConfig.directorNameOffsetX}px;padding-bottom:10px;">${escapeHtml(resolvedDirectorName)}</div>`
                     : ''
                 }
               </div>`
@@ -862,7 +876,13 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             isPrincipalReviewMode
               ? attendanceApproval?.teacherSignatureDataUrl
               : teacherProfile?.signatureDataUrl,
-            docConfig.teacherNameGapPx
+            docConfig.teacherNameGapPx,
+            undefined,
+            {
+              sigScale: docConfig.teacherSigScale,
+              sigOffsetX: docConfig.teacherSigOffsetX,
+              sigOffsetY: docConfig.teacherSigOffsetY,
+            }
           )}
           ${
             resolvedSignTeacherName
@@ -1615,16 +1635,24 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
               marginRightMm: docConfig.marginRightMm,
             })}
             stampOffsetTopPx={Math.round(Math.max(9.5, footerFontPx - 0.5) * 3.8 + 6)}
+            stampScale={docConfig.stampScale}
+            stampOffsetX={docConfig.stampOffsetX}
+            stampOffsetY={docConfig.stampOffsetY}
+            principalSigScale={docConfig.principalSigScale}
+            principalSigOffsetX={docConfig.principalSigOffsetX}
+            principalSigOffsetY={docConfig.principalSigOffsetY}
             hasDirectorName={Boolean(resolvedDirectorName)}
           />
           {resolvedDirectorName && (
             <div
               style={{
+                fontFamily: "'Khmer OS Muol Light','Moul','Hanuman',serif",
                 fontSize: `${footerFontPx + 0.5}px`,
                 position: 'relative',
                 left: `${docConfig.directorNameOffsetX}px`,
+                color: '#dc2626',
               }}
-              className="relative z-[2] font-bold leading-[1.85] pb-2"
+              className="relative z-[2] font-normal leading-[1.85] pb-2"
             >
               {resolvedDirectorName}
             </div>
@@ -1673,6 +1701,9 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             });
           }}
           gapHeightPx={docConfig.teacherNameGapPx}
+          sigScale={docConfig.teacherSigScale}
+          sigOffsetX={docConfig.teacherSigOffsetX}
+          sigOffsetY={docConfig.teacherSigOffsetY}
         />
         {resolvedSignTeacherName && (
           <div
@@ -3050,6 +3081,14 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
               onChange: (v) => updateDocConfig('teacherNameOffsetX', v),
               resetAction: () => updateDocConfig('teacherNameOffsetX', 0),
             })}
+            <SignatureStampPositionControls
+              values={docConfig}
+              onChange={(key, value) => updateDocConfig(key, value)}
+              onReset={() =>
+                setDocConfig((prev) => ({ ...prev, ...DEFAULT_SIGNATURE_STAMP_ADJUST }))
+              }
+              showDirectorControls={docConfig.showDirectorBlock}
+            />
           </div>
         </div>
       )}

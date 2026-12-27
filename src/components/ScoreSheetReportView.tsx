@@ -54,6 +54,12 @@ import {
   calcPrincipalStampSizePx,
 } from './PrincipalApprovalSlot';
 import {
+  DEFAULT_SIGNATURE_STAMP_ADJUST,
+  SignatureStampAdjustValues,
+  SignatureStampPositionControls,
+  normalizeSignatureStampAdjust,
+} from './SignatureStampPositionControls';
+import {
   isIosDevice,
   isIosThirdPartyBrowser,
   shareFileViaNativeSheet,
@@ -77,7 +83,7 @@ interface ScoreSheetReportViewProps {
   userId?: string | null;
 }
 
-interface ScoreSheetDocConfig {
+interface ScoreSheetDocConfig extends SignatureStampAdjustValues {
   rowPaddingY: number;
   headerHeightPx: number;
   tableFontSize: number;
@@ -143,6 +149,7 @@ const DEFAULT_CONFIG: ScoreSheetDocConfig = {
   teacherNameOffsetX: 0,
   teacherSigned: false,
   footerFontSize: 12,
+  ...DEFAULT_SIGNATURE_STAMP_ADJUST,
 };
 
 function clampNum(val: unknown, min: number, max: number, fallback: number): number {
@@ -226,6 +233,7 @@ function normalizeScoreSheetConfig(
         ? parsed.teacherSigned
         : DEFAULT_CONFIG.teacherSigned,
     footerFontSize: clampNum(parsed.footerFontSize, 10, 15, DEFAULT_CONFIG.footerFontSize),
+    ...normalizeSignatureStampAdjust(parsed),
   };
 }
 
@@ -1100,12 +1108,18 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
                 marginRightMm: docConfig.marginRightMm,
               }),
               stampOffsetTopPx: Math.round(Math.max(10, docConfig.footerFontSize - 0.5) * 3.8 + 6),
+              stampScale: docConfig.stampScale,
+              stampOffsetX: docConfig.stampOffsetX,
+              stampOffsetY: docConfig.stampOffsetY,
+              principalSigScale: docConfig.principalSigScale,
+              principalSigOffsetX: docConfig.principalSigOffsetX,
+              principalSigOffsetY: docConfig.principalSigOffsetY,
               padTopPx: 8,
             }
           )}
           ${
             resolvedDirectorName
-              ? `<div style="position:relative;z-index:2;font-weight:700;font-size:${docConfig.footerFontSize + 1}px;line-height:1.85;left:${docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(resolvedDirectorName)}</div>`
+              ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:${docConfig.footerFontSize + 1}px;line-height:1.85;left:${docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(resolvedDirectorName)}</div>`
               : ''
           }
         </div>`
@@ -1167,7 +1181,13 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
               isPrincipalReviewMode
                 ? scoreSheetApproval?.teacherSignatureDataUrl
                 : teacherProfile?.signatureDataUrl,
-              docConfig.teacherNameGapPx
+              docConfig.teacherNameGapPx,
+              undefined,
+              {
+                sigScale: docConfig.teacherSigScale,
+                sigOffsetX: docConfig.teacherSigOffsetX,
+                sigOffsetY: docConfig.teacherSigOffsetY,
+              }
             )}
             ${
               resolvedSignTeacherName
@@ -2266,16 +2286,24 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
                 marginRightMm: docConfig.marginRightMm,
               })}
               stampOffsetTopPx={Math.round(Math.max(10, docConfig.footerFontSize - 0.5) * 3.8 + 6)}
+              stampScale={docConfig.stampScale}
+              stampOffsetX={docConfig.stampOffsetX}
+              stampOffsetY={docConfig.stampOffsetY}
+              principalSigScale={docConfig.principalSigScale}
+              principalSigOffsetX={docConfig.principalSigOffsetX}
+              principalSigOffsetY={docConfig.principalSigOffsetY}
               hasDirectorName={Boolean(resolvedDirectorName)}
             />
             {resolvedDirectorName && (
               <div
                 style={{
+                  fontFamily: "'Khmer OS Muol Light','Moul','Hanuman',serif",
                   fontSize: `${docConfig.footerFontSize + 1}px`,
                   position: 'relative',
                   left: `${docConfig.directorNameOffsetX}px`,
+                  color: '#dc2626',
                 }}
-                className="relative z-[2] font-bold leading-[1.85] pb-2"
+                className="relative z-[2] font-normal leading-[1.85] pb-2"
               >
                 {resolvedDirectorName}
               </div>
@@ -2321,6 +2349,9 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
               });
             }}
             gapHeightPx={docConfig.teacherNameGapPx}
+            sigScale={docConfig.teacherSigScale}
+            sigOffsetX={docConfig.teacherSigOffsetX}
+            sigOffsetY={docConfig.teacherSigOffsetY}
           />
           {resolvedSignTeacherName && (
             <div
@@ -2903,6 +2934,14 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
                   ? () => updateDocConfig('teacherNameOffsetX', 0)
                   : undefined,
             })}
+            <SignatureStampPositionControls
+              values={docConfig}
+              onChange={(key, value) => updateDocConfig(key, value)}
+              onReset={() =>
+                setDocConfig((prev) => ({ ...prev, ...DEFAULT_SIGNATURE_STAMP_ADJUST }))
+              }
+              showDirectorControls={docConfig.showDirectorBlock}
+            />
           </div>
         </div>
       )}

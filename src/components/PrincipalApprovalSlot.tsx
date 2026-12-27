@@ -35,6 +35,12 @@ interface PrincipalApprovalSlotProps {
   stampSizePx?: number;
   /** How far above the slot (in px) the stamp's top edge rises behind "បានឃើញ និងឯកភាព" */
   stampOffsetTopPx?: number;
+  stampScale?: number;
+  stampOffsetX?: number;
+  stampOffsetY?: number;
+  principalSigScale?: number;
+  principalSigOffsetX?: number;
+  principalSigOffsetY?: number;
   maxSigHeightPx?: number;
   maxSigWidthPx?: number;
   compact?: boolean;
@@ -60,6 +66,12 @@ export const PrincipalApprovalSlot: React.FC<PrincipalApprovalSlotProps> = ({
   gapHeightPx,
   stampSizePx,
   stampOffsetTopPx,
+  stampScale = 100,
+  stampOffsetX = 0,
+  stampOffsetY = 0,
+  principalSigScale = 100,
+  principalSigOffsetX = 0,
+  principalSigOffsetY = 0,
   maxSigHeightPx,
   maxSigWidthPx,
   compact = false,
@@ -91,16 +103,32 @@ export const PrincipalApprovalSlot: React.FC<PrincipalApprovalSlotProps> = ({
   const isApproved = Boolean(approval?.principalSigned && (sigUrl || stampUrl));
 
   if (isApproved) {
-    // Official stamp size: 3.4cm × 3.4cm (approx 129px–145px on A4 canvas)
-    const resolvedStamp = Math.round(stampSizePx ?? 136);
-    const resolvedStampTop = -Math.round(stampOffsetTopPx ?? (compact ? 40 : 48));
-    const resolvedStampMarginLeft = -Math.round(resolvedStamp * 0.78);
+    // Official stamp size: 3.4cm × 3.4cm scaled by user's stampScale (%)
+    const baseStamp = Math.round(stampSizePx ?? 136);
+    const resolvedStamp = Math.max(
+      40,
+      Math.round(baseStamp * (Math.max(50, Math.min(180, stampScale)) / 100))
+    );
+    const resolvedStampTop =
+      -Math.round(stampOffsetTopPx ?? (compact ? 40 : 48)) + Math.round(stampOffsetY);
+    const resolvedStampMarginLeft =
+      -Math.round(baseStamp * 0.78) +
+      Math.round((baseStamp - resolvedStamp) / 2) +
+      Math.round(stampOffsetX);
 
     // Signature sits below "នាយកសាលា", overlapping the lower-right rim of the stamp
-    const resolvedSigH = Math.round(maxSigHeightPx ?? (compact ? 62 : 78));
-    const resolvedSigW = Math.round(maxSigWidthPx ?? (compact ? 155 : 195));
-    const resolvedSigTop = compact ? -2 : 4;
-    const resolvedSigShiftX = Math.round(resolvedStamp * 0.24);
+    const sigFactor = Math.max(50, Math.min(180, principalSigScale)) / 100;
+    const resolvedSigH = Math.max(
+      20,
+      Math.round((maxSigHeightPx ?? (compact ? 62 : 78)) * sigFactor)
+    );
+    const resolvedSigW = Math.max(
+      40,
+      Math.round((maxSigWidthPx ?? (compact ? 155 : 195)) * sigFactor)
+    );
+    const resolvedSigTop = (compact ? -2 : 4) + Math.round(principalSigOffsetY);
+    const resolvedSigShiftX =
+      Math.round(baseStamp * 0.24) + Math.round(principalSigOffsetX);
 
     return (
       <div
@@ -235,6 +263,12 @@ export function buildPrincipalApprovalPdfGapHtml(
   options?: {
     stampSizePx?: number;
     stampOffsetTopPx?: number;
+    stampScale?: number;
+    stampOffsetX?: number;
+    stampOffsetY?: number;
+    principalSigScale?: number;
+    principalSigOffsetX?: number;
+    principalSigOffsetY?: number;
     maxSigHeightPx?: number;
     maxSigWidthPx?: number;
     padTopPx?: number;
@@ -260,14 +294,33 @@ export function buildPrincipalApprovalPdfGapHtml(
   }
 
   const compact = Boolean(options?.compact);
-  const stampSize = Math.round(options?.stampSizePx ?? 136);
-  const stampTop = -Math.round(options?.stampOffsetTopPx ?? (compact ? 40 : 48));
-  const stampMarginLeft = -Math.round(stampSize * 0.78);
+  const baseStamp = Math.round(options?.stampSizePx ?? 136);
+  const stampScaleFactor =
+    Math.max(50, Math.min(180, options?.stampScale ?? 100)) / 100;
+  const stampSize = Math.max(40, Math.round(baseStamp * stampScaleFactor));
+  const stampTop =
+    -Math.round(options?.stampOffsetTopPx ?? (compact ? 40 : 48)) +
+    Math.round(options?.stampOffsetY ?? 0);
+  const stampMarginLeft =
+    -Math.round(baseStamp * 0.78) +
+    Math.round((baseStamp - stampSize) / 2) +
+    Math.round(options?.stampOffsetX ?? 0);
 
-  const maxSigH = Math.round(options?.maxSigHeightPx ?? (compact ? 62 : 78));
-  const maxSigW = Math.round(options?.maxSigWidthPx ?? (compact ? 155 : 195));
-  const sigTop = Math.round(options?.padTopPx ?? (compact ? 0 : 6));
-  const sigShiftLeft = Math.round(stampSize * 0.24);
+  const sigScaleFactor =
+    Math.max(50, Math.min(180, options?.principalSigScale ?? 100)) / 100;
+  const maxSigH = Math.max(
+    20,
+    Math.round((options?.maxSigHeightPx ?? (compact ? 62 : 78)) * sigScaleFactor)
+  );
+  const maxSigW = Math.max(
+    40,
+    Math.round((options?.maxSigWidthPx ?? (compact ? 155 : 195)) * sigScaleFactor)
+  );
+  const sigTop =
+    Math.round(options?.padTopPx ?? (compact ? 0 : 6)) +
+    Math.round(options?.principalSigOffsetY ?? 0);
+  const sigShiftLeft =
+    Math.round(baseStamp * 0.24) + Math.round(options?.principalSigOffsetX ?? 0);
 
   const stampHtml = stampUrl
     ? `<img src="${stampUrl}" alt="" style="position:absolute;top:${stampTop}px;left:50%;margin-left:${stampMarginLeft}px;width:${stampSize}px;height:${stampSize}px;object-fit:contain;opacity:0.88;z-index:0;display:block;max-width:none;" />`

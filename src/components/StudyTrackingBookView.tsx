@@ -57,6 +57,12 @@ import {
   calcPrincipalStampSizePx,
 } from './PrincipalApprovalSlot';
 import {
+  DEFAULT_SIGNATURE_STAMP_ADJUST,
+  SignatureStampAdjustValues,
+  SignatureStampPositionControls,
+  normalizeSignatureStampAdjust,
+} from './SignatureStampPositionControls';
+import {
   PdfMarginsMm,
   renderCustomHtmlPagesPdfPreview,
 } from '../services/pdfExport';
@@ -69,7 +75,7 @@ import {
 
 export type BookletPeriodType = 'monthly' | 'semester1' | 'semester2';
 
-interface StudyTrackingDocConfig {
+interface StudyTrackingDocConfig extends SignatureStampAdjustValues {
   ministryLine: string;
   customSchoolName: string;
   teacherPhone: string;
@@ -148,6 +154,7 @@ const DEFAULT_STUDY_TRACKING_CONFIG: StudyTrackingDocConfig = {
   marginRightMm: 5,
   tableFontSize: 10.5,
   coverScale: 100,
+  ...DEFAULT_SIGNATURE_STAMP_ADJUST,
 };
 
 function clampNum(val: unknown, min: number, max: number, fallback: number): number {
@@ -209,6 +216,7 @@ function normalizeStudyTrackingDocConfig(
       typeof parsed.teacherSigned === 'boolean'
         ? parsed.teacherSigned
         : DEFAULT_STUDY_TRACKING_CONFIG.teacherSigned,
+    ...normalizeSignatureStampAdjust(parsed),
     parentFeedbackTitle: str(
       parsed.parentFeedbackTitle,
       DEFAULT_STUDY_TRACKING_CONFIG.parentFeedbackTitle
@@ -967,6 +975,12 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                 marginRightMm: docConfig.marginRightMm,
               }),
               stampOffsetTopPx: 40,
+              stampScale: docConfig.stampScale,
+              stampOffsetX: docConfig.stampOffsetX,
+              stampOffsetY: docConfig.stampOffsetY,
+              principalSigScale: docConfig.principalSigScale,
+              principalSigOffsetX: docConfig.principalSigOffsetX,
+              principalSigOffsetY: docConfig.principalSigOffsetY,
               maxSigHeightPx: 58,
               maxSigWidthPx: 145,
               padTopPx: 0,
@@ -975,7 +989,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
           )}
           ${
             docConfig.directorName.trim()
-              ? `<div style="position:relative;z-index:2;${bodyStyle}font-size:11.5px;font-weight:700;transform:translateX(${docConfig.directorNameOffsetX}px);">${escapeHtml(docConfig.directorName.trim())}</div>`
+              ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:11.5px;transform:translateX(${docConfig.directorNameOffsetX}px);">${escapeHtml(docConfig.directorName.trim())}</div>`
               : ''
           }
         </div>`
@@ -1086,7 +1100,13 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                     : profile?.signatureDataUrl,
                   Math.max(10, docConfig.teacherNameGapPx - 15),
                   44,
-                  { maxImgWidthPx: 175, padTopPx: 8 }
+                  {
+                    maxImgWidthPx: 175,
+                    padTopPx: 8,
+                    sigScale: docConfig.teacherSigScale,
+                    sigOffsetX: docConfig.teacherSigOffsetX,
+                    sigOffsetY: docConfig.teacherSigOffsetY,
+                  }
                 )}
                 ${
                   resolvedTeacherName
@@ -1624,6 +1644,12 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                         marginRightMm: docConfig.marginRightMm,
                       })}
                       stampOffsetTopPx={36}
+                      stampScale={docConfig.stampScale}
+                      stampOffsetX={docConfig.stampOffsetX}
+                      stampOffsetY={docConfig.stampOffsetY}
+                      principalSigScale={docConfig.principalSigScale}
+                      principalSigOffsetX={docConfig.principalSigOffsetX}
+                      principalSigOffsetY={docConfig.principalSigOffsetY}
                       maxSigHeightPx={58}
                       maxSigWidthPx={145}
                       compact
@@ -1632,9 +1658,11 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                     {docConfig.directorName.trim() && (
                       <div
                         style={{
+                          fontFamily: "'Khmer OS Muol Light','Moul','Hanuman',serif",
+                          color: '#dc2626',
                           transform: `translateX(${docConfig.directorNameOffsetX}px)`,
                         }}
-                        className="relative z-[2] text-[11.5px] font-bold"
+                        className="relative z-[2] text-[11.5px] font-normal"
                       >
                         {docConfig.directorName.trim()}
                       </div>
@@ -1670,6 +1698,9 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                     maxImgHeightPx={44}
                     maxImgWidthPx={175}
                     padTopPx={1}
+                    sigScale={docConfig.teacherSigScale}
+                    sigOffsetX={docConfig.teacherSigOffsetX}
+                    sigOffsetY={docConfig.teacherSigOffsetY}
                     compact
                   />
                   {resolvedTeacherName && (
@@ -2430,6 +2461,14 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                         </div>
                       </div>
                     </div>
+                    <SignatureStampPositionControls
+                      values={docConfig}
+                      onChange={(key, value) => updateDocConfig(key, value)}
+                      onReset={() =>
+                        setDocConfig((prev) => ({ ...prev, ...DEFAULT_SIGNATURE_STAMP_ADJUST }))
+                      }
+                      showDirectorControls={docConfig.showDirectorBlock}
+                    />
                   </>
                 )}
 

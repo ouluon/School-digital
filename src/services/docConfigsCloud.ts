@@ -30,7 +30,7 @@ const ALLOWED_CONFIG_IDS = new Set<DocConfigId>([
 ]);
 
 const UID_REGEX = /^[a-zA-Z0-9_-]+$/;
-const MAX_KEYS = 40;
+const MAX_KEYS = 60;
 const MAX_STRING_LEN = 300;
 
 const createdAtCache = new Map<string, Timestamp>();

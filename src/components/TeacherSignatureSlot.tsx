@@ -12,6 +12,9 @@ interface TeacherSignatureSlotProps {
   maxImgHeightPx?: number;
   maxImgWidthPx?: number;
   padTopPx?: number;
+  sigScale?: number;
+  sigOffsetX?: number;
+  sigOffsetY?: number;
   compact?: boolean;
   reportType?: ReportApprovalType;
   periodKey?: string;
@@ -37,6 +40,9 @@ export const TeacherSignatureSlot: React.FC<TeacherSignatureSlotProps> = ({
   maxImgHeightPx,
   maxImgWidthPx,
   padTopPx,
+  sigScale = 100,
+  sigOffsetX = 0,
+  sigOffsetY = 0,
   compact = false,
   reportType,
   periodKey,
@@ -45,9 +51,17 @@ export const TeacherSignatureSlot: React.FC<TeacherSignatureSlotProps> = ({
   const { isPrincipalReviewMode, getApproval } = useReportApprovalContext();
 
   const safeGap = Math.max(8, Math.round(gapHeightPx));
-  const resolvedTopPx = Math.round(padTopPx ?? (compact ? 1 : 4));
-  const resolvedMaxImgH = Math.round(maxImgHeightPx ?? (compact ? 44 : 72));
-  const resolvedMaxImgW = Math.round(maxImgWidthPx ?? (compact ? 175 : 225));
+  const scaleFactor = Math.max(50, Math.min(180, sigScale)) / 100;
+  const resolvedTopPx = Math.round(padTopPx ?? (compact ? 1 : 4)) + Math.round(sigOffsetY);
+  const resolvedOffsetX = Math.round(sigOffsetX);
+  const resolvedMaxImgH = Math.max(
+    18,
+    Math.round((maxImgHeightPx ?? (compact ? 44 : 72)) * scaleFactor)
+  );
+  const resolvedMaxImgW = Math.max(
+    40,
+    Math.round((maxImgWidthPx ?? (compact ? 175 : 225)) * scaleFactor)
+  );
 
   // Principal review mode: strictly show the teacher's synced signature (read-only)
   if (isPrincipalReviewMode) {
@@ -66,7 +80,7 @@ export const TeacherSignatureSlot: React.FC<TeacherSignatureSlotProps> = ({
           className="relative overflow-visible pointer-events-none"
         >
           <div
-            style={{ top: `${resolvedTopPx}px` }}
+            style={{ top: `${resolvedTopPx}px`, marginLeft: `${resolvedOffsetX}px` }}
             className="absolute left-0 right-0 flex justify-center z-10"
           >
             <img
@@ -76,7 +90,7 @@ export const TeacherSignatureSlot: React.FC<TeacherSignatureSlotProps> = ({
                 maxHeight: `${resolvedMaxImgH}px`,
                 maxWidth: `${resolvedMaxImgW}px`,
               }}
-              className="w-auto h-auto object-contain select-none block"
+              className="w-auto h-auto object-contain select-none block max-w-none"
             />
           </div>
         </div>
@@ -108,7 +122,7 @@ export const TeacherSignatureSlot: React.FC<TeacherSignatureSlotProps> = ({
         className="relative overflow-visible group"
       >
         <div
-          style={{ top: `${resolvedTopPx}px` }}
+          style={{ top: `${resolvedTopPx}px`, marginLeft: `${resolvedOffsetX}px` }}
           className="absolute left-0 right-0 flex justify-center pointer-events-none z-10"
         >
           <img
@@ -118,7 +132,7 @@ export const TeacherSignatureSlot: React.FC<TeacherSignatureSlotProps> = ({
               maxHeight: `${resolvedMaxImgH}px`,
               maxWidth: `${resolvedMaxImgW}px`,
             }}
-            className="w-auto h-auto object-contain select-none block"
+            className="w-auto h-auto object-contain select-none block max-w-none"
           />
         </div>
         <button
@@ -169,7 +183,14 @@ export function buildTeacherSignaturePdfGapHtml(
   signatureDataUrl: string | undefined,
   gapHeightPx: number,
   maxImgHeightPx?: number,
-  options?: { maxImgWidthPx?: number; padTopPx?: number; padBottomPx?: number }
+  options?: {
+    maxImgWidthPx?: number;
+    padTopPx?: number;
+    padBottomPx?: number;
+    sigScale?: number;
+    sigOffsetX?: number;
+    sigOffsetY?: number;
+  }
 ): string {
   const safeGap = Math.max(8, Math.round(gapHeightPx));
   const safeSig =
@@ -181,8 +202,10 @@ export function buildTeacherSignaturePdfGapHtml(
     return `<div style="height:${safeGap}px;"></div>`;
   }
 
-  const maxH = Math.round(maxImgHeightPx ?? 72);
-  const maxW = Math.round(options?.maxImgWidthPx ?? 225);
-  const topPx = Math.round(options?.padTopPx ?? 16);
-  return `<div style="position:relative;height:${safeGap}px;overflow:visible;"><div style="position:absolute;left:0;right:0;top:${topPx}px;text-align:center;z-index:1;pointer-events:none;"><img src="${safeSig}" alt="" style="max-height:${maxH}px;max-width:${maxW}px;width:auto;height:auto;object-fit:contain;display:inline-block;margin:0 auto;" /></div></div>`;
+  const scaleFactor = Math.max(50, Math.min(180, options?.sigScale ?? 100)) / 100;
+  const maxH = Math.max(18, Math.round((maxImgHeightPx ?? 72) * scaleFactor));
+  const maxW = Math.max(40, Math.round((options?.maxImgWidthPx ?? 225) * scaleFactor));
+  const topPx = Math.round(options?.padTopPx ?? 16) + Math.round(options?.sigOffsetY ?? 0);
+  const offsetX = Math.round(options?.sigOffsetX ?? 0);
+  return `<div style="position:relative;height:${safeGap}px;overflow:visible;"><div style="position:absolute;left:0;right:0;top:${topPx}px;margin-left:${offsetX}px;text-align:center;z-index:1;pointer-events:none;"><img src="${safeSig}" alt="" style="max-height:${maxH}px;max-width:${maxW}px;width:auto;height:auto;object-fit:contain;display:inline-block;margin:0 auto;" /></div></div>`;
 }

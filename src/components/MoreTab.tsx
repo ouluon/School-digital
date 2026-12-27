@@ -53,6 +53,12 @@ import {
   calcPrincipalStampSizePx,
 } from './PrincipalApprovalSlot';
 import {
+  DEFAULT_SIGNATURE_STAMP_ADJUST,
+  SignatureStampAdjustValues,
+  SignatureStampPositionControls,
+  normalizeSignatureStampAdjust,
+} from './SignatureStampPositionControls';
+import {
   GOLDEN_FRAME_BOTTOM_PAD,
   GOLDEN_FRAME_SIDE_PAD,
   GoldenFrameBackdropSvg,
@@ -131,7 +137,7 @@ interface RankedStudentRow {
   remark: string;
 }
 
-interface RankingDocConfig {
+interface RankingDocConfig extends SignatureStampAdjustValues {
   rowPaddingY: number;
   tableFontSize: number;
   tableGapPx: number;
@@ -193,6 +199,7 @@ const DEFAULT_RANKING_DOC_CONFIG: RankingDocConfig = {
   teacherNameOffsetX: 0,
   teacherSigned: false,
   footerFontSize: 14.5,
+  ...DEFAULT_SIGNATURE_STAMP_ADJUST,
 };
 
 function clampNumber(val: unknown, min: number, max: number, fallback: number): number {
@@ -296,6 +303,7 @@ function normalizeRankingDocConfig(parsed: Partial<RankingDocConfig>): RankingDo
       17,
       DEFAULT_RANKING_DOC_CONFIG.footerFontSize
     ),
+    ...normalizeSignatureStampAdjust(parsed),
   };
 }
 
@@ -310,7 +318,7 @@ function loadRankingDocConfig(): RankingDocConfig {
   }
 }
 
-interface HonorDocConfig {
+interface HonorDocConfig extends SignatureStampAdjustValues {
   templateStyle: HonorTemplateStyle;
   nameFontSize: number;
   nameBoxWidth: number;
@@ -374,6 +382,7 @@ const DEFAULT_HONOR_DOC_CONFIG: HonorDocConfig = {
   teacherNameOffsetX: 0,
   teacherSigned: false,
   footerFontSize: 12,
+  ...DEFAULT_SIGNATURE_STAMP_ADJUST,
 };
 
 function normalizeHonorDocConfig(parsed: Partial<HonorDocConfig>): HonorDocConfig {
@@ -461,6 +470,7 @@ function normalizeHonorDocConfig(parsed: Partial<HonorDocConfig>): HonorDocConfi
       15,
       DEFAULT_HONOR_DOC_CONFIG.footerFontSize
     ),
+    ...normalizeSignatureStampAdjust(parsed),
   };
 }
 
@@ -1332,12 +1342,18 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                   marginRightMm: docConfig.marginRightMm,
                 }),
                 stampOffsetTopPx: Math.round(rankingSignHeaderFontPx * 3.8 + 8),
+                stampScale: docConfig.stampScale,
+                stampOffsetX: docConfig.stampOffsetX,
+                stampOffsetY: docConfig.stampOffsetY,
+                principalSigScale: docConfig.principalSigScale,
+                principalSigOffsetX: docConfig.principalSigOffsetX,
+                principalSigOffsetY: docConfig.principalSigOffsetY,
                 padTopPx: 8,
               }
             )}
             ${
               resolvedDirectorName
-                ? `<div style="position:relative;z-index:2;font-weight:700;font-size:${rankingSummaryFontPx}px;line-height:1.85;left:${docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
+                ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:${rankingSummaryFontPx}px;line-height:1.85;left:${docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
                     resolvedDirectorName
                   )}</div>`
                 : ''
@@ -1391,7 +1407,13 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               isPrincipalReviewMode
                 ? rankingApproval?.teacherSignatureDataUrl
                 : teacherProfile?.signatureDataUrl,
-              docConfig.teacherNameGapPx
+              docConfig.teacherNameGapPx,
+              undefined,
+              {
+                sigScale: docConfig.teacherSigScale,
+                sigOffsetX: docConfig.teacherSigOffsetX,
+                sigOffsetY: docConfig.teacherSigOffsetY,
+              }
             )}
             ${
               resolvedSignTeacherName
@@ -1616,12 +1638,18 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                   marginRightMm: honorDocConfig.marginRightMm,
                 }),
                 stampOffsetTopPx: Math.round(footerFs * 3.8 + 8),
+                stampScale: honorDocConfig.stampScale,
+                stampOffsetX: honorDocConfig.stampOffsetX,
+                stampOffsetY: honorDocConfig.stampOffsetY,
+                principalSigScale: honorDocConfig.principalSigScale,
+                principalSigOffsetX: honorDocConfig.principalSigOffsetX,
+                principalSigOffsetY: honorDocConfig.principalSigOffsetY,
                 padTopPx: 8,
               }
             )}
             ${
               resolvedHonorDirectorName
-                ? `<div style="position:relative;z-index:2;font-weight:700;font-size:${footerFs + 1}px;line-height:1.85;left:${honorDocConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
+                ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:${footerFs + 1}px;line-height:1.85;left:${honorDocConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
                     resolvedHonorDirectorName
                   )}</div>`
                 : ''
@@ -1701,7 +1729,13 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 isPrincipalReviewMode
                   ? honorApproval?.teacherSignatureDataUrl
                   : teacherProfile?.signatureDataUrl,
-                honorDocConfig.teacherNameGapPx
+                honorDocConfig.teacherNameGapPx,
+                undefined,
+                {
+                  sigScale: honorDocConfig.teacherSigScale,
+                  sigOffsetX: honorDocConfig.teacherSigOffsetX,
+                  sigOffsetY: honorDocConfig.teacherSigOffsetY,
+                }
               )}
               ${
                 resolvedHonorTeacherName
@@ -3336,6 +3370,14 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 </div>
               </div>
             </div>
+            <SignatureStampPositionControls
+              values={docConfig}
+              onChange={(key, value) => updateDocConfig(key, value)}
+              onReset={() =>
+                setDocConfig((prev) => ({ ...prev, ...DEFAULT_SIGNATURE_STAMP_ADJUST }))
+              }
+              showDirectorControls={docConfig.showDirectorBlock}
+            />
           </div>
         </div>
       )}
@@ -3626,16 +3668,24 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 marginRightMm: docConfig.marginRightMm,
               })}
               stampOffsetTopPx={Math.round(rankingSignHeaderFontPx * 3.8 + 8)}
+              stampScale={docConfig.stampScale}
+              stampOffsetX={docConfig.stampOffsetX}
+              stampOffsetY={docConfig.stampOffsetY}
+              principalSigScale={docConfig.principalSigScale}
+              principalSigOffsetX={docConfig.principalSigOffsetX}
+              principalSigOffsetY={docConfig.principalSigOffsetY}
               hasDirectorName={Boolean(resolvedDirectorName)}
             />
             {resolvedDirectorName && (
               <div
                 style={{
+                  fontFamily: "'Khmer OS Muol Light','Moul','Hanuman',serif",
                   fontSize: `${rankingSummaryFontPx}px`,
                   position: 'relative',
                   left: `${docConfig.directorNameOffsetX}px`,
+                  color: '#dc2626',
                 }}
-                className="relative z-[2] font-bold leading-[1.85] pb-2"
+                className="relative z-[2] font-normal leading-[1.85] pb-2"
               >
                 {resolvedDirectorName}
               </div>
@@ -3680,6 +3730,9 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               });
             }}
             gapHeightPx={docConfig.teacherNameGapPx}
+            sigScale={docConfig.teacherSigScale}
+            sigOffsetX={docConfig.teacherSigOffsetX}
+            sigOffsetY={docConfig.teacherSigOffsetY}
           />
           {resolvedSignTeacherName && (
             <div
@@ -4353,6 +4406,14 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 </div>
               </div>
             </div>
+            <SignatureStampPositionControls
+              values={honorDocConfig}
+              onChange={(key, value) => updateHonorDocConfig(key, value)}
+              onReset={() =>
+                setHonorDocConfig((prev) => ({ ...prev, ...DEFAULT_SIGNATURE_STAMP_ADJUST }))
+              }
+              showDirectorControls={honorDocConfig.showDirectorBlock}
+            />
           </div>
 
           <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-900/50 p-2.5 space-y-1.5">
@@ -4491,16 +4552,24 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 marginRightMm: honorDocConfig.marginRightMm,
               })}
               stampOffsetTopPx={Math.round(honorDocConfig.footerFontSize * 3.8 + 8)}
+              stampScale={honorDocConfig.stampScale}
+              stampOffsetX={honorDocConfig.stampOffsetX}
+              stampOffsetY={honorDocConfig.stampOffsetY}
+              principalSigScale={honorDocConfig.principalSigScale}
+              principalSigOffsetX={honorDocConfig.principalSigOffsetX}
+              principalSigOffsetY={honorDocConfig.principalSigOffsetY}
               hasDirectorName={Boolean(resolvedHonorDirectorName)}
             />
             {resolvedHonorDirectorName && (
               <div
                 style={{
+                  fontFamily: "'Khmer OS Muol Light','Moul','Hanuman',serif",
                   fontSize: `${honorDocConfig.footerFontSize + 1}px`,
                   position: 'relative',
                   left: `${honorDocConfig.directorNameOffsetX}px`,
+                  color: '#dc2626',
                 }}
-                className="relative z-[2] font-bold"
+                className="relative z-[2] font-normal"
               >
                 {resolvedHonorDirectorName}
               </div>
@@ -4539,6 +4608,9 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               });
             }}
             gapHeightPx={honorDocConfig.teacherNameGapPx}
+            sigScale={honorDocConfig.teacherSigScale}
+            sigOffsetX={honorDocConfig.teacherSigOffsetX}
+            sigOffsetY={honorDocConfig.teacherSigOffsetY}
           />
           {resolvedHonorTeacherName && (
             <div

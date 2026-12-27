@@ -681,7 +681,7 @@ service cloud.firestore {
           'attendance_annual'
         ] &&
         data.config is map &&
-        data.config.keys().size() <= 40 &&
+        data.config.keys().size() <= 60 &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
