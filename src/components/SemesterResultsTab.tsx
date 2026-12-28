@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ChevronRight,
+  ClipboardPaste,
   Cloud,
+  Copy,
   Eye,
   EyeOff,
   Loader2,
@@ -15,6 +17,13 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
+import {
+  SheetCellKind,
+  parseDomainGradeCellValue,
+  parseKnowledgeCellValue,
+  parseScoreCellValue,
+  useSpreadsheetGrid,
+} from '../hooks/useSpreadsheetGrid';
 import { CompetencyRubricModal } from './CompetencyRubricModal';
 import { HorizontalScrollStrip } from './HorizontalScrollStrip';
 import { StudentAvatar } from './StudentAvatar';
@@ -657,6 +666,247 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
     })
     .filter(Boolean)
     .join(' · ');
+
+  type SemesterSheetCol =
+    | {
+        kind: 'readonly';
+        key: string;
+        id:
+          | 'idx'
+          | 'name'
+          | 'gender'
+          | 'examAvg'
+          | 'monthlyAvg'
+          | 'semAvg'
+          | 'semRank'
+          | 'semGrade'
+          | 'annAvg'
+          | 'annRank'
+          | 'annGrade';
+      }
+    | { kind: 'number'; key: string; id: 'semExam'; subjectKey: string }
+    | { kind: 'number' | 'knowledge'; key: string; id: 'semComp'; subjectKey: string }
+    | { kind: 'domain'; key: string; id: 'semDomain'; domainKey: string }
+    | { kind: 'number' | 'knowledge'; key: string; id: 'annComp'; subjectKey: string }
+    | { kind: 'domain'; key: string; id: 'annDomain'; domainKey: string }
+    | { kind: 'text'; key: string; id: 'remark' };
+
+  const semesterSheetColumns = useMemo<SemesterSheetCol[]>(() => {
+    const cols: SemesterSheetCol[] = [
+      { kind: 'readonly', key: '__idx', id: 'idx' },
+      { kind: 'readonly', key: '__name', id: 'name' },
+      { kind: 'readonly', key: '__gender', id: 'gender' },
+      ...visibleExamSubjects.map((sub): SemesterSheetCol => ({
+        kind: 'number',
+        key: sub.key,
+        id: 'semExam',
+        subjectKey: sub.key,
+      })),
+      ...visibleCompSubjects.map((sub): SemesterSheetCol => ({
+        kind: sub.key === 'comp_knowledge' ? 'knowledge' : 'number',
+        key: sub.key,
+        id: 'semComp',
+        subjectKey: sub.key,
+      })),
+      { kind: 'readonly', key: '__examAvg', id: 'examAvg' },
+      { kind: 'readonly', key: '__monthlyAvg', id: 'monthlyAvg' },
+      { kind: 'readonly', key: '__semAvg', id: 'semAvg' },
+      { kind: 'readonly', key: '__semRank', id: 'semRank' },
+      { kind: 'readonly', key: '__semGrade', id: 'semGrade' },
+      ...DOMAIN_GRADES.map((dom): SemesterSheetCol => ({
+        kind: 'domain',
+        key: `dom_${dom.key}`,
+        id: 'semDomain',
+        domainKey: dom.key,
+      })),
+    ];
+
+    if (isSem2) {
+      cols.push(
+        ...visibleAnnualCompSubjects.map((sub): SemesterSheetCol => ({
+          kind: sub.key === 'comp_knowledge' ? 'knowledge' : 'number',
+          key: `ann_${sub.key}`,
+          id: 'annComp',
+          subjectKey: sub.key,
+        })),
+        { kind: 'readonly', key: '__annAvg', id: 'annAvg' },
+        { kind: 'readonly', key: '__annRank', id: 'annRank' },
+        { kind: 'readonly', key: '__annGrade', id: 'annGrade' },
+        ...DOMAIN_GRADES.map((dom): SemesterSheetCol => ({
+          kind: `domain`,
+          key: `ann_dom_${dom.key}`,
+          id: 'annDomain',
+          domainKey: dom.key,
+        }))
+      );
+    }
+
+    cols.push({ kind: 'text', key: '__remark', id: 'remark' });
+    return cols;
+  }, [visibleExamSubjects, visibleCompSubjects, isSem2, visibleAnnualCompSubjects]);
+
+  const getSemesterCellDisplay = (r: number, c: number): string => {
+    const stu = students[r];
+    const col = semesterSheetColumns[c];
+    if (!stu || !col) return '';
+    const sScores = semesterScores[stu.id] || {};
+    const dGrades = domainGrades[stu.id] || {};
+    const res = semesterResults[stu.id];
+    const annScores = annualScores[stu.id] || {};
+    const annDoms = annualDomainGrades[stu.id] || {};
+    const annRes = annualResults[stu.id];
+
+    switch (col.id) {
+      case 'idx':
+        return String(r + 1);
+      case 'name':
+        return stu.name;
+      case 'gender':
+        return stu.gender;
+      case 'semExam': {
+        const v = sScores[col.subjectKey];
+        return v !== undefined && !Number.isNaN(v) ? String(v) : '';
+      }
+      case 'semComp': {
+        const v = sScores[col.subjectKey];
+        if (col.subjectKey === 'comp_knowledge') return v === 80 ? '80%' : '';
+        return typeof v === 'number' && !Number.isNaN(v) ? v.toFixed(2) : '';
+      }
+      case 'examAvg':
+        return res?.examAverage.toFixed(2) ?? '0.00';
+      case 'monthlyAvg':
+        return res?.monthlyAverage.toFixed(2) ?? '0.00';
+      case 'semAvg':
+        return res?.semesterAverage.toFixed(2) ?? '0.00';
+      case 'semRank':
+        return String(res?.rank ?? 1);
+      case 'semGrade':
+        return res?.grade ?? 'F';
+      case 'semDomain':
+        return dGrades[col.domainKey] || '';
+      case 'annComp': {
+        const v = annScores[col.subjectKey];
+        if (col.subjectKey === 'comp_knowledge') return v === 80 ? '80%' : '';
+        return typeof v === 'number' && !Number.isNaN(v) ? v.toFixed(2) : '';
+      }
+      case 'annAvg':
+        return annRes?.annualAverage.toFixed(2) ?? '0.00';
+      case 'annRank':
+        return String(annRes?.rank ?? 1);
+      case 'annGrade':
+        return annRes?.grade ?? 'F';
+      case 'annDomain':
+        return annDoms[col.domainKey] || '';
+      case 'remark':
+        return remarks[stu.id] || '';
+    }
+  };
+
+  const getSemesterCellEdit = (r: number, c: number): string => {
+    const stu = students[r];
+    const col = semesterSheetColumns[c];
+    if (!stu || !col) return '';
+    if (col.id === 'semComp') {
+      const v = semesterScores[stu.id]?.[col.subjectKey];
+      if (col.subjectKey === 'comp_knowledge') return v === 80 ? '80' : '';
+      return v !== undefined && !Number.isNaN(v) ? String(v) : '';
+    }
+    if (col.id === 'annComp') {
+      const v = annualScores[stu.id]?.[col.subjectKey];
+      if (col.subjectKey === 'comp_knowledge') return v === 80 ? '80' : '';
+      return v !== undefined && !Number.isNaN(v) ? String(v) : '';
+    }
+    return getSemesterCellDisplay(r, c);
+  };
+
+  const setSemesterCellValue = (r: number, c: number, raw: string) => {
+    const stu = students[r];
+    const col = semesterSheetColumns[c];
+    if (!stu || !col) return;
+    if (col.id === 'semExam') {
+      const nextNum = parseScoreCellValue(raw, settings.maxScore);
+      if (raw.trim() === '' || nextNum !== undefined) {
+        onChangeSemesterScore(stu.id, col.subjectKey, nextNum);
+      }
+      return;
+    }
+    if (col.id === 'semComp') {
+      if (col.subjectKey === 'comp_knowledge') {
+        const parsed = parseKnowledgeCellValue(raw);
+        if (parsed.valid) onChangeSemesterScore(stu.id, col.subjectKey, parsed.value);
+        return;
+      }
+      const nextNum = parseScoreCellValue(raw, settings.maxScore);
+      if (raw.trim() === '' || nextNum !== undefined) {
+        onChangeSemesterScore(stu.id, col.subjectKey, nextNum);
+      }
+      return;
+    }
+    if (col.id === 'semDomain') {
+      const parsed = parseDomainGradeCellValue(raw);
+      if (parsed.valid) onChangeDomainGrade(stu.id, col.domainKey, parsed.value);
+      return;
+    }
+    if (col.id === 'annComp') {
+      if (col.subjectKey === 'comp_knowledge') {
+        const parsed = parseKnowledgeCellValue(raw);
+        if (parsed.valid) onChangeAnnualScore(stu.id, col.subjectKey, parsed.value);
+        return;
+      }
+      const nextNum = parseScoreCellValue(raw, settings.maxScore);
+      if (raw.trim() === '' || nextNum !== undefined) {
+        onChangeAnnualScore(stu.id, col.subjectKey, nextNum);
+      }
+      return;
+    }
+    if (col.id === 'annDomain') {
+      const parsed = parseDomainGradeCellValue(raw);
+      if (parsed.valid) onChangeAnnualDomainGrade(stu.id, col.domainKey, parsed.value);
+      return;
+    }
+    if (col.id === 'remark') {
+      onChangeRemark(stu.id, raw);
+    }
+  };
+
+  const clearSemesterCellValue = (r: number, c: number) => {
+    const stu = students[r];
+    const col = semesterSheetColumns[c];
+    if (!stu || !col) return;
+    if (col.id === 'semExam' || col.id === 'semComp') {
+      onChangeSemesterScore(stu.id, col.subjectKey, undefined);
+    } else if (col.id === 'semDomain') {
+      onChangeDomainGrade(stu.id, col.domainKey, '');
+    } else if (col.id === 'annComp') {
+      onChangeAnnualScore(stu.id, col.subjectKey, undefined);
+    } else if (col.id === 'annDomain') {
+      onChangeAnnualDomainGrade(stu.id, col.domainKey, '');
+    } else if (col.id === 'remark') {
+      onChangeRemark(stu.id, '');
+    }
+  };
+
+  const semesterGrid = useSpreadsheetGrid({
+    rowCount: students.length,
+    colCount: semesterSheetColumns.length,
+    getCellKind: (_r, c): SheetCellKind => semesterSheetColumns[c]?.kind ?? 'readonly',
+    getCellDisplayValue: getSemesterCellDisplay,
+    getCellEditValue: getSemesterCellEdit,
+    setCellValue: setSemesterCellValue,
+    clearCellValue: clearSemesterCellValue,
+    onToggleKnowledgeCell: (r, c) => {
+      const stu = students[r];
+      const col = semesterSheetColumns[c];
+      if (!stu || !col) return;
+      if (col.id === 'semComp') {
+        const cur = semesterScores[stu.id]?.[col.subjectKey];
+        onChangeSemesterScore(stu.id, col.subjectKey, cur === 80 ? undefined : 80);
+      } else if (col.id === 'annComp') {
+        const cur = annualScores[stu.id]?.[col.subjectKey];
+        onChangeAnnualScore(stu.id, col.subjectKey, cur === 80 ? undefined : 80);
+      }
+    },
+  });
 
   return (
     <div className="w-full min-w-0 space-y-4">
@@ -1486,12 +1736,38 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                 : `ទម្រង់តារាង Google Sheet: លទ្ធផលប្រចាំ${semesterLabel}`}
             </span>
             <div className="flex items-center gap-2 flex-wrap">
-              <span>ចុចលើឈ្មោះសិស្សដើម្បីបញ្ចូលពិន្ទុ និងនិទ្ទេសតាមផ្នែក</span>
+              {semesterGrid.statusMessage ? (
+                <span className="px-2 py-0.5 rounded-md bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-[11px] font-bold">
+                  {semesterGrid.statusMessage}
+                </span>
+              ) : (
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  ចុច ឬអូសជ្រើសក្រឡា · វាយផ្ទាល់ · Ctrl+C / Ctrl+V
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={semesterGrid.copySelectionViaButton}
+                title="ចម្លងក្រឡាដែលបានជ្រើស (Ctrl+C)"
+                className="min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-700 dark:hover:text-blue-400 transition-colors flex items-center gap-1 cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5 shrink-0" />
+                <span>ចម្លង</span>
+              </button>
+              <button
+                type="button"
+                onClick={semesterGrid.pasteSelectionViaButton}
+                title="បិទភ្ជាប់ទិន្នន័យ (Ctrl+V)"
+                className="min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-700 dark:hover:text-blue-400 transition-colors flex items-center gap-1 cursor-pointer"
+              >
+                <ClipboardPaste className="w-3.5 h-3.5 shrink-0" />
+                <span>បិទភ្ជាប់</span>
+              </button>
               <button
                 type="button"
                 onClick={() => openManageColumnsModal('all')}
                 aria-label="លាក់/បង្ហាញមុខវិជ្ជា"
-                className="min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-700 dark:hover:text-blue-400 transition-colors flex items-center gap-1.5"
+                className="min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-700 dark:hover:text-blue-400 transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <EyeOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                 <span>
@@ -1503,15 +1779,27 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                 type="button"
                 onClick={openEditLabelsModal}
                 aria-label="កែចំណងជើងមុខវិជ្ជា"
-                className="min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-700 dark:hover:text-blue-400 transition-colors flex items-center gap-1.5"
+                className="min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-700 dark:hover:text-blue-400 transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                 <span>កែប្រែ</span>
               </button>
             </div>
           </div>
-          <div className="w-full overflow-x-auto">
-            <table className="w-full border-collapse text-xs text-slate-800 dark:text-slate-200">
+          <div
+            ref={semesterGrid.gridRef}
+            tabIndex={0}
+            onKeyDown={semesterGrid.handleGridKeyDown}
+            onCopy={semesterGrid.handleCopy}
+            onCut={semesterGrid.handleCut}
+            onPaste={semesterGrid.handlePaste}
+            className="w-full overflow-x-auto focus:outline-none"
+          >
+            <table
+              className={`w-full border-collapse text-xs text-slate-800 dark:text-slate-200 ${
+                semesterGrid.editingCell ? '' : 'select-none'
+              }`}
+            >
               <thead>
                 {isSem2 ? (
                   <>
@@ -1743,17 +2031,67 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                   const annScores = annualScores[stu.id] || {};
                   const annDoms = annualDomainGrades[stu.id] || {};
                   const annRes = annualResults[stu.id];
+
+                  const cellClass = (r: number, c: number, base: string, stickyBg = false) => {
+                    const active = semesterGrid.isActive(r, c);
+                    const selected = semesterGrid.isSelected(r, c);
+                    const bgClass = selected
+                      ? stickyBg
+                        ? 'bg-blue-100 dark:bg-blue-900/70'
+                        : 'bg-blue-100/75 dark:bg-blue-900/45'
+                      : stickyBg
+                      ? 'bg-white dark:bg-slate-900'
+                      : '';
+                    const ringClass = active
+                      ? 'ring-2 ring-inset ring-blue-600 dark:ring-blue-400 relative z-[2]'
+                      : '';
+                    return `${base} ${bgClass} ${ringClass}`;
+                  };
+
+                  let colCursor = 0;
+                  const idxCol = colCursor++;
+                  const nameCol = colCursor++;
+                  const genderCol = colCursor++;
+                  const semExamStart = colCursor;
+                  colCursor += visibleExamSubjects.length;
+                  const semCompStart = colCursor;
+                  colCursor += visibleCompSubjects.length;
+                  const semResStart = colCursor;
+                  colCursor += 5;
+                  const semDomStart = colCursor;
+                  colCursor += DOMAIN_GRADES.length;
+                  const annCompStart = colCursor;
+                  if (isSem2) colCursor += visibleAnnualCompSubjects.length;
+                  const annResStart = colCursor;
+                  if (isSem2) colCursor += 3;
+                  const annDomStart = colCursor;
+                  if (isSem2) colCursor += DOMAIN_GRADES.length;
+                  const remarkCol = colCursor;
+
                   return (
-                    <tr
-                      key={stu.id}
-                      onClick={() => setActiveStudent(stu)}
-                      className="hover:bg-blue-50/40 dark:hover:bg-blue-950/40 cursor-pointer"
-                    >
-                      <td className="border border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center font-mono-num">
+                    <tr key={stu.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
+                      <td
+                        onMouseDown={(e) => semesterGrid.handleCellMouseDown(idx, idxCol, e)}
+                        onMouseEnter={() => semesterGrid.handleCellMouseEnter(idx, idxCol)}
+                        className={cellClass(
+                          idx,
+                          idxCol,
+                          'border border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center font-mono-num cursor-cell'
+                        )}
+                      >
                         {idx + 1}
                       </td>
-                      <td className="border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-left font-medium sticky left-0 bg-white dark:bg-slate-900 z-10 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
+                      <td
+                        onMouseDown={(e) => semesterGrid.handleCellMouseDown(idx, nameCol, e)}
+                        onMouseEnter={() => semesterGrid.handleCellMouseEnter(idx, nameCol)}
+                        className={cellClass(
+                          idx,
+                          nameCol,
+                          'border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-left font-medium sticky left-0 z-10 whitespace-nowrap cursor-cell',
+                          true
+                        )}
+                      >
+                        <div className="flex items-center gap-2 pointer-events-none">
                           <StudentAvatar
                             name={stu.name}
                             gender={stu.gender}
@@ -1763,18 +2101,54 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                           <span>{stu.name}</span>
                         </div>
                       </td>
-                      <td className="border border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center">
+                      <td
+                        onMouseDown={(e) => semesterGrid.handleCellMouseDown(idx, genderCol, e)}
+                        onMouseEnter={() => semesterGrid.handleCellMouseEnter(idx, genderCol)}
+                        className={cellClass(
+                          idx,
+                          genderCol,
+                          'border border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center cursor-cell'
+                        )}
+                      >
                         {stu.gender}
                       </td>
-                      {visibleExamSubjects.map((sub) => (
-                        <td
-                          key={sub.key}
-                          className="border border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center font-mono-num"
-                        >
-                          {sScores[sub.key] ?? ''}
-                        </td>
-                      ))}
-                      {visibleCompSubjects.map((sub) => {
+                      {visibleExamSubjects.map((sub, i) => {
+                        const c = semExamStart + i;
+                        const editing = semesterGrid.isEditing(idx, c);
+                        return (
+                          <td
+                            key={sub.key}
+                            onMouseDown={(e) => semesterGrid.handleCellMouseDown(idx, c, e)}
+                            onMouseEnter={() => semesterGrid.handleCellMouseEnter(idx, c)}
+                            onDoubleClick={() => semesterGrid.handleCellDoubleClick(idx, c)}
+                            className={cellClass(
+                              idx,
+                              c,
+                              'border border-slate-300 dark:border-slate-700 p-0 text-center font-mono-num min-w-[44px] h-[34px] cursor-cell'
+                            )}
+                          >
+                            {editing ? (
+                              <input
+                                ref={semesterGrid.inputRef}
+                                type="text"
+                                inputMode="decimal"
+                                value={semesterGrid.draftValue}
+                                onChange={(e) => semesterGrid.setDraftValue(e.target.value)}
+                                onKeyDown={semesterGrid.handleInputKeyDown}
+                                onBlur={() => semesterGrid.commitEdit(undefined, true)}
+                                className="w-full h-full min-h-[32px] px-1 text-center font-mono-num text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 outline-none"
+                              />
+                            ) : (
+                              <div className="px-1.5 py-1.5 min-h-[32px] flex items-center justify-center">
+                                {sScores[sub.key] ?? ''}
+                              </div>
+                            )}
+                          </td>
+                        );
+                      })}
+                      {visibleCompSubjects.map((sub, i) => {
+                        const c = semCompStart + i;
+                        const editing = semesterGrid.isEditing(idx, c);
                         const rawVal = sScores[sub.key];
                         let displayVal: string | number = '';
                         if (sub.key === 'comp_knowledge') {
@@ -1788,42 +2162,140 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                         return (
                           <td
                             key={sub.key}
-                            className={`border border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center font-mono-num ${
-                              sub.key === 'comp_knowledge' && rawVal === 80
-                                ? 'text-blue-700 dark:text-blue-400 font-semibold'
-                                : ''
-                            }`}
+                            onMouseDown={(e) => semesterGrid.handleCellMouseDown(idx, c, e)}
+                            onMouseEnter={() => semesterGrid.handleCellMouseEnter(idx, c)}
+                            onDoubleClick={() => semesterGrid.handleCellDoubleClick(idx, c)}
+                            title={
+                              sub.key === 'comp_knowledge'
+                                ? 'ចុចពីរដង ឬ Space ដើម្បីដាក់/ដក 80%'
+                                : undefined
+                            }
+                            className={cellClass(
+                              idx,
+                              c,
+                              `border border-slate-300 dark:border-slate-700 p-0 text-center font-mono-num min-w-[44px] h-[34px] cursor-cell ${
+                                sub.key === 'comp_knowledge' && rawVal === 80
+                                  ? 'text-blue-700 dark:text-blue-400 font-semibold'
+                                  : ''
+                              }`
+                            )}
                           >
-                            {displayVal}
+                            {editing ? (
+                              <input
+                                ref={semesterGrid.inputRef}
+                                type="text"
+                                inputMode={sub.key === 'comp_knowledge' ? 'text' : 'decimal'}
+                                value={semesterGrid.draftValue}
+                                onChange={(e) => semesterGrid.setDraftValue(e.target.value)}
+                                onKeyDown={semesterGrid.handleInputKeyDown}
+                                onBlur={() => semesterGrid.commitEdit(undefined, true)}
+                                className="w-full h-full min-h-[32px] px-1 text-center font-mono-num text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 outline-none"
+                              />
+                            ) : (
+                              <div className="px-1.5 py-1.5 min-h-[32px] flex items-center justify-center">
+                                {displayVal}
+                              </div>
+                            )}
                           </td>
                         );
                       })}
-                      <td className="border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-mono-num font-bold text-red-600 dark:text-red-400">
+                      <td
+                        onMouseDown={(e) => semesterGrid.handleCellMouseDown(idx, semResStart, e)}
+                        onMouseEnter={() => semesterGrid.handleCellMouseEnter(idx, semResStart)}
+                        className={cellClass(
+                          idx,
+                          semResStart,
+                          'border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-mono-num font-bold text-red-600 dark:text-red-400 cursor-cell'
+                        )}
+                      >
                         {res?.examAverage.toFixed(2) ?? '0.00'}
                       </td>
-                      <td className="border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-mono-num font-bold text-red-600 dark:text-red-400">
+                      <td
+                        onMouseDown={(e) => semesterGrid.handleCellMouseDown(idx, semResStart + 1, e)}
+                        onMouseEnter={() => semesterGrid.handleCellMouseEnter(idx, semResStart + 1)}
+                        className={cellClass(
+                          idx,
+                          semResStart + 1,
+                          'border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-mono-num font-bold text-red-600 dark:text-red-400 cursor-cell'
+                        )}
+                      >
                         {res?.monthlyAverage.toFixed(2) ?? '0.00'}
                       </td>
-                      <td className="border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-mono-num font-bold text-red-600 dark:text-red-400">
+                      <td
+                        onMouseDown={(e) => semesterGrid.handleCellMouseDown(idx, semResStart + 2, e)}
+                        onMouseEnter={() => semesterGrid.handleCellMouseEnter(idx, semResStart + 2)}
+                        className={cellClass(
+                          idx,
+                          semResStart + 2,
+                          'border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-mono-num font-bold text-red-600 dark:text-red-400 cursor-cell'
+                        )}
+                      >
                         {res?.semesterAverage.toFixed(2) ?? '0.00'}
                       </td>
-                      <td className="border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-mono-num font-bold text-red-600 dark:text-red-400">
+                      <td
+                        onMouseDown={(e) => semesterGrid.handleCellMouseDown(idx, semResStart + 3, e)}
+                        onMouseEnter={() => semesterGrid.handleCellMouseEnter(idx, semResStart + 3)}
+                        className={cellClass(
+                          idx,
+                          semResStart + 3,
+                          'border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-mono-num font-bold text-red-600 dark:text-red-400 cursor-cell'
+                        )}
+                      >
                         {res?.rank ?? 1}
                       </td>
-                      <td className="border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-bold text-red-600 dark:text-red-400">
+                      <td
+                        onMouseDown={(e) => semesterGrid.handleCellMouseDown(idx, semResStart + 4, e)}
+                        onMouseEnter={() => semesterGrid.handleCellMouseEnter(idx, semResStart + 4)}
+                        className={cellClass(
+                          idx,
+                          semResStart + 4,
+                          'border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-bold text-red-600 dark:text-red-400 cursor-cell'
+                        )}
+                      >
                         {res?.grade ?? 'F'}
                       </td>
-                      {DOMAIN_GRADES.map((dom) => (
-                        <td
-                          key={dom.key}
-                          className="border border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center font-semibold text-slate-800 dark:text-slate-100"
-                        >
-                          {dGrades[dom.key] || ''}
-                        </td>
-                      ))}
+                      {DOMAIN_GRADES.map((dom, i) => {
+                        const c = semDomStart + i;
+                        const editing = semesterGrid.isEditing(idx, c);
+                        return (
+                          <td
+                            key={dom.key}
+                            onMouseDown={(e) => semesterGrid.handleCellMouseDown(idx, c, e)}
+                            onMouseEnter={() => semesterGrid.handleCellMouseEnter(idx, c)}
+                            onDoubleClick={() => semesterGrid.handleCellDoubleClick(idx, c)}
+                            title="វាយនិទ្ទេស A–F"
+                            className={cellClass(
+                              idx,
+                              c,
+                              'border border-slate-300 dark:border-slate-700 p-0 text-center font-semibold text-slate-800 dark:text-slate-100 min-w-[38px] h-[34px] cursor-cell'
+                            )}
+                          >
+                            {editing ? (
+                              <input
+                                ref={semesterGrid.inputRef}
+                                type="text"
+                                maxLength={1}
+                                value={semesterGrid.draftValue}
+                                onChange={(e) =>
+                                  semesterGrid.setDraftValue(e.target.value.toUpperCase())
+                                }
+                                onKeyDown={semesterGrid.handleInputKeyDown}
+                                onBlur={() => semesterGrid.commitEdit(undefined, true)}
+                                className="w-full h-full min-h-[32px] px-1 text-center font-semibold uppercase text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 outline-none"
+                              />
+                            ) : (
+                              <div className="px-1.5 py-1.5 min-h-[32px] flex items-center justify-center">
+                                {dGrades[dom.key] || ''}
+                              </div>
+                            )}
+                          </td>
+                        );
+                      })}
                       {isSem2 && (
                         <>
-                          {visibleAnnualCompSubjects.map((sub) => {
+                          {visibleAnnualCompSubjects.map((sub, i) => {
+                            const c = annCompStart + i;
+                            const editing = semesterGrid.isEditing(idx, c);
                             const rawVal = annScores[sub.key];
                             let displayVal: string | number = '';
                             if (sub.key === 'comp_knowledge') {
@@ -1837,37 +2309,140 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                             return (
                               <td
                                 key={`ann_${sub.key}`}
-                                className={`border border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center font-mono-num ${
-                                  sub.key === 'comp_knowledge' && rawVal === 80
-                                    ? 'text-blue-700 dark:text-blue-400 font-semibold'
-                                    : ''
-                                }`}
+                                onMouseDown={(e) => semesterGrid.handleCellMouseDown(idx, c, e)}
+                                onMouseEnter={() => semesterGrid.handleCellMouseEnter(idx, c)}
+                                onDoubleClick={() => semesterGrid.handleCellDoubleClick(idx, c)}
+                                title={
+                                  sub.key === 'comp_knowledge'
+                                    ? 'ចុចពីរដង ឬ Space ដើម្បីដាក់/ដក 80%'
+                                    : undefined
+                                }
+                                className={cellClass(
+                                  idx,
+                                  c,
+                                  `border border-slate-300 dark:border-slate-700 p-0 text-center font-mono-num min-w-[44px] h-[34px] cursor-cell ${
+                                    sub.key === 'comp_knowledge' && rawVal === 80
+                                      ? 'text-blue-700 dark:text-blue-400 font-semibold'
+                                      : ''
+                                  }`
+                                )}
                               >
-                                {displayVal}
+                                {editing ? (
+                                  <input
+                                    ref={semesterGrid.inputRef}
+                                    type="text"
+                                    inputMode={sub.key === 'comp_knowledge' ? 'text' : 'decimal'}
+                                    value={semesterGrid.draftValue}
+                                    onChange={(e) => semesterGrid.setDraftValue(e.target.value)}
+                                    onKeyDown={semesterGrid.handleInputKeyDown}
+                                    onBlur={() => semesterGrid.commitEdit(undefined, true)}
+                                    className="w-full h-full min-h-[32px] px-1 text-center font-mono-num text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 outline-none"
+                                  />
+                                ) : (
+                                  <div className="px-1.5 py-1.5 min-h-[32px] flex items-center justify-center">
+                                    {displayVal}
+                                  </div>
+                                )}
                               </td>
                             );
                           })}
-                          <td className="border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-mono-num font-bold text-red-600 dark:text-red-400">
+                          <td
+                            onMouseDown={(e) => semesterGrid.handleCellMouseDown(idx, annResStart, e)}
+                            onMouseEnter={() => semesterGrid.handleCellMouseEnter(idx, annResStart)}
+                            className={cellClass(
+                              idx,
+                              annResStart,
+                              'border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-mono-num font-bold text-red-600 dark:text-red-400 cursor-cell'
+                            )}
+                          >
                             {annRes?.annualAverage.toFixed(2) ?? '0.00'}
                           </td>
-                          <td className="border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-mono-num font-bold text-red-600 dark:text-red-400">
+                          <td
+                            onMouseDown={(e) => semesterGrid.handleCellMouseDown(idx, annResStart + 1, e)}
+                            onMouseEnter={() => semesterGrid.handleCellMouseEnter(idx, annResStart + 1)}
+                            className={cellClass(
+                              idx,
+                              annResStart + 1,
+                              'border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-mono-num font-bold text-red-600 dark:text-red-400 cursor-cell'
+                            )}
+                          >
                             {annRes?.rank ?? 1}
                           </td>
-                          <td className="border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-bold text-red-600 dark:text-red-400">
+                          <td
+                            onMouseDown={(e) => semesterGrid.handleCellMouseDown(idx, annResStart + 2, e)}
+                            onMouseEnter={() => semesterGrid.handleCellMouseEnter(idx, annResStart + 2)}
+                            className={cellClass(
+                              idx,
+                              annResStart + 2,
+                              'border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-bold text-red-600 dark:text-red-400 cursor-cell'
+                            )}
+                          >
                             {annRes?.grade ?? 'F'}
                           </td>
-                          {DOMAIN_GRADES.map((dom) => (
-                            <td
-                              key={`ann_${dom.key}`}
-                              className="border border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center font-semibold text-slate-800 dark:text-slate-100"
-                            >
-                              {annDoms[dom.key] || ''}
-                            </td>
-                          ))}
+                          {DOMAIN_GRADES.map((dom, i) => {
+                            const c = annDomStart + i;
+                            const editing = semesterGrid.isEditing(idx, c);
+                            return (
+                              <td
+                                key={`ann_${dom.key}`}
+                                onMouseDown={(e) => semesterGrid.handleCellMouseDown(idx, c, e)}
+                                onMouseEnter={() => semesterGrid.handleCellMouseEnter(idx, c)}
+                                onDoubleClick={() => semesterGrid.handleCellDoubleClick(idx, c)}
+                                title="វាយនិទ្ទេស A–F"
+                                className={cellClass(
+                                  idx,
+                                  c,
+                                  'border border-slate-300 dark:border-slate-700 p-0 text-center font-semibold text-slate-800 dark:text-slate-100 min-w-[38px] h-[34px] cursor-cell'
+                                )}
+                              >
+                                {editing ? (
+                                  <input
+                                    ref={semesterGrid.inputRef}
+                                    type="text"
+                                    maxLength={1}
+                                    value={semesterGrid.draftValue}
+                                    onChange={(e) =>
+                                      semesterGrid.setDraftValue(e.target.value.toUpperCase())
+                                    }
+                                    onKeyDown={semesterGrid.handleInputKeyDown}
+                                    onBlur={() => semesterGrid.commitEdit(undefined, true)}
+                                    className="w-full h-full min-h-[32px] px-1 text-center font-semibold uppercase text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 outline-none"
+                                  />
+                                ) : (
+                                  <div className="px-1.5 py-1.5 min-h-[32px] flex items-center justify-center">
+                                    {annDoms[dom.key] || ''}
+                                  </div>
+                                )}
+                              </td>
+                            );
+                          })}
                         </>
                       )}
-                      <td className="border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center text-slate-600 dark:text-slate-400">
-                        {remarks[stu.id] || ''}
+                      <td
+                        onMouseDown={(e) => semesterGrid.handleCellMouseDown(idx, remarkCol, e)}
+                        onMouseEnter={() => semesterGrid.handleCellMouseEnter(idx, remarkCol)}
+                        onDoubleClick={() => semesterGrid.handleCellDoubleClick(idx, remarkCol)}
+                        className={cellClass(
+                          idx,
+                          remarkCol,
+                          'border border-slate-300 dark:border-slate-700 p-0 text-center text-slate-600 dark:text-slate-400 min-w-[100px] h-[34px] cursor-cell'
+                        )}
+                      >
+                        {semesterGrid.isEditing(idx, remarkCol) ? (
+                          <input
+                            ref={semesterGrid.inputRef}
+                            type="text"
+                            value={semesterGrid.draftValue}
+                            onChange={(e) => semesterGrid.setDraftValue(e.target.value)}
+                            onKeyDown={semesterGrid.handleInputKeyDown}
+                            onBlur={() => semesterGrid.commitEdit(undefined, true)}
+                            className="w-full h-full min-h-[32px] px-2 text-center text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 outline-none"
+                          />
+                        ) : (
+                          <div className="px-2 py-1.5 min-h-[32px] flex items-center justify-center whitespace-nowrap">
+                            {remarks[stu.id] || ''}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );

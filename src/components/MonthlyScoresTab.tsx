@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ChevronRight,
+  ClipboardPaste,
   Cloud,
+  Copy,
   Eye,
   EyeOff,
   Loader2,
@@ -15,6 +17,12 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
+import {
+  SheetCellKind,
+  parseKnowledgeCellValue,
+  parseScoreCellValue,
+  useSpreadsheetGrid,
+} from '../hooks/useSpreadsheetGrid';
 import { CompetencyRubricModal } from './CompetencyRubricModal';
 import { HorizontalScrollStrip } from './HorizontalScrollStrip';
 import { StudentAvatar } from './StudentAvatar';
@@ -473,6 +481,116 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
       message: `ពិន្ទុក្នុងជួរ «${subLabel}» ត្រូវបានលុបរួចរាល់។ ឥឡូវអ្នកអាចចុច «លាក់ជួរនេះ» បានហើយ។`,
     });
   };
+
+  type MonthlySheetCol =
+    | { kind: 'readonly'; key: string; id: 'idx' | 'name' | 'gender' | 'total' | 'avg' | 'rank' | 'grade' }
+    | { kind: 'number' | 'knowledge'; key: string; id: 'subject'; subjectKey: string }
+    | { kind: 'text'; key: string; id: 'remark' };
+
+  const monthlySheetColumns = useMemo<MonthlySheetCol[]>(
+    () => [
+      { kind: 'readonly', key: '__idx', id: 'idx' },
+      { kind: 'readonly', key: '__name', id: 'name' },
+      { kind: 'readonly', key: '__gender', id: 'gender' },
+      ...visibleSubjects.map((sub): MonthlySheetCol => ({
+        kind: sub.key === 'comp_knowledge' ? 'knowledge' : 'number',
+        key: sub.key,
+        id: 'subject',
+        subjectKey: sub.key,
+      })),
+      { kind: 'readonly', key: '__total', id: 'total' },
+      { kind: 'readonly', key: '__avg', id: 'avg' },
+      { kind: 'readonly', key: '__rank', id: 'rank' },
+      { kind: 'readonly', key: '__grade', id: 'grade' },
+      { kind: 'text', key: '__remark', id: 'remark' },
+    ],
+    [visibleSubjects]
+  );
+
+  const getMonthlyCellDisplay = (r: number, c: number): string => {
+    const stu = students[r];
+    const col = monthlySheetColumns[c];
+    if (!stu || !col) return '';
+    const sScores = monthlyScores[stu.id] || {};
+    const res = results[stu.id];
+    if (col.id === 'idx') return String(r + 1);
+    if (col.id === 'name') return stu.name;
+    if (col.id === 'gender') return stu.gender;
+    if (col.id === 'total') return res?.total.toFixed(2) ?? '0.00';
+    if (col.id === 'avg') return res?.average.toFixed(2) ?? '0.00';
+    if (col.id === 'rank') return String(res?.rank ?? 1);
+    if (col.id === 'grade') return res?.grade ?? 'F';
+    if (col.id === 'remark') return remarks[stu.id] || '';
+    if (col.id !== 'subject') return '';
+    const rawVal = sScores[col.subjectKey];
+    if (col.subjectKey === 'comp_knowledge') return rawVal === 80 ? '80%' : '';
+    if (col.subjectKey === 'comp_skills' || col.subjectKey === 'comp_attitude') {
+      return typeof rawVal === 'number' && !Number.isNaN(rawVal) ? rawVal.toFixed(2) : '';
+    }
+    return rawVal !== undefined && !Number.isNaN(rawVal) ? String(rawVal) : '';
+  };
+
+  const getMonthlyCellEdit = (r: number, c: number): string => {
+    const stu = students[r];
+    const col = monthlySheetColumns[c];
+    if (!stu || !col) return '';
+    if (col.id === 'remark') return remarks[stu.id] || '';
+    if (col.id === 'subject') {
+      const rawVal = monthlyScores[stu.id]?.[col.subjectKey];
+      if (col.subjectKey === 'comp_knowledge') return rawVal === 80 ? '80' : '';
+      return rawVal !== undefined && !Number.isNaN(rawVal) ? String(rawVal) : '';
+    }
+    return getMonthlyCellDisplay(r, c);
+  };
+
+  const setMonthlyCellValue = (r: number, c: number, raw: string) => {
+    const stu = students[r];
+    const col = monthlySheetColumns[c];
+    if (!stu || !col) return;
+    if (col.id === 'remark') {
+      onChangeRemark(stu.id, raw);
+      return;
+    }
+    if (col.id === 'subject') {
+      if (col.subjectKey === 'comp_knowledge') {
+        const parsed = parseKnowledgeCellValue(raw);
+        if (parsed.valid) onChangeScore(stu.id, col.subjectKey, parsed.value);
+        return;
+      }
+      const nextNum = parseScoreCellValue(raw, settings.maxScore);
+      if (raw.trim() === '' || nextNum !== undefined) {
+        onChangeScore(stu.id, col.subjectKey, nextNum);
+      }
+    }
+  };
+
+  const clearMonthlyCellValue = (r: number, c: number) => {
+    const stu = students[r];
+    const col = monthlySheetColumns[c];
+    if (!stu || !col) return;
+    if (col.id === 'remark') {
+      onChangeRemark(stu.id, '');
+    } else if (col.id === 'subject') {
+      onChangeScore(stu.id, col.subjectKey, undefined);
+    }
+  };
+
+  const monthlyGrid = useSpreadsheetGrid({
+    rowCount: students.length,
+    colCount: monthlySheetColumns.length,
+    getCellKind: (_r, c): SheetCellKind => monthlySheetColumns[c]?.kind ?? 'readonly',
+    getCellDisplayValue: getMonthlyCellDisplay,
+    getCellEditValue: getMonthlyCellEdit,
+    setCellValue: setMonthlyCellValue,
+    clearCellValue: clearMonthlyCellValue,
+    onToggleKnowledgeCell: (r, c) => {
+      const stu = students[r];
+      const col = monthlySheetColumns[c];
+      if (!stu || !col || col.id !== 'subject') return;
+      const cur = monthlyScores[stu.id]?.[col.subjectKey];
+      onChangeScore(stu.id, col.subjectKey, cur === 80 ? undefined : 80);
+    },
+  });
 
   return (
     <div className="w-full min-w-0 space-y-4">
@@ -1139,19 +1257,45 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
       )}
 
       {entryMode === 'sheet' && (
-        /* Exact Sheet 2 Preview matching Screenshot 2 */
+        /* Interactive Spreadsheet Grid matching Google Sheet layout */
         <div className="w-full min-w-0 surface-card rounded-2xl overflow-hidden">
           <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
             <span className="font-semibold text-slate-800 dark:text-slate-100">
               ទម្រង់តារាង Google Sheet: ពិន្ទុប្រចាំខែ (ខែ{monthLabel} {activeYear})
             </span>
             <div className="flex items-center gap-2 flex-wrap">
-              <span>ចុចលើឈ្មោះសិស្សដើម្បីបញ្ចូលពិន្ទុ</span>
+              {monthlyGrid.statusMessage ? (
+                <span className="px-2 py-0.5 rounded-md bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-[11px] font-bold">
+                  {monthlyGrid.statusMessage}
+                </span>
+              ) : (
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  ចុច ឬអូសជ្រើសក្រឡា · វាយផ្ទាល់ · Ctrl+C / Ctrl+V
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={monthlyGrid.copySelectionViaButton}
+                title="ចម្លងក្រឡាដែលបានជ្រើស (Ctrl+C)"
+                className="min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-700 dark:hover:text-blue-400 transition-colors flex items-center gap-1 cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5 shrink-0" />
+                <span>ចម្លង</span>
+              </button>
+              <button
+                type="button"
+                onClick={monthlyGrid.pasteSelectionViaButton}
+                title="បិទភ្ជាប់ទិន្នន័យ (Ctrl+V)"
+                className="min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-700 dark:hover:text-blue-400 transition-colors flex items-center gap-1 cursor-pointer"
+              >
+                <ClipboardPaste className="w-3.5 h-3.5 shrink-0" />
+                <span>បិទភ្ជាប់</span>
+              </button>
               <button
                 type="button"
                 onClick={() => openManageColumnsModal('all')}
                 aria-label="លាក់/បង្ហាញមុខវិជ្ជារង"
-                className="min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-700 dark:hover:text-blue-400 transition-colors flex items-center gap-1.5"
+                className="min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-700 dark:hover:text-blue-400 transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <EyeOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                 <span>
@@ -1163,15 +1307,27 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
                 type="button"
                 onClick={() => openEditLabelsModal(selectedGroup.key)}
                 aria-label="កែចំណងជើងមុខវិជ្ជារង"
-                className="min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-700 dark:hover:text-blue-400 transition-colors flex items-center gap-1.5"
+                className="min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-700 dark:hover:text-blue-400 transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                 <span>កែប្រែ</span>
               </button>
             </div>
           </div>
-          <div className="w-full overflow-x-auto">
-            <table className="w-full border-collapse text-xs text-slate-900 dark:text-slate-100">
+          <div
+            ref={monthlyGrid.gridRef}
+            tabIndex={0}
+            onKeyDown={monthlyGrid.handleGridKeyDown}
+            onCopy={monthlyGrid.handleCopy}
+            onCut={monthlyGrid.handleCut}
+            onPaste={monthlyGrid.handlePaste}
+            className="w-full overflow-x-auto focus:outline-none"
+          >
+            <table
+              className={`w-full border-collapse text-xs text-slate-900 dark:text-slate-100 ${
+                monthlyGrid.editingCell ? '' : 'select-none'
+              }`}
+            >
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold">
                   <th rowSpan={2} className="border border-slate-300 dark:border-slate-700 px-1.5 py-2 text-center">
@@ -1255,17 +1411,49 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
                 {students.map((stu, idx) => {
                   const sScores = monthlyScores[stu.id] || {};
                   const res = results[stu.id];
+                  const cellClass = (r: number, c: number, base: string, stickyBg = false) => {
+                    const active = monthlyGrid.isActive(r, c);
+                    const selected = monthlyGrid.isSelected(r, c);
+                    const bgClass = selected
+                      ? stickyBg
+                        ? 'bg-blue-100 dark:bg-blue-900/70'
+                        : 'bg-blue-100/75 dark:bg-blue-900/45'
+                      : stickyBg
+                      ? 'bg-white dark:bg-slate-900'
+                      : '';
+                    const ringClass = active
+                      ? 'ring-2 ring-inset ring-blue-600 dark:ring-blue-400 relative z-[2]'
+                      : '';
+                    return `${base} ${bgClass} ${ringClass}`;
+                  };
+
+                  const totalColStart = 3 + visibleSubjects.length;
+                  const remarkCol = totalColStart + 4;
+
                   return (
-                    <tr
-                      key={stu.id}
-                      onClick={() => setActiveStudent(stu)}
-                      className="hover:bg-blue-50/40 dark:hover:bg-blue-950/40 cursor-pointer"
-                    >
-                      <td className="border border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center font-mono-num">
+                    <tr key={stu.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
+                      <td
+                        onMouseDown={(e) => monthlyGrid.handleCellMouseDown(idx, 0, e)}
+                        onMouseEnter={() => monthlyGrid.handleCellMouseEnter(idx, 0)}
+                        className={cellClass(
+                          idx,
+                          0,
+                          'border border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center font-mono-num cursor-cell'
+                        )}
+                      >
                         {idx + 1}
                       </td>
-                      <td className="border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-left font-medium sticky left-0 bg-white dark:bg-slate-900 z-10 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
+                      <td
+                        onMouseDown={(e) => monthlyGrid.handleCellMouseDown(idx, 1, e)}
+                        onMouseEnter={() => monthlyGrid.handleCellMouseEnter(idx, 1)}
+                        className={cellClass(
+                          idx,
+                          1,
+                          'border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-left font-medium sticky left-0 z-10 whitespace-nowrap cursor-cell',
+                          true
+                        )}
+                      >
+                        <div className="flex items-center gap-2 pointer-events-none">
                           <StudentAvatar
                             name={stu.name}
                             gender={stu.gender}
@@ -1275,10 +1463,20 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
                           <span>{stu.name}</span>
                         </div>
                       </td>
-                      <td className="border border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center">
+                      <td
+                        onMouseDown={(e) => monthlyGrid.handleCellMouseDown(idx, 2, e)}
+                        onMouseEnter={() => monthlyGrid.handleCellMouseEnter(idx, 2)}
+                        className={cellClass(
+                          idx,
+                          2,
+                          'border border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center cursor-cell'
+                        )}
+                      >
                         {stu.gender}
                       </td>
-                      {visibleSubjects.map((sub) => {
+                      {visibleSubjects.map((sub, sIdx) => {
+                        const c = 3 + sIdx;
+                        const editing = monthlyGrid.isEditing(idx, c);
                         const rawVal = sScores[sub.key];
                         let displayVal: string | number = '';
                         if (sub.key === 'comp_knowledge') {
@@ -1297,30 +1495,112 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
                         return (
                           <td
                             key={sub.key}
-                            className={`border border-slate-300 dark:border-slate-700 px-1.5 py-1.5 text-center font-mono-num ${
-                              sub.key === 'comp_knowledge' && rawVal === 80
-                                ? 'text-blue-700 dark:text-blue-400 font-semibold'
-                                : ''
-                            }`}
+                            onMouseDown={(e) => monthlyGrid.handleCellMouseDown(idx, c, e)}
+                            onMouseEnter={() => monthlyGrid.handleCellMouseEnter(idx, c)}
+                            onDoubleClick={() => monthlyGrid.handleCellDoubleClick(idx, c)}
+                            title={
+                              sub.key === 'comp_knowledge'
+                                ? 'ចុចពីរដង ឬ Space ដើម្បីដាក់/ដក 80%'
+                                : 'ចុចដើម្បីជ្រើស · វាយផ្ទាល់ ឬចុចពីរដងដើម្បីកែ'
+                            }
+                            className={cellClass(
+                              idx,
+                              c,
+                              `border border-slate-300 dark:border-slate-700 p-0 text-center font-mono-num min-w-[44px] h-[34px] cursor-cell ${
+                                sub.key === 'comp_knowledge' && rawVal === 80
+                                  ? 'text-blue-700 dark:text-blue-400 font-semibold'
+                                  : ''
+                              }`
+                            )}
                           >
-                            {displayVal}
+                            {editing ? (
+                              <input
+                                ref={monthlyGrid.inputRef}
+                                type="text"
+                                inputMode={sub.key === 'comp_knowledge' ? 'text' : 'decimal'}
+                                value={monthlyGrid.draftValue}
+                                onChange={(e) => monthlyGrid.setDraftValue(e.target.value)}
+                                onKeyDown={monthlyGrid.handleInputKeyDown}
+                                onBlur={() => monthlyGrid.commitEdit(undefined, true)}
+                                className="w-full h-full min-h-[32px] px-1 text-center font-mono-num text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 outline-none"
+                              />
+                            ) : (
+                              <div className="px-1.5 py-1.5 min-h-[32px] flex items-center justify-center">
+                                {displayVal}
+                              </div>
+                            )}
                           </td>
                         );
                       })}
-                      <td className="border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-mono-num text-slate-700 dark:text-slate-300">
+                      <td
+                        onMouseDown={(e) => monthlyGrid.handleCellMouseDown(idx, totalColStart, e)}
+                        onMouseEnter={() => monthlyGrid.handleCellMouseEnter(idx, totalColStart)}
+                        className={cellClass(
+                          idx,
+                          totalColStart,
+                          'border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-mono-num text-slate-700 dark:text-slate-300 cursor-cell'
+                        )}
+                      >
                         {res?.total.toFixed(2) ?? '0.00'}
                       </td>
-                      <td className="border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-mono-num font-bold text-red-600 dark:text-red-400">
+                      <td
+                        onMouseDown={(e) => monthlyGrid.handleCellMouseDown(idx, totalColStart + 1, e)}
+                        onMouseEnter={() => monthlyGrid.handleCellMouseEnter(idx, totalColStart + 1)}
+                        className={cellClass(
+                          idx,
+                          totalColStart + 1,
+                          'border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-mono-num font-bold text-red-600 dark:text-red-400 cursor-cell'
+                        )}
+                      >
                         {res?.average.toFixed(2) ?? '0.00'}
                       </td>
-                      <td className="border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-mono-num font-bold text-red-600 dark:text-red-400">
+                      <td
+                        onMouseDown={(e) => monthlyGrid.handleCellMouseDown(idx, totalColStart + 2, e)}
+                        onMouseEnter={() => monthlyGrid.handleCellMouseEnter(idx, totalColStart + 2)}
+                        className={cellClass(
+                          idx,
+                          totalColStart + 2,
+                          'border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-mono-num font-bold text-red-600 dark:text-red-400 cursor-cell'
+                        )}
+                      >
                         {res?.rank ?? 1}
                       </td>
-                      <td className="border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-bold text-red-600 dark:text-red-400">
+                      <td
+                        onMouseDown={(e) => monthlyGrid.handleCellMouseDown(idx, totalColStart + 3, e)}
+                        onMouseEnter={() => monthlyGrid.handleCellMouseEnter(idx, totalColStart + 3)}
+                        className={cellClass(
+                          idx,
+                          totalColStart + 3,
+                          'border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center font-bold text-red-600 dark:text-red-400 cursor-cell'
+                        )}
+                      >
                         {res?.grade ?? 'F'}
                       </td>
-                      <td className="border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-center text-slate-600 dark:text-slate-300">
-                        {remarks[stu.id] || ''}
+                      <td
+                        onMouseDown={(e) => monthlyGrid.handleCellMouseDown(idx, remarkCol, e)}
+                        onMouseEnter={() => monthlyGrid.handleCellMouseEnter(idx, remarkCol)}
+                        onDoubleClick={() => monthlyGrid.handleCellDoubleClick(idx, remarkCol)}
+                        className={cellClass(
+                          idx,
+                          remarkCol,
+                          'border border-slate-300 dark:border-slate-700 p-0 text-center text-slate-600 dark:text-slate-300 min-w-[100px] h-[34px] cursor-cell'
+                        )}
+                      >
+                        {monthlyGrid.isEditing(idx, remarkCol) ? (
+                          <input
+                            ref={monthlyGrid.inputRef}
+                            type="text"
+                            value={monthlyGrid.draftValue}
+                            onChange={(e) => monthlyGrid.setDraftValue(e.target.value)}
+                            onKeyDown={monthlyGrid.handleInputKeyDown}
+                            onBlur={() => monthlyGrid.commitEdit(undefined, true)}
+                            className="w-full h-full min-h-[32px] px-2 text-center text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 outline-none"
+                          />
+                        ) : (
+                          <div className="px-2 py-1.5 min-h-[32px] flex items-center justify-center whitespace-nowrap">
+                            {remarks[stu.id] || ''}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );
