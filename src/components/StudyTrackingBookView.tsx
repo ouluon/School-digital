@@ -677,7 +677,11 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
   // Compute table rows structure matching the 2 reference screenshots
   const tableRows: BookletTableRowDef[] = useMemo(() => {
     if (periodType === 'monthly') {
-      const groups = getResolvedMonthlySubjectGroups(settings).filter((g) => !g.isCompetencyGroup);
+      const groups = getResolvedMonthlySubjectGroups(
+        settings,
+        selectedMonth,
+        selectedMonthYear
+      ).filter((g) => !g.isCompetencyGroup);
       const out: BookletTableRowDef[] = [];
       groups.forEach((grp, gIdx) => {
         const noStr = toKhmerDigits(gIdx + 1);
@@ -708,7 +712,8 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
     }
 
     // Semester 1 & Semester 2 layout matching Screenshot 2
-    const semSubjects = getResolvedSemesterExamSubjects(settings);
+    const targetSem: 1 | 2 = periodType === 'semester2' ? 2 : 1;
+    const semSubjects = getResolvedSemesterExamSubjects(settings, targetSem);
     const labelOf = (key: string, fallback: string) =>
       semSubjects.find((s) => s.key === key)?.label || fallback;
 
@@ -782,7 +787,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
         isStandalone: true,
       },
     ];
-  }, [periodType, settings]);
+  }, [periodType, settings, selectedMonth, selectedMonthYear]);
 
   // Compute all students' scores, averages, ranks, grades, and absences for selected period
   const periodMetrics = useMemo(() => {
@@ -835,7 +840,8 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
       combinedMonthly.results,
       settings.maxScore
     );
-    const semExamKeys = getResolvedSemesterExamSubjects(settings).map((s) => s.key);
+    const targetSem: 1 | 2 = periodType === 'semester2' ? 2 : 1;
+    const semExamKeys = getResolvedSemesterExamSubjects(settings, targetSem).map((s) => s.key);
 
     const byStudentId: Record<
       string,

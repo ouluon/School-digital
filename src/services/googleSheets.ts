@@ -331,7 +331,9 @@ function buildMonthlyScoreValues(
   settings: ClassSettings,
   students: Student[],
   monthlyScores: ScoreMap,
-  remarks: RemarksMap
+  remarks: RemarksMap,
+  monthOverride?: number,
+  yearOverride?: number
 ): {
   values: (string | number)[][];
   visibleGroups: SubjectGroup[];
@@ -340,7 +342,11 @@ function buildMonthlyScoreValues(
   avgColLetter: string;
 } {
   const maxScore = settings.maxScore;
-  const visibleGroups = getResolvedMonthlySubjectGroups(settings);
+  const visibleGroups = getResolvedMonthlySubjectGroups(
+    settings,
+    monthOverride,
+    yearOverride
+  );
   const visibleSubjects = visibleGroups.flatMap((g) => g.subjects);
   const hiddenMonthlyKeys = getEffectivelyHiddenMonthlySubjectKeySet(
     settings,
@@ -471,7 +477,7 @@ function buildSemesterResultValues(
 } {
   const isSem2 = term === 2;
   const maxScore = settings.maxScore;
-  const visibleExamSubjects = getResolvedSemesterExamSubjects(settings);
+  const visibleExamSubjects = getResolvedSemesterExamSubjects(settings, term);
   const visibleCompSubjects = SEMESTER_COMPETENCY_SUBJECTS;
   const visibleAnnualCompSubjects = isSem2 ? SEMESTER_COMPETENCY_SUBJECTS : [];
   const hiddenSemesterKeys = getEffectivelyHiddenSemesterSubjectKeySet(
@@ -1568,11 +1574,18 @@ export async function syncDataToSpreadsheet(
       (m === monPeriod.month && hasAnyScores(customScoreMap)
         ? customScoreMap
         : academicScoreMap || customScoreMap) || {};
+    const syncCalYear = getCalendarYearForAcademicMonth(
+      settings.academicYear,
+      m,
+      monPeriod.year
+    );
     const built = buildMonthlyScoreValues(
       settings,
       students,
       scoreMap,
-      remarks
+      remarks,
+      m,
+      syncCalYear
     );
     monthlyAvgColByTabName[tabName] = built.avgColLetter;
     valueData.push({
@@ -1857,7 +1870,7 @@ export async function loadDataFromSpreadsheet(
       const scoreMap: ScoreMap = {};
       const labelToSubjectKey = new Map<string, string>();
       ALL_MONTHLY_SUBJECTS.forEach((s) => labelToSubjectKey.set(s.label.trim(), s.key));
-      getResolvedMonthlySubjects(settings).forEach((s) =>
+      getResolvedMonthlySubjects(settings, monthNum, calYear).forEach((s) =>
         labelToSubjectKey.set(s.label.trim(), s.key)
       );
 
@@ -1931,7 +1944,7 @@ export async function loadDataFromSpreadsheet(
 
       const labelToSemSubjectKey = new Map<string, string>();
       SEMESTER_EXAM_SUBJECTS.forEach((s) => labelToSemSubjectKey.set(s.label.trim(), s.key));
-      getResolvedSemesterExamSubjects(settings).forEach((s) =>
+      getResolvedSemesterExamSubjects(settings, termKey === '2' ? 2 : 1).forEach((s) =>
         labelToSemSubjectKey.set(s.label.trim(), s.key)
       );
       SEMESTER_COMPETENCY_SUBJECTS.forEach((s) =>

@@ -477,9 +477,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     ).length;
 
     // 1. Subject Group Averages for active month
-    const subjectGroups = getResolvedMonthlySubjectGroups(settings).filter(
-      (g) => !g.isCompetencyGroup
-    );
+    const subjectGroups = getResolvedMonthlySubjectGroups(
+      settings,
+      activeMonthlyTarget.month,
+      activeMonthlyTarget.year
+    ).filter((g) => !g.isCompetencyGroup);
     const hiddenSet = new Set(settings.hiddenMonthlySubjectKeys || []);
     const subjectData: ProgressDatum[] = [];
 

@@ -42,8 +42,12 @@ import {
   getAttendanceMonthYear,
   getMonthKey,
   getMonthlyScoresMonthYear,
+  getMonthlySubjectLabelsScopeKey,
+  getSemesterSubjectLabelsScopeKey,
   sanitizeCustomSemesterSubjectLabels,
+  sanitizeCustomSemesterSubjectLabelsByTerm,
   sanitizeCustomSubjectLabels,
+  sanitizeCustomSubjectLabelsByMonth,
   sanitizeHiddenAnnualCompetencyKeys,
   sanitizeHiddenMonthlySubjectKeys,
   sanitizeHiddenSemesterSubjectKeys,
@@ -438,8 +442,14 @@ function normalizeLoadedSettings(
   const baseMonth = typeof s.month === 'number' ? s.month : DEFAULT_SETTINGS.month;
   const baseYear = typeof s.year === 'number' ? s.year : DEFAULT_SETTINGS.year;
   const cleanCustomLabels = sanitizeCustomSubjectLabels(s.customSubjectLabels);
+  const cleanCustomLabelsByMonth = sanitizeCustomSubjectLabelsByMonth(
+    s.customSubjectLabelsByMonth
+  );
   const cleanCustomSemesterLabels = sanitizeCustomSemesterSubjectLabels(
     s.customSemesterSubjectLabels
+  );
+  const cleanCustomSemesterLabelsByTerm = sanitizeCustomSemesterSubjectLabelsByTerm(
+    s.customSemesterSubjectLabelsByTerm
   );
   const cleanHiddenMonthlySubjects = sanitizeHiddenMonthlySubjectKeys(
     s.hiddenMonthlySubjectKeys
@@ -494,10 +504,20 @@ function normalizeLoadedSettings(
   } else {
     delete normalized.customSubjectLabels;
   }
+  if (Object.keys(cleanCustomLabelsByMonth).length > 0) {
+    normalized.customSubjectLabelsByMonth = cleanCustomLabelsByMonth;
+  } else {
+    delete normalized.customSubjectLabelsByMonth;
+  }
   if (Object.keys(cleanCustomSemesterLabels).length > 0) {
     normalized.customSemesterSubjectLabels = cleanCustomSemesterLabels;
   } else {
     delete normalized.customSemesterSubjectLabels;
+  }
+  if (Object.keys(cleanCustomSemesterLabelsByTerm).length > 0) {
+    normalized.customSemesterSubjectLabelsByTerm = cleanCustomSemesterLabelsByTerm;
+  } else {
+    delete normalized.customSemesterSubjectLabelsByTerm;
   }
   if (cleanHiddenMonthlySubjects.length > 0) {
     normalized.hiddenMonthlySubjectKeys = cleanHiddenMonthlySubjects;
@@ -4555,11 +4575,20 @@ export default function App() {
             onChangeCustomSubjectLabels={(nextLabels) => {
               const sanitized = sanitizeCustomSubjectLabels(nextLabels);
               setSettings((prev) => {
-                const next = { ...prev };
+                const { month: m, year: y } = getMonthlyScoresMonthYear(prev);
+                const scopeKey = getMonthlySubjectLabelsScopeKey(prev.academicYear, m, y);
+                const nextByMonth = { ...(prev.customSubjectLabelsByMonth || {}) };
                 if (Object.keys(sanitized).length > 0) {
-                  next.customSubjectLabels = sanitized;
+                  nextByMonth[scopeKey] = sanitized;
                 } else {
-                  delete next.customSubjectLabels;
+                  delete nextByMonth[scopeKey];
+                }
+                const next = { ...prev };
+                delete next.customSubjectLabels;
+                if (Object.keys(nextByMonth).length > 0) {
+                  next.customSubjectLabelsByMonth = nextByMonth;
+                } else {
+                  delete next.customSubjectLabelsByMonth;
                 }
                 return next;
               });
@@ -4607,11 +4636,22 @@ export default function App() {
             onChangeCustomSemesterSubjectLabels={(nextLabels) => {
               const sanitized = sanitizeCustomSemesterSubjectLabels(nextLabels);
               setSettings((prev) => {
-                const next = { ...prev };
+                const scopeKey = getSemesterSubjectLabelsScopeKey(
+                  prev.academicYear,
+                  prev.semester
+                );
+                const nextByTerm = { ...(prev.customSemesterSubjectLabelsByTerm || {}) };
                 if (Object.keys(sanitized).length > 0) {
-                  next.customSemesterSubjectLabels = sanitized;
+                  nextByTerm[scopeKey] = sanitized;
                 } else {
-                  delete next.customSemesterSubjectLabels;
+                  delete nextByTerm[scopeKey];
+                }
+                const next = { ...prev };
+                delete next.customSemesterSubjectLabels;
+                if (Object.keys(nextByTerm).length > 0) {
+                  next.customSemesterSubjectLabelsByTerm = nextByTerm;
+                } else {
+                  delete next.customSemesterSubjectLabelsByTerm;
                 }
                 return next;
               });

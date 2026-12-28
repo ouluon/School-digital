@@ -187,11 +187,64 @@ export function subjectHasScoresInMonth(
   return { hasScores: count > 0, count };
 }
 
+export function getMonthlySubjectLabelsScopeKey(
+  academicYear: string | null | undefined,
+  month: number,
+  year: number
+): string {
+  return `${normalizeAcademicYearString(academicYear)}|${year}-${month}`;
+}
+
+export function sanitizeCustomSubjectLabelsByMonth(
+  raw: unknown
+): Record<string, Record<string, string>> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, Record<string, string>> = {};
+  const entries = Object.entries(raw as Record<string, unknown>);
+  for (const [scopeKey, value] of entries) {
+    if (Object.keys(out).length >= 48) break;
+    if (typeof scopeKey !== 'string' || scopeKey.length > 40) continue;
+    if (!/^[^|]{1,20}\|\d{4}-\d{1,2}$/.test(scopeKey)) continue;
+    const cleaned = sanitizeCustomSubjectLabels(value);
+    if (Object.keys(cleaned).length > 0) {
+      out[scopeKey] = cleaned;
+    }
+  }
+  return out;
+}
+
+export type MonthlyLabelSettings = Partial<
+  Pick<
+    ClassSettings,
+    | 'academicYear'
+    | 'month'
+    | 'year'
+    | 'monthlyMonth'
+    | 'monthlyYear'
+    | 'customSubjectLabelsByMonth'
+  >
+>;
+
+export function getMonthlyCustomSubjectLabels(
+  settings?: MonthlyLabelSettings | null,
+  monthOverride?: number,
+  yearOverride?: number
+): Record<string, string> {
+  if (!settings?.customSubjectLabelsByMonth) return {};
+  const month = monthOverride ?? settings.monthlyMonth ?? settings.month;
+  const year = yearOverride ?? settings.monthlyYear ?? settings.year;
+  if (typeof month !== 'number' || typeof year !== 'number') return {};
+  const key = getMonthlySubjectLabelsScopeKey(settings.academicYear, month, year);
+  return settings.customSubjectLabelsByMonth[key] || {};
+}
+
 export function getResolvedMonthlySubjectGroups(
-  settings?: Pick<ClassSettings, 'customSubjectLabels'> | null
+  settings?: MonthlyLabelSettings | null,
+  monthOverride?: number,
+  yearOverride?: number
 ): SubjectGroup[] {
-  const custom = settings?.customSubjectLabels;
-  if (!custom) return MONTHLY_SUBJECT_GROUPS;
+  const custom = getMonthlyCustomSubjectLabels(settings, monthOverride, yearOverride);
+  if (Object.keys(custom).length === 0) return MONTHLY_SUBJECT_GROUPS;
   return MONTHLY_SUBJECT_GROUPS.map((grp) => ({
     ...grp,
     subjects: grp.subjects.map((sub) => ({
@@ -202,21 +255,31 @@ export function getResolvedMonthlySubjectGroups(
 }
 
 export function getResolvedMonthlySubjects(
-  settings?: Pick<ClassSettings, 'customSubjectLabels'> | null
+  settings?: MonthlyLabelSettings | null,
+  monthOverride?: number,
+  yearOverride?: number
 ): SubjectItem[] {
-  return getResolvedMonthlySubjectGroups(settings).flatMap((g) => g.subjects);
+  return getResolvedMonthlySubjectGroups(
+    settings,
+    monthOverride,
+    yearOverride
+  ).flatMap((g) => g.subjects);
 }
 
 export function getVisibleMonthlySubjectGroups(
-  settings?: Pick<
-    ClassSettings,
-    'customSubjectLabels' | 'hiddenMonthlySubjectKeys'
-  > | null,
+  settings?: (MonthlyLabelSettings &
+    Partial<Pick<ClassSettings, 'hiddenMonthlySubjectKeys'>>) | null,
   monthlyScores?: ScoreMap,
   students?: Student[],
-  competencyRubrics?: CompetencyRubricMap
+  competencyRubrics?: CompetencyRubricMap,
+  monthOverride?: number,
+  yearOverride?: number
 ): SubjectGroup[] {
-  const resolved = getResolvedMonthlySubjectGroups(settings);
+  const resolved = getResolvedMonthlySubjectGroups(
+    settings,
+    monthOverride,
+    yearOverride
+  );
   const hiddenKeys = settings?.hiddenMonthlySubjectKeys;
   if (!hiddenKeys || hiddenKeys.length === 0) {
     return resolved;
@@ -375,11 +438,52 @@ export function subjectHasScoresInSemester(
   return { hasScores: count > 0, count };
 }
 
+export function getSemesterSubjectLabelsScopeKey(
+  academicYear: string | null | undefined,
+  semester: 1 | 2
+): string {
+  return `${normalizeAcademicYearString(academicYear)}|sem${semester}`;
+}
+
+export function sanitizeCustomSemesterSubjectLabelsByTerm(
+  raw: unknown
+): Record<string, Record<string, string>> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, Record<string, string>> = {};
+  const entries = Object.entries(raw as Record<string, unknown>);
+  for (const [scopeKey, value] of entries) {
+    if (Object.keys(out).length >= 24) break;
+    if (typeof scopeKey !== 'string' || scopeKey.length > 40) continue;
+    if (!/^[^|]{1,20}\|sem[12]$/.test(scopeKey)) continue;
+    const cleaned = sanitizeCustomSemesterSubjectLabels(value);
+    if (Object.keys(cleaned).length > 0) {
+      out[scopeKey] = cleaned;
+    }
+  }
+  return out;
+}
+
+export type SemesterLabelSettings = Partial<
+  Pick<ClassSettings, 'academicYear' | 'semester' | 'customSemesterSubjectLabelsByTerm'>
+>;
+
+export function getSemesterCustomSubjectLabels(
+  settings?: SemesterLabelSettings | null,
+  semesterOverride?: 1 | 2
+): Record<string, string> {
+  if (!settings?.customSemesterSubjectLabelsByTerm) return {};
+  const semester = semesterOverride ?? settings.semester;
+  if (semester !== 1 && semester !== 2) return {};
+  const key = getSemesterSubjectLabelsScopeKey(settings.academicYear, semester);
+  return settings.customSemesterSubjectLabelsByTerm[key] || {};
+}
+
 export function getResolvedSemesterExamSubjects(
-  settings?: Pick<ClassSettings, 'customSemesterSubjectLabels'> | null
+  settings?: SemesterLabelSettings | null,
+  semesterOverride?: 1 | 2
 ): { key: string; label: string; highlight?: boolean }[] {
-  const custom = settings?.customSemesterSubjectLabels;
-  if (!custom) return SEMESTER_EXAM_SUBJECTS;
+  const custom = getSemesterCustomSubjectLabels(settings, semesterOverride);
+  if (Object.keys(custom).length === 0) return SEMESTER_EXAM_SUBJECTS;
   return SEMESTER_EXAM_SUBJECTS.map((sub) => ({
     ...sub,
     label: custom[sub.key]?.trim() || sub.label,
@@ -387,18 +491,17 @@ export function getResolvedSemesterExamSubjects(
 }
 
 export function getVisibleSemesterSubjects(
-  settings?: Pick<
-    ClassSettings,
-    'customSemesterSubjectLabels' | 'hiddenSemesterSubjectKeys'
-  > | null,
+  settings?: (SemesterLabelSettings &
+    Partial<Pick<ClassSettings, 'hiddenSemesterSubjectKeys'>>) | null,
   semesterScores?: ScoreMap,
   students?: Student[],
-  competencyRubrics?: CompetencyRubricMap
+  competencyRubrics?: CompetencyRubricMap,
+  semesterOverride?: 1 | 2
 ): {
   examSubjects: { key: string; label: string; highlight?: boolean }[];
   competencySubjects: SubjectItem[];
 } {
-  const resolvedExams = getResolvedSemesterExamSubjects(settings);
+  const resolvedExams = getResolvedSemesterExamSubjects(settings, semesterOverride);
   const hiddenKeys = settings?.hiddenSemesterSubjectKeys;
   if (!hiddenKeys || hiddenKeys.length === 0) {
     return {
@@ -581,7 +684,9 @@ export interface ClassSettings {
   semester1Months: number[];
   semester2Months: number[];
   customSubjectLabels?: Record<string, string>;
+  customSubjectLabelsByMonth?: Record<string, Record<string, string>>;
   customSemesterSubjectLabels?: Record<string, string>;
+  customSemesterSubjectLabelsByTerm?: Record<string, Record<string, string>>;
   hiddenMonthlySubjectKeys?: string[];
   hiddenSemesterSubjectKeys?: string[];
   hiddenAnnualCompetencyKeys?: string[];

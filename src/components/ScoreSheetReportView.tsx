@@ -651,20 +651,31 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
   }, [settings.academicYear, settings.year, monthlyScoresByMonth]);
 
   // Subject groups for Monthly template (academic only, matching official PDF 1)
-  const monthlySubjectGroups = useMemo(
-    () => getResolvedMonthlySubjectGroups(settings).filter((g) => !g.isCompetencyGroup),
-    [settings]
-  );
+  const monthlySubjectGroups = useMemo(() => {
+    const targetYear = getCalendarYearForAcademicMonth(
+      settings.academicYear,
+      selectedMonth,
+      settings.year
+    );
+    return getResolvedMonthlySubjectGroups(settings, selectedMonth, targetYear).filter(
+      (g) => !g.isCompetencyGroup
+    );
+  }, [settings, selectedMonth]);
   const monthlyLeafSubjects = useMemo(
     () => monthlySubjectGroups.flatMap((g) => g.subjects),
     [monthlySubjectGroups]
   );
 
   // Semester exam subjects (matching official PDF 2 & 3)
-  const semesterExamSubjects = useMemo(
-    () => getResolvedSemesterExamSubjects(settings),
-    [settings]
-  );
+  const semesterExamSubjects = useMemo(() => {
+    const targetSem: 1 | 2 =
+      periodType === 'semester2'
+        ? 2
+        : periodType === 'semester1'
+        ? 1
+        : settings.semester;
+    return getResolvedSemesterExamSubjects(settings, targetSem);
+  }, [settings, periodType]);
 
   // Monthly calculations
   const monthlyData = useMemo(() => {

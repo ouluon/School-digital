@@ -42,6 +42,7 @@ import {
   RemarksMap,
   ScoreMap,
   Student,
+  getMonthlyCustomSubjectLabels,
   getMonthlyScoresMonthYear,
   getResolvedMonthlySubjectGroups,
   getVisibleMonthlySubjectGroups,
@@ -141,6 +142,10 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
   } | null>(null);
   const [confirmClearColumnKey, setConfirmClearColumnKey] = useState<string | null>(null);
 
+  const activeCustomLabels = useMemo(
+    () => getMonthlyCustomSubjectLabels(settings),
+    [settings]
+  );
   const resolvedGroups = useMemo(
     () => getResolvedMonthlySubjectGroups(settings),
     [settings]
@@ -293,7 +298,7 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
     const trimmed = rawValue.trim().slice(0, 60);
     if (!trimmed) return;
     const defaultLabel = defaultSubjectLabelMap[subKey] || '';
-    const nextCustom = { ...(settings.customSubjectLabels || {}) };
+    const nextCustom = { ...activeCustomLabels };
     if (trimmed === defaultLabel) {
       delete nextCustom[subKey];
     } else {
@@ -308,8 +313,8 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
     const defaultLabel = defaultSubjectLabelMap[subKey] || '';
     if (!trimmed) {
       setDraftLabels((prev) => ({ ...prev, [subKey]: defaultLabel }));
-      if (settings.customSubjectLabels?.[subKey]) {
-        const nextCustom = { ...(settings.customSubjectLabels || {}) };
+      if (activeCustomLabels[subKey]) {
+        const nextCustom = { ...activeCustomLabels };
         delete nextCustom[subKey];
         onChangeCustomSubjectLabels(nextCustom);
       }
@@ -321,8 +326,8 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
   const handleResetSingleLabel = (subKey: string) => {
     const defaultLabel = defaultSubjectLabelMap[subKey] || '';
     setDraftLabels((prev) => ({ ...prev, [subKey]: defaultLabel }));
-    if (settings.customSubjectLabels?.[subKey]) {
-      const nextCustom = { ...(settings.customSubjectLabels || {}) };
+    if (activeCustomLabels[subKey]) {
+      const nextCustom = { ...activeCustomLabels };
       delete nextCustom[subKey];
       onChangeCustomSubjectLabels(nextCustom);
     }
@@ -331,7 +336,7 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
   const handleResetGroupLabels = (groupKey: string) => {
     const defaultGrp = MONTHLY_SUBJECT_GROUPS.find((g) => g.key === groupKey);
     if (!defaultGrp) return;
-    const nextCustom = { ...(settings.customSubjectLabels || {}) };
+    const nextCustom = { ...activeCustomLabels };
     const nextDraft = { ...draftLabels };
     for (const sub of defaultGrp.subjects) {
       delete nextCustom[sub.key];
@@ -342,7 +347,7 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
   };
 
   const closeEditLabelsModal = () => {
-    const nextCustom = { ...(settings.customSubjectLabels || {}) };
+    const nextCustom = { ...activeCustomLabels };
     let changed = false;
     for (const grp of editableGroups) {
       for (const sub of grp.subjects) {
@@ -1795,7 +1800,7 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
                   កែប្រែចំណងជើងមុខវិជ្ជារង
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  រក្សាទុកសម្រាប់តែគណនីរបស់អ្នកប៉ុណ្ណោះ មិនប៉ះពាល់ដល់គណនីគ្រូផ្សេងទេ។
+                  កែប្រែសម្រាប់តែខែ{monthLabel} ឆ្នាំសិក្សា {settings.academicYear} ប៉ុណ្ណោះ។ បើប្តូរខែ ឬឆ្នាំសិក្សាថ្មី នឹងត្រឡប់ទៅចំណងជើងដើម។
                 </p>
               </div>
               <button
@@ -1832,7 +1837,7 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
                 MONTHLY_SUBJECT_GROUPS.find((g) => g.key === editingGroupKey) ||
                 MONTHLY_SUBJECT_GROUPS[0];
               const hasGroupOverrides = activeEditGroup.subjects.some(
-                (s) => Boolean(settings.customSubjectLabels?.[s.key])
+                (s) => Boolean(activeCustomLabels[s.key])
               );
               return (
                 <div className="overflow-y-auto p-5 space-y-3.5 flex-1">

@@ -20,7 +20,9 @@ import {
   SpreadsheetInfo,
   Student,
   sanitizeCustomSemesterSubjectLabels,
+  sanitizeCustomSemesterSubjectLabelsByTerm,
   sanitizeCustomSubjectLabels,
+  sanitizeCustomSubjectLabelsByMonth,
   sanitizeHiddenAnnualCompetencyKeys,
   sanitizeHiddenMonthlySubjectKeys,
   sanitizeHiddenSemesterSubjectKeys,
@@ -206,8 +208,14 @@ function sanitizePayload(uid: string, data: GradebookCloudPayload) {
     30
   ) as unknown as ClassSettings;
   const cleanCustomLabels = sanitizeCustomSubjectLabels(rawSettings.customSubjectLabels);
+  const cleanCustomLabelsByMonth = sanitizeCustomSubjectLabelsByMonth(
+    rawSettings.customSubjectLabelsByMonth
+  );
   const cleanCustomSemesterLabels = sanitizeCustomSemesterSubjectLabels(
     rawSettings.customSemesterSubjectLabels
+  );
+  const cleanCustomSemesterLabelsByTerm = sanitizeCustomSemesterSubjectLabelsByTerm(
+    rawSettings.customSemesterSubjectLabelsByTerm
   );
   const cleanHiddenMonthlySubjects = sanitizeHiddenMonthlySubjectKeys(
     rawSettings.hiddenMonthlySubjectKeys
@@ -247,10 +255,20 @@ function sanitizePayload(uid: string, data: GradebookCloudPayload) {
   } else {
     delete sanitizedSettings.customSubjectLabels;
   }
+  if (Object.keys(cleanCustomLabelsByMonth).length > 0) {
+    sanitizedSettings.customSubjectLabelsByMonth = cleanCustomLabelsByMonth;
+  } else {
+    delete sanitizedSettings.customSubjectLabelsByMonth;
+  }
   if (Object.keys(cleanCustomSemesterLabels).length > 0) {
     sanitizedSettings.customSemesterSubjectLabels = cleanCustomSemesterLabels;
   } else {
     delete sanitizedSettings.customSemesterSubjectLabels;
+  }
+  if (Object.keys(cleanCustomSemesterLabelsByTerm).length > 0) {
+    sanitizedSettings.customSemesterSubjectLabelsByTerm = cleanCustomSemesterLabelsByTerm;
+  } else {
+    delete sanitizedSettings.customSemesterSubjectLabelsByTerm;
   }
   if (cleanHiddenMonthlySubjects.length > 0) {
     sanitizedSettings.hiddenMonthlySubjectKeys = cleanHiddenMonthlySubjects;

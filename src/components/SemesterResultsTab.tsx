@@ -48,6 +48,7 @@ import {
   ScoreMap,
   Student,
   getResolvedSemesterExamSubjects,
+  getSemesterCustomSubjectLabels,
   getVisibleAnnualCompetencySubjects,
   getVisibleSemesterSubjects,
   subjectHasScoresInSemester,
@@ -173,6 +174,10 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
   } | null>(null);
   const [confirmClearColumnKey, setConfirmClearColumnKey] = useState<string | null>(null);
 
+  const activeCustomLabels = useMemo(
+    () => getSemesterCustomSubjectLabels(settings),
+    [settings]
+  );
   const resolvedSubjects = useMemo(
     () => getResolvedSemesterExamSubjects(settings),
     [settings]
@@ -459,7 +464,7 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
     const trimmed = rawValue.trim().slice(0, 60);
     if (!trimmed) return;
     const defaultLabel = defaultSubjectLabelMap[subKey] || '';
-    const nextCustom = { ...(settings.customSemesterSubjectLabels || {}) };
+    const nextCustom = { ...activeCustomLabels };
     if (trimmed === defaultLabel) {
       delete nextCustom[subKey];
     } else {
@@ -474,8 +479,8 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
     const defaultLabel = defaultSubjectLabelMap[subKey] || '';
     if (!trimmed) {
       setDraftLabels((prev) => ({ ...prev, [subKey]: defaultLabel }));
-      if (settings.customSemesterSubjectLabels?.[subKey]) {
-        const nextCustom = { ...(settings.customSemesterSubjectLabels || {}) };
+      if (activeCustomLabels[subKey]) {
+        const nextCustom = { ...activeCustomLabels };
         delete nextCustom[subKey];
         onChangeCustomSemesterSubjectLabels(nextCustom);
       }
@@ -487,8 +492,8 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
   const handleResetSingleLabel = (subKey: string) => {
     const defaultLabel = defaultSubjectLabelMap[subKey] || '';
     setDraftLabels((prev) => ({ ...prev, [subKey]: defaultLabel }));
-    if (settings.customSemesterSubjectLabels?.[subKey]) {
-      const nextCustom = { ...(settings.customSemesterSubjectLabels || {}) };
+    if (activeCustomLabels[subKey]) {
+      const nextCustom = { ...activeCustomLabels };
       delete nextCustom[subKey];
       onChangeCustomSemesterSubjectLabels(nextCustom);
     }
@@ -504,7 +509,7 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
   };
 
   const closeEditLabelsModal = () => {
-    const nextCustom = { ...(settings.customSemesterSubjectLabels || {}) };
+    const nextCustom = { ...activeCustomLabels };
     let changed = false;
     for (const sub of SEMESTER_EXAM_SUBJECTS) {
       const val = (draftLabels[sub.key] ?? '').trim().slice(0, 60);
@@ -2790,7 +2795,7 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                   កែប្រែចំណងជើងមុខវិជ្ជាឆមាស
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  រក្សាទុកសម្រាប់តែគណនីរបស់អ្នកប៉ុណ្ណោះ មិនប៉ះពាល់ដល់គណនីគ្រូផ្សេងទេ។
+                  កែប្រែសម្រាប់តែឆមាសទី{settings.semester === 2 ? '២' : '១'} ឆ្នាំសិក្សា {settings.academicYear} ប៉ុណ្ណោះ។ បើប្តូរឆមាស ឬឆ្នាំសិក្សាថ្មី នឹងត្រឡប់ទៅចំណងជើងដើម។
                 </p>
               </div>
               <button
@@ -2808,7 +2813,7 @@ export const SemesterResultsTab: React.FC<SemesterResultsTabProps> = ({
                 <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
                   មុខវិជ្ជាប្រឡងឆមាស (១៣ មុខវិជ្ជា)
                 </span>
-                {Object.keys(settings.customSemesterSubjectLabels || {}).length > 0 && (
+                {Object.keys(activeCustomLabels).length > 0 && (
                   <button
                     type="button"
                     onClick={handleResetAllLabels}
