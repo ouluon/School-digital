@@ -990,7 +990,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
           )}
           ${
             docConfig.directorName.trim()
-              ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:11.5px;transform:translateX(${docConfig.directorNameOffsetX}px);">${escapeHtml(docConfig.directorName.trim())}</div>`
+              ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:13.5px;line-height:1.65;transform:translateX(${docConfig.directorNameOffsetX}px);">${escapeHtml(docConfig.directorName.trim())}</div>`
               : ''
           }
         </div>`
@@ -1697,7 +1697,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                           color: '#dc2626',
                           transform: `translateX(${docConfig.directorNameOffsetX}px)`,
                         }}
-                        className="relative z-[2] text-[11.5px] font-normal"
+                        className="relative z-[2] text-[13.5px] leading-[1.65] font-normal"
                       >
                         {docConfig.directorName.trim()}
                       </div>
@@ -1943,32 +1943,42 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
         </div>
       </div>
 
-      {/* Live Booklet Spread Preview */}
-      <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-950/60 p-2 sm:p-4">
-        {renderLiveBooklet()}
-      </div>
+      {/* Live Booklet Spread Preview + Side-Docked Editor */}
+      <div
+        className={
+          isDocEditorOpen
+            ? 'space-y-3 lg:space-y-0 lg:grid lg:grid-cols-[minmax(0,1fr)_350px] xl:grid-cols-[minmax(0,1fr)_380px] lg:gap-4 lg:items-start'
+            : ''
+        }
+      >
+        <div
+          className={`rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-950/60 p-2 sm:p-4 min-w-0 ${
+            isDocEditorOpen ? 'sticky top-2 z-20 lg:static shadow-md lg:shadow-none' : ''
+          }`}
+        >
+          {renderLiveBooklet()}
+        </div>
 
-      {/* Document Editor Modal */}
-      {isDocEditorOpen &&
-        createPortal(
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-3 sm:p-4 backdrop-blur-xs">
-            <div className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
-              <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800">
-                <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base">
-                  <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                  <span>កែប្រែឯកសារ សៀវភៅតាមដានការសិក្សា</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsDocEditorOpen(false)}
-                  className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+        {/* Side-Docked Live Document Editor */}
+        {isDocEditorOpen && (
+          <aside className="rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg flex flex-col overflow-hidden max-h-[62dvh] lg:max-h-[calc(100dvh-2rem)] lg:sticky lg:top-4">
+            <div className="flex items-center justify-between gap-2 px-3.5 py-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
+              <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-100 text-sm min-w-0">
+                <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span className="truncate">កែប្រែឯកសារ</span>
               </div>
+              <button
+                type="button"
+                onClick={() => setIsDocEditorOpen(false)}
+                aria-label="បិទផ្ទាំងកែប្រែ"
+                className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
               {/* Editor Tabs */}
-              <div className="grid grid-cols-4 gap-1 p-2 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800">
+              <div className="grid grid-cols-4 gap-1 p-2 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 shrink-0">
                 {(
                   [
                     { id: 'cover', label: 'ក្របមុខ' },
@@ -2542,7 +2552,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
+              <div className="flex items-center justify-between px-3.5 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
                 <button
                   type="button"
                   onClick={() => setDocConfig(DEFAULT_STUDY_TRACKING_CONFIG)}
@@ -2559,10 +2569,9 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                   រួចរាល់
                 </button>
               </div>
-            </div>
-          </div>,
-          document.body
+          </aside>
         )}
+      </div>
 
       {/* PDF Preview Modal */}
       {pdfModal.open &&
