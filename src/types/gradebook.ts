@@ -565,6 +565,8 @@ export interface ClassSettings {
   districtAdmin?: string;
   educationOffice?: string;
   schoolCluster?: string;
+  directorTitle?: string;
+  directorName?: string;
   className: string;
   teacherName: string;
   academicYear: string;

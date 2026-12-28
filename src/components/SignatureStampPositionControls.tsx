@@ -11,6 +11,7 @@ export interface SignatureStampAdjustValues {
   teacherSigScale: number;
   teacherSigOffsetX: number;
   teacherSigOffsetY: number;
+  directorNameScale: number;
 }
 
 export const DEFAULT_SIGNATURE_STAMP_ADJUST: SignatureStampAdjustValues = {
@@ -23,6 +24,7 @@ export const DEFAULT_SIGNATURE_STAMP_ADJUST: SignatureStampAdjustValues = {
   teacherSigScale: 100,
   teacherSigOffsetX: 0,
   teacherSigOffsetY: 0,
+  directorNameScale: 100,
 };
 
 function clampInt(val: unknown, min: number, max: number, fallback: number): number {
@@ -44,7 +46,25 @@ export function normalizeSignatureStampAdjust(
     teacherSigScale: clampInt(raw.teacherSigScale, 50, 180, 100),
     teacherSigOffsetX: clampInt(raw.teacherSigOffsetX, -140, 140, 0),
     teacherSigOffsetY: clampInt(raw.teacherSigOffsetY, -120, 120, 0),
+    directorNameScale: clampInt(raw.directorNameScale, 60, 180, 100),
   };
+}
+
+export interface SignatureNamePositionControls {
+  directorNameGapPx: number;
+  directorNameOffsetX: number;
+  teacherNameGapPx: number;
+  teacherNameOffsetX: number;
+  gapMin?: number;
+  gapMax?: number;
+  offsetMin?: number;
+  offsetMax?: number;
+  defaultDirectorGapPx: number;
+  defaultTeacherGapPx: number;
+  onChangeDirectorGap: (val: number) => void;
+  onChangeDirectorOffsetX: (val: number) => void;
+  onChangeTeacherGap: (val: number) => void;
+  onChangeTeacherOffsetX: (val: number) => void;
 }
 
 interface SignatureStampPositionControlsProps {
@@ -55,13 +75,24 @@ interface SignatureStampPositionControlsProps {
   ) => void;
   onReset: () => void;
   showDirectorControls?: boolean;
+  nameControls?: SignatureNamePositionControls;
 }
 
 const formatPx = (v: number): string => (v > 0 ? `+${v} px` : `${v} px`);
 
+const formatOffsetX = (v: number): string =>
+  v === 0 ? '0 px' : v < 0 ? `← ${Math.abs(v)} px` : `${v} px →`;
+
 export const SignatureStampPositionControls: React.FC<
   SignatureStampPositionControlsProps
-> = ({ values, onChange, onReset, showDirectorControls = true }) => {
+> = ({ values, onChange, onReset, showDirectorControls = true, nameControls }) => {
+  const isNameModified = nameControls
+    ? nameControls.directorNameGapPx !== nameControls.defaultDirectorGapPx ||
+      nameControls.directorNameOffsetX !== 0 ||
+      nameControls.teacherNameGapPx !== nameControls.defaultTeacherGapPx ||
+      nameControls.teacherNameOffsetX !== 0
+    : false;
+
   const isModified =
     values.stampScale !== 100 ||
     values.stampOffsetX !== 0 ||
@@ -71,7 +102,14 @@ export const SignatureStampPositionControls: React.FC<
     values.principalSigOffsetY !== 0 ||
     values.teacherSigScale !== 100 ||
     values.teacherSigOffsetX !== 0 ||
-    values.teacherSigOffsetY !== 0;
+    values.teacherSigOffsetY !== 0 ||
+    values.directorNameScale !== 100 ||
+    isNameModified;
+
+  const gapMin = nameControls?.gapMin ?? 8;
+  const gapMax = nameControls?.gapMax ?? 120;
+  const offsetMin = nameControls?.offsetMin ?? -100;
+  const offsetMax = nameControls?.offsetMax ?? 100;
 
   const renderSliderRow = (opts: {
     label: string;
@@ -82,15 +120,27 @@ export const SignatureStampPositionControls: React.FC<
     step?: number;
     accentClass: string;
     onInput: (val: number) => void;
+    onCenter?: () => void;
   }) => (
     <div className="space-y-1">
-      <div className="flex items-center justify-between text-[11px] leading-tight">
+      <div className="flex items-center justify-between gap-2 text-[11px] leading-tight">
         <span className="text-slate-600 dark:text-slate-300 font-medium">
           {opts.label}
         </span>
-        <span className="font-mono-num tabular-nums font-bold text-slate-800 dark:text-slate-100">
-          {opts.valueLabel}
-        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {opts.onCenter && opts.value !== 0 && (
+            <button
+              type="button"
+              onClick={opts.onCenter}
+              className="text-[10px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+            >
+              កណ្តាល
+            </button>
+          )}
+          <span className="font-mono-num tabular-nums font-bold text-slate-800 dark:text-slate-100">
+            {opts.valueLabel}
+          </span>
+        </div>
       </div>
       <input
         type="range"
@@ -160,7 +210,7 @@ export const SignatureStampPositionControls: React.FC<
         </div>
       )}
 
-      {/* 2. Principal Signature Controls */}
+      {/* 2. Principal Signature & Name Controls */}
       {showDirectorControls && (
         <div className="rounded-xl border border-blue-200/80 dark:border-blue-900/60 bg-blue-50/40 dark:bg-blue-950/20 p-2.5 space-y-2">
           <div className="flex items-center gap-1.5 text-[11.5px] font-bold text-blue-700 dark:text-blue-300">
@@ -196,10 +246,46 @@ export const SignatureStampPositionControls: React.FC<
               onInput: (v) => onChange('principalSigOffsetY', v),
             })}
           </div>
+          <div className="pt-2 border-t border-blue-200/70 dark:border-blue-800/60 space-y-2">
+            {renderSliderRow({
+              label: 'ទំហំឈ្មោះនាយកសាលា',
+              valueLabel: `${values.directorNameScale}%`,
+              value: values.directorNameScale,
+              min: 60,
+              max: 180,
+              accentClass: 'accent-blue-600',
+              onInput: (v) => onChange('directorNameScale', v),
+            })}
+            {nameControls && (
+              <>
+                {renderSliderRow({
+                  label: 'គម្លាតពីនាយកសាលា ទៅ ឈ្មោះ',
+                  valueLabel: `${nameControls.directorNameGapPx} px`,
+                  value: nameControls.directorNameGapPx,
+                  min: gapMin,
+                  max: gapMax,
+                  step: 2,
+                  accentClass: 'accent-blue-600',
+                  onInput: nameControls.onChangeDirectorGap,
+                })}
+                {renderSliderRow({
+                  label: 'រំកិលឈ្មោះនាយក (ឆ្វេង / ស្តាំ)',
+                  valueLabel: formatOffsetX(nameControls.directorNameOffsetX),
+                  value: nameControls.directorNameOffsetX,
+                  min: offsetMin,
+                  max: offsetMax,
+                  step: 2,
+                  accentClass: 'accent-blue-600',
+                  onInput: nameControls.onChangeDirectorOffsetX,
+                  onCenter: () => nameControls.onChangeDirectorOffsetX(0),
+                })}
+              </>
+            )}
+          </div>
         </div>
       )}
 
-      {/* 3. Teacher Signature Controls */}
+      {/* 3. Teacher Signature & Name Controls */}
       <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-2.5 space-y-2">
         <div className="flex items-center gap-1.5 text-[11.5px] font-bold text-indigo-700 dark:text-indigo-300">
           <PenLine className="w-3.5 h-3.5" />
@@ -234,6 +320,31 @@ export const SignatureStampPositionControls: React.FC<
             onInput: (v) => onChange('teacherSigOffsetY', v),
           })}
         </div>
+        {nameControls && (
+          <div className="pt-2 border-t border-indigo-200/70 dark:border-indigo-800/60 space-y-2">
+            {renderSliderRow({
+              label: 'គម្លាតពីគ្រូបន្ទុកថ្នាក់ ទៅ ឈ្មោះ',
+              valueLabel: `${nameControls.teacherNameGapPx} px`,
+              value: nameControls.teacherNameGapPx,
+              min: gapMin,
+              max: gapMax,
+              step: 2,
+              accentClass: 'accent-indigo-600',
+              onInput: nameControls.onChangeTeacherGap,
+            })}
+            {renderSliderRow({
+              label: 'រំកិលឈ្មោះគ្រូ (ឆ្វេង / ស្តាំ)',
+              valueLabel: formatOffsetX(nameControls.teacherNameOffsetX),
+              value: nameControls.teacherNameOffsetX,
+              min: offsetMin,
+              max: offsetMax,
+              step: 2,
+              accentClass: 'accent-indigo-600',
+              onInput: nameControls.onChangeTeacherOffsetX,
+              onCenter: () => nameControls.onChangeTeacherOffsetX(0),
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

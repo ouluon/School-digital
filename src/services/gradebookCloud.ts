@@ -233,6 +233,14 @@ function sanitizePayload(uid: string, data: GradebookCloudPayload) {
       typeof rawSettings.schoolCluster === 'string'
         ? rawSettings.schoolCluster.trim().slice(0, 150)
         : '',
+    directorTitle:
+      rawSettings.directorTitle === 'នាយិកាសាលា' || rawSettings.directorTitle === 'នាយិកា'
+        ? 'នាយិកាសាលា'
+        : 'នាយកសាលា',
+    directorName:
+      typeof rawSettings.directorName === 'string'
+        ? rawSettings.directorName.trim().slice(0, 150)
+        : '',
   };
   if (Object.keys(cleanCustomLabels).length > 0) {
     sanitizedSettings.customSubjectLabels = cleanCustomLabels;

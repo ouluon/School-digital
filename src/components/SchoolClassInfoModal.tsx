@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, GraduationCap, Landmark, MapPin, School, X } from 'lucide-react';
+import { Building2, GraduationCap, Landmark, MapPin, School, UserCheck, X } from 'lucide-react';
 import { ClassSettings, getMonthlyScoresMonthYear } from '../types/gradebook';
 import {
   getAcademicYearOptions,
@@ -26,6 +26,8 @@ export const SchoolClassInfoModal: React.FC<SchoolClassInfoModalProps> = ({
   const [educationOffice, setEducationOffice] = useState('');
   const [schoolCluster, setSchoolCluster] = useState('');
   const [schoolName, setSchoolName] = useState('');
+  const [directorTitle, setDirectorTitle] = useState<'នាយកសាលា' | 'នាយិកាសាលា'>('នាយកសាលា');
+  const [directorName, setDirectorName] = useState('');
 
   useEffect(() => {
     if (!open) return;
@@ -35,6 +37,12 @@ export const SchoolClassInfoModal: React.FC<SchoolClassInfoModalProps> = ({
     setEducationOffice(settings.educationOffice || '');
     setSchoolCluster(settings.schoolCluster || '');
     setSchoolName(settings.schoolName || '');
+    setDirectorTitle(
+      settings.directorTitle === 'នាយិកាសាលា' || settings.directorTitle === 'នាយិកា'
+        ? 'នាយិកាសាលា'
+        : 'នាយកសាលា'
+    );
+    setDirectorName(settings.directorName || '');
   }, [open, settings]);
 
   useEffect(() => {
@@ -81,6 +89,8 @@ export const SchoolClassInfoModal: React.FC<SchoolClassInfoModalProps> = ({
       educationOffice: educationOffice.trim(),
       schoolCluster: schoolCluster.trim(),
       schoolName: schoolName.trim(),
+      directorTitle,
+      directorName: directorName.trim(),
     });
     onClose();
   };
@@ -216,6 +226,45 @@ export const SchoolClassInfoModal: React.FC<SchoolClassInfoModalProps> = ({
                   value={schoolName}
                   onChange={(e) => setSchoolName(e.target.value)}
                   placeholder="ឧ. សាលាបឋមសិក្សា..."
+                  className="w-full min-h-[44px] pl-9 pr-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+              </div>
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                តួនាទីនាយកសាលា
+              </span>
+              <select
+                aria-label="តួនាទីនាយកសាលា"
+                value={directorTitle}
+                onChange={(e) =>
+                  setDirectorTitle(
+                    e.target.value === 'នាយិកាសាលា' ? 'នាយិកាសាលា' : 'នាយកសាលា'
+                  )
+                }
+                className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 text-sm font-medium text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
+              >
+                <option value="នាយកសាលា">នាយកសាលា</option>
+                <option value="នាយិកាសាលា">នាយិកាសាលា</option>
+              </select>
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                {directorTitle === 'នាយិកាសាលា' ? 'ឈ្មោះនាយិកាសាលា' : 'ឈ្មោះនាយកសាលា'}
+              </span>
+              <div className="relative">
+                <UserCheck className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={directorName}
+                  onChange={(e) => setDirectorName(e.target.value)}
+                  placeholder={
+                    directorTitle === 'នាយិកាសាលា'
+                      ? 'ឧ. ឈ្មោះនាយិកាសាលា...'
+                      : 'ឧ. ឈ្មោះនាយកសាលា...'
+                  }
                   className="w-full min-h-[44px] pl-9 pr-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>

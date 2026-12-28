@@ -56,6 +56,7 @@ import {
   SignatureStampPositionControls,
   normalizeSignatureStampAdjust,
 } from './SignatureStampPositionControls';
+import { SignatureDatePickerButton } from './SignatureDatePickerButton';
 import {
   CambodiaHoliday,
   fetchCambodiaHolidays,
@@ -631,7 +632,11 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
   const resolvedSolarDate =
     getShortSchoolLocationName(docConfig.customSolarDate) || defaultSolarLine;
   const resolvedDirectorLine1 = docConfig.directorLine1.trim() || 'បានឃើញ និងឯកភាព';
-  const resolvedDirectorTitle = docConfig.directorTitle.trim() || 'នាយកសាលា';
+  const resolvedDirectorTitle = (() => {
+    const custom = docConfig.directorTitle.trim();
+    if (custom && custom !== 'នាយកសាលា') return custom;
+    return settings.directorTitle?.trim() || custom || 'នាយកសាលា';
+  })();
 
   const approvalPeriodKey = useMemo(() => {
     if (reportType === 'annual') {
@@ -641,7 +646,8 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
   }, [reportType, settings.academicYear, settings.year, selectedCalendarYear, selectedMonth]);
 
   const attendanceApproval = getApproval(cloudConfigId, approvalPeriodKey);
-  const resolvedDirectorName = docConfig.directorName.trim();
+  const resolvedDirectorName =
+    docConfig.directorName.trim() || settings.directorName?.trim() || '';
   const resolvedTeacherTitle = docConfig.teacherTitle.trim() || 'គ្រូបន្ទុកថ្នាក់';
   const resolvedSignTeacherName = docConfig.customTeacherName.trim() || baseTeacherName;
 
@@ -859,7 +865,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
                 )}
                 ${
                   resolvedDirectorName
-                    ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:${footerFontPx + 0.5}px;line-height:1.85;left:${docConfig.directorNameOffsetX}px;padding-bottom:10px;">${escapeHtml(resolvedDirectorName)}</div>`
+                    ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:${Math.round((footerFontPx + 0.5) * docConfig.directorNameScale) / 100}px;line-height:1.85;left:${docConfig.directorNameOffsetX}px;padding-bottom:10px;">${escapeHtml(resolvedDirectorName)}</div>`
                     : ''
                 }
               </div>`
@@ -1647,7 +1653,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             <div
               style={{
                 fontFamily: "'Khmer OS Muol Light','Moul','Hanuman',serif",
-                fontSize: `${footerFontPx + 0.5}px`,
+                fontSize: `${Math.round((footerFontPx + 0.5) * docConfig.directorNameScale) / 100}px`,
                 position: 'relative',
                 left: `${docConfig.directorNameOffsetX}px`,
                 color: '#dc2626',
@@ -2889,70 +2895,24 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
               className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
             />
           </div>
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-              ឆ្នាំសិក្សា
-            </label>
-            <input
-              type="text"
-              value={docConfig.customAcademicYear}
-              onChange={(e) => updateDocConfig('customAcademicYear', e.target.value)}
-              placeholder={academicYearKhmer}
-              className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-              រដ្ឋបាលស្រុក / ក្រុង
-            </label>
-            <input
-              type="text"
-              value={docConfig.customDistrictLine}
-              onChange={(e) => updateDocConfig('customDistrictLine', e.target.value)}
-              placeholder={defaultDistrictLine}
-              className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-              ការិយាល័យអប់រំ
-            </label>
-            <input
-              type="text"
-              value={docConfig.customOfficeLine}
-              onChange={(e) => updateDocConfig('customOfficeLine', e.target.value)}
-              placeholder={defaultOfficeLine}
-              className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
-            />
-          </div>
-          {isPortrait && (
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                កម្រងសាលា
-              </label>
-              <input
-                type="text"
-                value={docConfig.customClusterLine}
-                onChange={(e) => updateDocConfig('customClusterLine', e.target.value)}
-                placeholder={defaultClusterLine || 'កម្រងសាលា ...'}
-                className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
-              />
-            </div>
-          )}
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-              ឈ្មោះសាលា (ក្បាលឯកសារ)
-            </label>
-            <input
-              type="text"
-              value={docConfig.customSchoolLine}
-              onChange={(e) => updateDocConfig('customSchoolLine', e.target.value)}
-              placeholder={defaultSchoolLine}
-              className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
-            />
-          </div>
 
           <div className="border-t border-slate-200/80 dark:border-slate-700/80 pt-2.5 space-y-2">
+            <div className="flex items-center justify-between gap-2 pb-1">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                ថ្ងៃខែចុះហត្ថលេខា
+              </span>
+              <SignatureDatePickerButton
+                currentSolarDate={docConfig.customSolarDate}
+                locationName={shortSchoolName}
+                onPickDate={({ lunarLine, solarLine }) => {
+                  setDocConfig((prev) => ({
+                    ...prev,
+                    customLunarDate: lunarLine,
+                    customSolarDate: solarLine,
+                  }));
+                }}
+              />
+            </div>
             <div className="flex items-center justify-between gap-2">
               <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
                 កាលបរិច្ឆេទចន្ទគតិ
@@ -2994,102 +2954,37 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             />
           </div>
 
-          <div className="border-t border-slate-200/80 dark:border-slate-700/80 pt-2.5 space-y-2">
-            <div className="text-[11px] font-extrabold text-slate-800 dark:text-slate-100">
-              ហត្ថលេខានាយកសាលា
-            </div>
-            <input
-              type="text"
-              value={docConfig.directorLine1}
-              onChange={(e) => updateDocConfig('directorLine1', e.target.value)}
-              placeholder="បានឃើញ និងឯកភាព"
-              className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
-            />
-            <input
-              type="text"
-              value={docConfig.directorTitle}
-              onChange={(e) => updateDocConfig('directorTitle', e.target.value)}
-              placeholder="នាយកសាលា"
-              className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
-            />
-            <input
-              type="text"
-              value={docConfig.directorName}
-              onChange={(e) => updateDocConfig('directorName', e.target.value)}
-              placeholder="ឈ្មោះនាយកសាលា..."
-              className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
-            />
-            {renderSliderControl({
-              label: 'គម្លាតពីនាយកសាលា ទៅ ឈ្មោះនាយក',
-              valueLabel: `${docConfig.directorNameGapPx} px`,
-              value: docConfig.directorNameGapPx,
-              min: 10,
-              max: 110,
-              step: 2,
-              onChange: (v) => updateDocConfig('directorNameGapPx', v),
-            })}
-            {renderSliderControl({
-              label: 'រំកិលឈ្មោះនាយក (ឆ្វេង ↔ ស្ដាំ)',
-              valueLabel: `${docConfig.directorNameOffsetX > 0 ? '+' : ''}${docConfig.directorNameOffsetX} px`,
-              value: docConfig.directorNameOffsetX,
-              min: -120,
-              max: 120,
-              step: 2,
-              leftSymbol: '◀',
-              rightSymbol: '▶',
-              onChange: (v) => updateDocConfig('directorNameOffsetX', v),
-              resetAction: () => updateDocConfig('directorNameOffsetX', 0),
-            })}
-          </div>
-
-          <div className="border-t border-slate-200/80 dark:border-slate-700/80 pt-2.5 space-y-2">
-            <div className="text-[11px] font-extrabold text-slate-800 dark:text-slate-100">
-              ហត្ថលេខាគ្រូបន្ទុកថ្នាក់
-            </div>
-            <input
-              type="text"
-              value={docConfig.teacherTitle}
-              onChange={(e) => updateDocConfig('teacherTitle', e.target.value)}
-              placeholder="គ្រូបន្ទុកថ្នាក់"
-              className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
-            />
-            <input
-              type="text"
-              value={docConfig.customTeacherName}
-              onChange={(e) => updateDocConfig('customTeacherName', e.target.value)}
-              placeholder={baseTeacherName || 'ឈ្មោះគ្រូបន្ទុកថ្នាក់...'}
-              className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
-            />
-            {renderSliderControl({
-              label: 'គម្លាតពីគ្រូបន្ទុកថ្នាក់ ទៅ ឈ្មោះគ្រូ',
-              valueLabel: `${docConfig.teacherNameGapPx} px`,
-              value: docConfig.teacherNameGapPx,
-              min: 10,
-              max: 110,
-              step: 2,
-              onChange: (v) => updateDocConfig('teacherNameGapPx', v),
-            })}
-            {renderSliderControl({
-              label: 'រំកិលឈ្មោះគ្រូ (ឆ្វេង ↔ ស្ដាំ)',
-              valueLabel: `${docConfig.teacherNameOffsetX > 0 ? '+' : ''}${docConfig.teacherNameOffsetX} px`,
-              value: docConfig.teacherNameOffsetX,
-              min: -120,
-              max: 120,
-              step: 2,
-              leftSymbol: '◀',
-              rightSymbol: '▶',
-              onChange: (v) => updateDocConfig('teacherNameOffsetX', v),
-              resetAction: () => updateDocConfig('teacherNameOffsetX', 0),
-            })}
-            <SignatureStampPositionControls
-              values={docConfig}
-              onChange={(key, value) => updateDocConfig(key, value)}
-              onReset={() =>
-                setDocConfig((prev) => ({ ...prev, ...DEFAULT_SIGNATURE_STAMP_ADJUST }))
-              }
-              showDirectorControls={docConfig.showDirectorBlock}
-            />
-          </div>
+          <SignatureStampPositionControls
+            values={docConfig}
+            onChange={(key, value) => updateDocConfig(key, value)}
+            onReset={() =>
+              setDocConfig((prev) => ({
+                ...prev,
+                ...DEFAULT_SIGNATURE_STAMP_ADJUST,
+                directorNameGapPx: 44,
+                directorNameOffsetX: 0,
+                teacherNameGapPx: 44,
+                teacherNameOffsetX: 0,
+              }))
+            }
+            showDirectorControls={docConfig.showDirectorBlock}
+            nameControls={{
+              directorNameGapPx: docConfig.directorNameGapPx,
+              directorNameOffsetX: docConfig.directorNameOffsetX,
+              teacherNameGapPx: docConfig.teacherNameGapPx,
+              teacherNameOffsetX: docConfig.teacherNameOffsetX,
+              gapMin: 10,
+              gapMax: 110,
+              offsetMin: -120,
+              offsetMax: 120,
+              defaultDirectorGapPx: 44,
+              defaultTeacherGapPx: 44,
+              onChangeDirectorGap: (v) => updateDocConfig('directorNameGapPx', v),
+              onChangeDirectorOffsetX: (v) => updateDocConfig('directorNameOffsetX', v),
+              onChangeTeacherGap: (v) => updateDocConfig('teacherNameGapPx', v),
+              onChangeTeacherOffsetX: (v) => updateDocConfig('teacherNameOffsetX', v),
+            }}
+          />
         </div>
       )}
 

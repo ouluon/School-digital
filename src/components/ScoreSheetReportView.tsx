@@ -59,6 +59,7 @@ import {
   SignatureStampPositionControls,
   normalizeSignatureStampAdjust,
 } from './SignatureStampPositionControls';
+import { SignatureDatePickerButton } from './SignatureDatePickerButton';
 import {
   isIosDevice,
   isIosThirdPartyBrowser,
@@ -596,7 +597,11 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
   const resolvedSolarDate =
     getShortSchoolLocationName(docConfig.customSolarDate) || defaultSolarLine;
   const resolvedDirectorLine1 = docConfig.directorLine1.trim() || 'បានឃើញ និងឯកភាព';
-  const resolvedDirectorTitle = docConfig.directorTitle.trim() || 'នាយកសាលា';
+  const resolvedDirectorTitle = (() => {
+    const custom = docConfig.directorTitle.trim();
+    if (custom && custom !== 'នាយកសាលា') return custom;
+    return settings.directorTitle?.trim() || custom || 'នាយកសាលា';
+  })();
 
   const approvalPeriodKey = useMemo(() => {
     if (periodType === 'monthly') {
@@ -617,7 +622,8 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
   }, [periodType, settings.academicYear, settings.year, selectedMonth]);
 
   const scoreSheetApproval = getApproval('score_sheet', approvalPeriodKey);
-  const resolvedDirectorName = docConfig.directorName.trim();
+  const resolvedDirectorName =
+    docConfig.directorName.trim() || settings.directorName?.trim() || '';
   const resolvedTeacherTitle = docConfig.teacherTitle.trim() || 'គ្រូបន្ទុកថ្នាក់';
   const resolvedSignTeacherName = docConfig.customTeacherName.trim() || baseTeacherName;
 
@@ -1119,7 +1125,7 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
           )}
           ${
             resolvedDirectorName
-              ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:${docConfig.footerFontSize + 1}px;line-height:1.85;left:${docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(resolvedDirectorName)}</div>`
+              ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:${Math.round((docConfig.footerFontSize + 1) * docConfig.directorNameScale) / 100}px;line-height:1.85;left:${docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(resolvedDirectorName)}</div>`
               : ''
           }
         </div>`
@@ -2298,7 +2304,7 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
               <div
                 style={{
                   fontFamily: "'Khmer OS Muol Light','Moul','Hanuman',serif",
-                  fontSize: `${docConfig.footerFontSize + 1}px`,
+                  fontSize: `${Math.round((docConfig.footerFontSize + 1) * docConfig.directorNameScale) / 100}px`,
                   position: 'relative',
                   left: `${docConfig.directorNameOffsetX}px`,
                   color: '#dc2626',
@@ -2636,6 +2642,22 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
         <div className="space-y-3">
           {/* Signature Dates */}
           <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-200/70 dark:border-slate-700/70">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                ថ្ងៃខែចុះហត្ថលេខា
+              </span>
+              <SignatureDatePickerButton
+                currentSolarDate={docConfig.customSolarDate}
+                locationName={shortSchoolName}
+                onPickDate={({ lunarLine, solarLine }) => {
+                  setDocConfig((prev) => ({
+                    ...prev,
+                    customLunarDate: lunarLine,
+                    customSolarDate: solarLine,
+                  }));
+                }}
+              />
+            </div>
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
@@ -2717,66 +2739,6 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
                 className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </label>
-            <label className="block space-y-1">
-              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                ឆ្នាំសិក្សា
-              </span>
-              <input
-                type="text"
-                value={docConfig.customAcademicYear}
-                onChange={(e) => updateDocConfig('customAcademicYear', e.target.value)}
-                placeholder={academicYearKhmer}
-                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
-              />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                ថ្នាក់
-              </span>
-              <input
-                type="text"
-                value={docConfig.customClassLine}
-                onChange={(e) => updateDocConfig('customClassLine', e.target.value)}
-                placeholder={defaultClassLabel}
-                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
-              />
-            </label>
-            <label className="block space-y-1 col-span-2">
-              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                រដ្ឋបាលស្រុក/ក្រុង
-              </span>
-              <input
-                type="text"
-                value={docConfig.customDistrictLine}
-                onChange={(e) => updateDocConfig('customDistrictLine', e.target.value)}
-                placeholder={defaultDistrictLine}
-                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
-              />
-            </label>
-            <label className="block space-y-1 col-span-2">
-              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                ការិយាល័យអប់រំ យុវជន និងកីឡា
-              </span>
-              <input
-                type="text"
-                value={docConfig.customOfficeLine}
-                onChange={(e) => updateDocConfig('customOfficeLine', e.target.value)}
-                placeholder={defaultOfficeLine}
-                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
-              />
-            </label>
-            <label className="block space-y-1 col-span-2">
-              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                ឈ្មោះសាលា
-              </span>
-              <input
-                type="text"
-                value={docConfig.customSchoolLine}
-                onChange={(e) => updateDocConfig('customSchoolLine', e.target.value)}
-                placeholder={defaultSchoolLine}
-                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
-              />
-            </label>
           </div>
 
           {/* Toggles */}
@@ -2801,146 +2763,37 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
             </label>
           </div>
 
-          {/* Director & Teacher Names */}
-          <div className="grid grid-cols-2 gap-2">
-            {docConfig.showDirectorBlock && (
-              <>
-                <label className="block space-y-1 col-span-2">
-                  <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                    ពាក្យឯកភាព
-                  </span>
-                  <input
-                    type="text"
-                    value={docConfig.directorLine1}
-                    onChange={(e) => updateDocConfig('directorLine1', e.target.value)}
-                    placeholder="បានឃើញ និងឯកភាព"
-                    className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                    តួនាទី (ខាងឆ្វេង)
-                  </span>
-                  <input
-                    type="text"
-                    value={docConfig.directorTitle}
-                    onChange={(e) => updateDocConfig('directorTitle', e.target.value)}
-                    placeholder="នាយកសាលា"
-                    className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                    ឈ្មោះនាយកសាលា
-                  </span>
-                  <input
-                    type="text"
-                    value={docConfig.directorName}
-                    onChange={(e) => updateDocConfig('directorName', e.target.value)}
-                    placeholder="បើមាន"
-                    className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  />
-                </label>
-              </>
-            )}
-            <label className="block space-y-1">
-              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                តួនាទី (គ្រូ)
-              </span>
-              <input
-                type="text"
-                value={docConfig.teacherTitle}
-                onChange={(e) => updateDocConfig('teacherTitle', e.target.value)}
-                placeholder="គ្រូបន្ទុកថ្នាក់"
-                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
-              />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                ឈ្មោះគ្រូ
-              </span>
-              <input
-                type="text"
-                value={docConfig.customTeacherName}
-                onChange={(e) => updateDocConfig('customTeacherName', e.target.value)}
-                placeholder={baseTeacherName || 'ឈ្មោះគ្រូបន្ទុកថ្នាក់'}
-                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
-              />
-            </label>
-          </div>
-
-          {/* Director & Teacher Name Positioning */}
-          {docConfig.showDirectorBlock && (
-            <div className="space-y-2 pt-1">
-              {renderSliderControl({
-                label: 'គម្លាតពីនាយកសាលា ទៅ ឈ្មោះ',
-                valueLabel: `${docConfig.directorNameGapPx} px`,
-                value: docConfig.directorNameGapPx,
-                min: 8,
-                max: 110,
-                step: 2,
-                onChange: (v) => updateDocConfig('directorNameGapPx', v),
-              })}
-              {renderSliderControl({
-                label: 'រំកិលឈ្មោះនាយក (ឆ្វេង / ស្តាំ)',
-                valueLabel:
-                  docConfig.directorNameOffsetX === 0
-                    ? '0 px'
-                    : docConfig.directorNameOffsetX < 0
-                    ? `← ${Math.abs(docConfig.directorNameOffsetX)} px`
-                    : `${docConfig.directorNameOffsetX} px →`,
-                value: docConfig.directorNameOffsetX,
-                min: -100,
-                max: 100,
-                step: 2,
-                leftSymbol: '←',
-                rightSymbol: '→',
-                onChange: (v) => updateDocConfig('directorNameOffsetX', v),
-                resetAction:
-                  docConfig.directorNameOffsetX !== 0
-                    ? () => updateDocConfig('directorNameOffsetX', 0)
-                    : undefined,
-              })}
-            </div>
-          )}
-
           <div className="space-y-2 pt-1">
-            {renderSliderControl({
-              label: 'គម្លាតពីគ្រូបន្ទុកថ្នាក់ ទៅ ឈ្មោះ',
-              valueLabel: `${docConfig.teacherNameGapPx} px`,
-              value: docConfig.teacherNameGapPx,
-              min: 8,
-              max: 110,
-              step: 2,
-              onChange: (v) => updateDocConfig('teacherNameGapPx', v),
-            })}
-            {renderSliderControl({
-              label: 'រំកិលឈ្មោះគ្រូ (ឆ្វេង / ស្តាំ)',
-              valueLabel:
-                docConfig.teacherNameOffsetX === 0
-                  ? '0 px'
-                  : docConfig.teacherNameOffsetX < 0
-                  ? `← ${Math.abs(docConfig.teacherNameOffsetX)} px`
-                  : `${docConfig.teacherNameOffsetX} px →`,
-              value: docConfig.teacherNameOffsetX,
-              min: -100,
-              max: 100,
-              step: 2,
-              leftSymbol: '←',
-              rightSymbol: '→',
-              onChange: (v) => updateDocConfig('teacherNameOffsetX', v),
-              resetAction:
-                docConfig.teacherNameOffsetX !== 0
-                  ? () => updateDocConfig('teacherNameOffsetX', 0)
-                  : undefined,
-            })}
             <SignatureStampPositionControls
               values={docConfig}
               onChange={(key, value) => updateDocConfig(key, value)}
               onReset={() =>
-                setDocConfig((prev) => ({ ...prev, ...DEFAULT_SIGNATURE_STAMP_ADJUST }))
+                setDocConfig((prev) => ({
+                  ...prev,
+                  ...DEFAULT_SIGNATURE_STAMP_ADJUST,
+                  directorNameGapPx: 40,
+                  directorNameOffsetX: 0,
+                  teacherNameGapPx: 40,
+                  teacherNameOffsetX: 0,
+                }))
               }
               showDirectorControls={docConfig.showDirectorBlock}
+              nameControls={{
+                directorNameGapPx: docConfig.directorNameGapPx,
+                directorNameOffsetX: docConfig.directorNameOffsetX,
+                teacherNameGapPx: docConfig.teacherNameGapPx,
+                teacherNameOffsetX: docConfig.teacherNameOffsetX,
+                gapMin: 8,
+                gapMax: 110,
+                offsetMin: -100,
+                offsetMax: 100,
+                defaultDirectorGapPx: 40,
+                defaultTeacherGapPx: 40,
+                onChangeDirectorGap: (v) => updateDocConfig('directorNameGapPx', v),
+                onChangeDirectorOffsetX: (v) => updateDocConfig('directorNameOffsetX', v),
+                onChangeTeacherGap: (v) => updateDocConfig('teacherNameGapPx', v),
+                onChangeTeacherOffsetX: (v) => updateDocConfig('teacherNameOffsetX', v),
+              }}
             />
           </div>
         </div>

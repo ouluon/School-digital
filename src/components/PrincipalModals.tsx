@@ -560,6 +560,8 @@ export const PrincipalStudentFormModal: React.FC<StudentFormModalProps> = ({
       districtAdmin: '',
       educationOffice: '',
       schoolCluster: '',
+      directorTitle: 'នាយកសាលា',
+      directorName: '',
       maxScore: 10,
       month: new Date().getMonth() + 1,
       year: new Date().getFullYear(),

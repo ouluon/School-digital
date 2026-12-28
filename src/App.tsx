@@ -371,6 +371,8 @@ const DEFAULT_SETTINGS: ClassSettings = {
   districtAdmin: '',
   educationOffice: '',
   schoolCluster: '',
+  directorTitle: 'នាយកសាលា',
+  directorName: '',
   className: '',
   teacherName: '',
   academicYear: `${defaultAcademicStart}-${defaultAcademicStart + 1}`,
@@ -454,6 +456,11 @@ function normalizeLoadedSettings(
     districtAdmin: typeof s.districtAdmin === 'string' ? s.districtAdmin : '',
     educationOffice: typeof s.educationOffice === 'string' ? s.educationOffice : '',
     schoolCluster: typeof s.schoolCluster === 'string' ? s.schoolCluster : '',
+    directorTitle:
+      s.directorTitle === 'នាយិកាសាលា' || s.directorTitle === 'នាយិកា'
+        ? 'នាយិកាសាលា'
+        : 'នាយកសាលា',
+    directorName: typeof s.directorName === 'string' ? s.directorName : '',
     maxScore: 10,
     attendanceMonth:
       typeof s.attendanceMonth === 'number' ? s.attendanceMonth : baseMonth,
