@@ -111,6 +111,7 @@ interface StudyTrackingDocConfig extends SignatureStampAdjustValues {
 const STUDY_TRACKING_CONFIG_STORAGE_KEY = 'khmer_classbook_study_tracking_doc_config_v1';
 const BOOKLET_WIDTH_PX = 1120;
 const BOOKLET_HEIGHT_PX = 776;
+const A4_LANDSCAPE_HEIGHT_PX = Math.round((BOOKLET_WIDTH_PX * 210) / 297);
 const ACADEMIC_MONTH_ORDER = [11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const GRADE_COLUMNS = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
 
@@ -452,13 +453,13 @@ const ScaledLandscapeBooklet: React.FC<{
         className="mx-auto relative"
         style={{
           width: `${Math.round(BOOKLET_WIDTH_PX * scale)}px`,
-          height: `${Math.round(BOOKLET_HEIGHT_PX * scale)}px`,
+          height: `${Math.round(A4_LANDSCAPE_HEIGHT_PX * scale)}px`,
         }}
       >
         <div
           style={{
             width: `${BOOKLET_WIDTH_PX}px`,
-            height: `${BOOKLET_HEIGHT_PX}px`,
+            height: `${A4_LANDSCAPE_HEIGHT_PX}px`,
             transform: `scale(${scale})`,
             transformOrigin: 'top left',
           }}
@@ -1258,11 +1259,15 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
           `<div class="page"><img src="${src}" alt="page" /></div>`
       )
       .join('');
+    const topMm = pdfModal.marginsMm?.top ?? 5;
+    const rightMm = pdfModal.marginsMm?.right ?? 5;
+    const bottomMm = pdfModal.marginsMm?.bottom ?? 5;
+    const leftMm = pdfModal.marginsMm?.left ?? 5;
     doc.open();
     doc.write(`<!doctype html><html><head><style>
       @page { size: A4 landscape; margin: 0; }
       html, body { margin: 0; padding: 0; background: #fff; }
-      .page { page-break-after: always; width: 297mm; height: 210mm; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+      .page { page-break-after: always; width: 297mm; height: 210mm; padding: ${topMm}mm ${rightMm}mm ${bottomMm}mm ${leftMm}mm; box-sizing: border-box; display: flex; align-items: center; justify-content: center; overflow: hidden; }
       .page:last-child { page-break-after: auto; }
       img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
     </style></head><body>${imgsHtml}</body></html>`);
@@ -1321,16 +1326,46 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
       ? toKhmerDigits(activeStudent.studentCode)
       : '........';
 
+    const pxPerMm = BOOKLET_WIDTH_PX / 297;
+    const padTopPx = docConfig.marginTopMm * pxPerMm;
+    const padRightPx = docConfig.marginRightMm * pxPerMm;
+    const padBottomPx = docConfig.marginBottomMm * pxPerMm;
+    const padLeftPx = docConfig.marginLeftMm * pxPerMm;
+    const innerW = Math.max(40, BOOKLET_WIDTH_PX - padLeftPx - padRightPx);
+    const innerH = Math.max(40, A4_LANDSCAPE_HEIGHT_PX - padTopPx - padBottomPx);
+    const fitScale = Math.min(innerW / BOOKLET_WIDTH_PX, innerH / BOOKLET_HEIGHT_PX);
+
     return (
       <ScaledLandscapeBooklet>
         <div
           style={{
             width: `${BOOKLET_WIDTH_PX}px`,
-            height: `${BOOKLET_HEIGHT_PX}px`,
-            borderColor: docConfig.borderColor,
+            height: `${A4_LANDSCAPE_HEIGHT_PX}px`,
+            paddingTop: `${padTopPx}px`,
+            paddingRight: `${padRightPx}px`,
+            paddingBottom: `${padBottomPx}px`,
+            paddingLeft: `${padLeftPx}px`,
           }}
-          className="bg-white border-[3px] flex flex-row overflow-hidden text-slate-900 shadow-lg font-['Hanuman','Khmer_OS_Siemreap',sans-serif]"
+          className="bg-white shadow-lg flex items-center justify-center box-border overflow-hidden"
         >
+          <div
+            style={{
+              width: `${Math.round(BOOKLET_WIDTH_PX * fitScale)}px`,
+              height: `${Math.round(BOOKLET_HEIGHT_PX * fitScale)}px`,
+              position: 'relative',
+              flexShrink: 0,
+            }}
+          >
+            <div
+              style={{
+                width: `${BOOKLET_WIDTH_PX}px`,
+                height: `${BOOKLET_HEIGHT_PX}px`,
+                borderColor: docConfig.borderColor,
+                transform: `scale(${fitScale})`,
+                transformOrigin: 'top left',
+              }}
+              className="bg-white border-[3px] flex flex-row overflow-hidden text-slate-900 font-['Hanuman','Khmer_OS_Siemreap',sans-serif]"
+            >
           {/* LEFT HALF: FRONT COVER */}
           <div
             style={{ borderRightColor: docConfig.borderColor }}
@@ -1727,6 +1762,8 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                   {'.'.repeat(98)}
                 </div>
               </div>
+            </div>
+          </div>
             </div>
           </div>
         </div>
@@ -2601,22 +2638,37 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                   {pdfModal.error}
                 </div>
               ) : (
-                pdfModal.pageDataUrls.map((src, idx) => (
-                  <div key={`book-page-${idx}`} className="space-y-2">
-                    <div className="max-w-[960px] mx-auto w-full bg-white rounded-xl shadow-2xl overflow-hidden p-1">
-                      <img
-                        src={src}
-                        alt={`${pdfModal.title} - ទំព័រ ${idx + 1}`}
-                        loading="lazy"
-                        decoding="async"
-                        className="w-full h-auto block"
-                      />
+                pdfModal.pageDataUrls.map((src, idx) => {
+                  const topMm = pdfModal.marginsMm?.top ?? 5;
+                  const rightMm = pdfModal.marginsMm?.right ?? 5;
+                  const bottomMm = pdfModal.marginsMm?.bottom ?? 5;
+                  const leftMm = pdfModal.marginsMm?.left ?? 5;
+                  return (
+                    <div key={`book-page-${idx}`} className="space-y-2">
+                      <div
+                        style={{
+                          aspectRatio: '297 / 210',
+                          paddingTop: `${(topMm / 297) * 100}%`,
+                          paddingRight: `${(rightMm / 297) * 100}%`,
+                          paddingBottom: `${(bottomMm / 297) * 100}%`,
+                          paddingLeft: `${(leftMm / 297) * 100}%`,
+                        }}
+                        className="max-w-[960px] mx-auto w-full bg-white rounded-xl shadow-2xl overflow-hidden flex items-center justify-center box-border"
+                      >
+                        <img
+                          src={src}
+                          alt={`${pdfModal.title} - ទំព័រ ${idx + 1}`}
+                          loading="lazy"
+                          decoding="async"
+                          className="max-w-full max-h-full object-contain block"
+                        />
+                      </div>
+                      <div className="text-center text-xs font-semibold text-slate-300">
+                        {toKhmerDigits(idx + 1)} / {toKhmerDigits(pdfModal.pageDataUrls.length)}
+                      </div>
                     </div>
-                    <div className="text-center text-xs font-semibold text-slate-300">
-                      {toKhmerDigits(idx + 1)} / {toKhmerDigits(pdfModal.pageDataUrls.length)}
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>,
