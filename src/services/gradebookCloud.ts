@@ -26,6 +26,7 @@ import {
   sanitizeHiddenAnnualCompetencyKeys,
   sanitizeHiddenMonthlySubjectKeys,
   sanitizeHiddenSemesterSubjectKeys,
+  sortStudentsKhmer,
 } from '../types/gradebook';
 import {
   ATTITUDE_ITEM_IDS,
@@ -289,7 +290,7 @@ function sanitizePayload(uid: string, data: GradebookCloudPayload) {
   return {
     userId: uid,
     settings: sanitizedSettings,
-    students: stripUndefinedDeep((data.students || []).slice(0, 200)),
+    students: sortStudentsKhmer(stripUndefinedDeep((data.students || []).slice(0, 200))),
     attendanceByMonth: clampMapKeys(stripUndefinedDeep(data.attendanceByMonth || {}), 36, true),
     attendanceReasonsByMonth: sanitizeAttendanceReasons(data.attendanceReasonsByMonth),
     monthlyScoresByMonth: clampMapKeys(stripUndefinedDeep(data.monthlyScoresByMonth || {}), 36, true),
@@ -323,7 +324,7 @@ export async function loadUserGradebookFromCloud(
 
     return {
       settings: raw.settings as ClassSettings,
-      students: Array.isArray(raw.students) ? (raw.students as Student[]) : [],
+      students: Array.isArray(raw.students) ? sortStudentsKhmer(raw.students as Student[]) : [],
       attendanceByMonth: (raw.attendanceByMonth || {}) as AttendanceByMonth,
       attendanceReasonsByMonth: (raw.attendanceReasonsByMonth || {}) as AttendanceReasonsByMonth,
       monthlyScoresByMonth: (raw.monthlyScoresByMonth || {}) as MonthlyScoresByMonth,

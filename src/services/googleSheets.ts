@@ -29,6 +29,7 @@ import {
   getResolvedMonthlySubjectGroups,
   getResolvedMonthlySubjects,
   getResolvedSemesterExamSubjects,
+  sortStudentsKhmer,
 } from '../types/gradebook';
 import {
   SemesterResult,
@@ -2139,7 +2140,7 @@ export async function loadDataFromSpreadsheet(
 
   return {
     info: { spreadsheetId: meta.spreadsheetId, title: meta.title, url: meta.url },
-    students,
+    students: sortStudentsKhmer(students),
     attendanceByMonth,
     monthlyScoresByMonth,
     semesterScoresByTerm,

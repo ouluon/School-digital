@@ -405,7 +405,7 @@ export const RosterAndSheetTab: React.FC<RosterAndSheetTabProps> = ({
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               ស្រី {students.filter((s) => s.gender === 'ស្រី').length} នាក់ · ប្រុស{' '}
-              {students.filter((s) => s.gender === 'ប្រុស').length} នាក់
+              {students.filter((s) => s.gender === 'ប្រុស').length} នាក់ · តម្រៀប ក–អ ស្វ័យប្រវត្តិ
             </p>
           </div>
 

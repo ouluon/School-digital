@@ -22,6 +22,76 @@ export interface Student {
   specialCondition?: string;
 }
 
+const khmerStudentCollator = new Intl.Collator('km', {
+  sensitivity: 'variant',
+  numeric: true,
+});
+
+function cleanForKhmerSort(value?: string | null): string {
+  return (value || '')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function getStudentSortParts(s: Student): {
+  full: string;
+  last: string;
+  first: string;
+} {
+  const full = cleanForKhmerSort(s.name);
+  const ln = cleanForKhmerSort(s.lastName);
+  const fn = cleanForKhmerSort(s.firstName);
+  if (ln || fn) {
+    return {
+      full: full || [ln, fn].filter(Boolean).join(' '),
+      last: ln || fn,
+      first: ln ? fn : '',
+    };
+  }
+  const parts = full.split(' ').filter(Boolean);
+  if (parts.length <= 1) {
+    return { full, last: full, first: '' };
+  }
+  return {
+    full,
+    last: parts[0],
+    first: parts.slice(1).join(' '),
+  };
+}
+
+export function compareStudentsKhmer(a: Student, b: Student): number {
+  const ap = getStudentSortParts(a);
+  const bp = getStudentSortParts(b);
+
+  const byLast = khmerStudentCollator.compare(ap.last, bp.last);
+  if (byLast !== 0) return byLast;
+
+  const byFirst = khmerStudentCollator.compare(ap.first, bp.first);
+  if (byFirst !== 0) return byFirst;
+
+  const byFull = khmerStudentCollator.compare(ap.full, bp.full);
+  if (byFull !== 0) return byFull;
+
+  const byLatin = khmerStudentCollator.compare(
+    cleanForKhmerSort(a.latinName),
+    cleanForKhmerSort(b.latinName)
+  );
+  if (byLatin !== 0) return byLatin;
+
+  const byCode = khmerStudentCollator.compare(
+    cleanForKhmerSort(a.studentCode),
+    cleanForKhmerSort(b.studentCode)
+  );
+  if (byCode !== 0) return byCode;
+
+  return a.id.localeCompare(b.id);
+}
+
+export function sortStudentsKhmer(students: Student[]): Student[] {
+  return [...students].sort(compareStudentsKhmer);
+}
+
 export interface SubjectItem {
   key: string;
   label: string;

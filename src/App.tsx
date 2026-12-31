@@ -51,6 +51,7 @@ import {
   sanitizeHiddenAnnualCompetencyKeys,
   sanitizeHiddenMonthlySubjectKeys,
   sanitizeHiddenSemesterSubjectKeys,
+  sortStudentsKhmer,
 } from './types/gradebook';
 import {
   CompetencyType,
@@ -549,7 +550,7 @@ function loadDraft(uid?: string | null, authedUser?: User | null): DraftState {
       }
       return {
         settings: normalizeLoadedSettings(parsed.settings, uid),
-        students: Array.isArray(parsed.students) ? parsed.students : [],
+        students: Array.isArray(parsed.students) ? sortStudentsKhmer(parsed.students) : [],
         attendanceByMonth: parsed.attendanceByMonth || {},
         attendanceReasonsByMonth: parsed.attendanceReasonsByMonth || {},
         monthlyScoresByMonth: parsed.monthlyScoresByMonth || {},
@@ -857,7 +858,7 @@ export default function App() {
   const applyWorkspaceDraft = (draft: DraftState, ownerUid: string | null) => {
     setDraftOwnerUid(ownerUid);
     setSettings(draft.settings);
-    setStudents(draft.students);
+    setStudents(sortStudentsKhmer(draft.students));
     setAttendanceByMonth(draft.attendanceByMonth);
     setAttendanceReasonsByMonth(draft.attendanceReasonsByMonth);
     setMonthlyScoresByMonth(draft.monthlyScoresByMonth);
@@ -1323,7 +1324,7 @@ export default function App() {
                 authedUser.uid
               ),
               students: Array.isArray(cloudGradebook.students)
-                ? cloudGradebook.students
+                ? sortStudentsKhmer(cloudGradebook.students)
                 : [],
               attendanceByMonth: cloudGradebook.attendanceByMonth,
               attendanceReasonsByMonth: cloudGradebook.attendanceReasonsByMonth,
@@ -1558,7 +1559,7 @@ export default function App() {
             let nextRemarks = workingDraft.remarks;
 
             if (loadedResult.students.length > 0) {
-              nextStudents = loadedResult.students;
+              nextStudents = sortStudentsKhmer(loadedResult.students);
               nextAtt = loadedResult.attendanceByMonth;
               nextMon = loadedResult.monthlyScoresByMonth;
               nextSem = loadedResult.semesterScoresByTerm;
@@ -2523,7 +2524,8 @@ export default function App() {
     try {
       const loaded = await loadDataFromSpreadsheet(token, idOrUrl, settings);
       setActiveSheet(loaded.info);
-      const nextStudents = loaded.students.length > 0 ? loaded.students : students;
+      const nextStudents =
+        loaded.students.length > 0 ? sortStudentsKhmer(loaded.students) : students;
       const nextAtt =
         loaded.students.length > 0 ? loaded.attendanceByMonth : attendanceByMonth;
       const nextMon =
@@ -3219,7 +3221,7 @@ export default function App() {
       id: newId,
       ...studentData,
     };
-    setStudents((prev) => [...prev, newStu]);
+    setStudents((prev) => sortStudentsKhmer([...prev, newStu]));
     if (remark.trim()) {
       setRemarks((prev) => ({
         ...prev,
@@ -3232,7 +3234,7 @@ export default function App() {
     markDataEdited(true);
     setBannerMsg({
       type: 'success',
-      text: `បានបន្ថែមសិស្សថ្មី "${newStu.name}" ចូលក្នុងបញ្ជីរួចរាល់។`,
+      text: `បានបន្ថែមសិស្សថ្មី "${newStu.name}" និងតម្រៀបតាមអក្ខរក្រមខ្មែររួចរាល់។`,
     });
   };
 
@@ -3242,13 +3244,15 @@ export default function App() {
   ) => {
     const { remark, photoDataUrl, ...studentFields } = updates;
     setStudents((prev) =>
-      prev.map((s) =>
-        s.id === studentId
-          ? {
-              ...s,
-              ...studentFields,
-            }
-          : s
+      sortStudentsKhmer(
+        prev.map((s) =>
+          s.id === studentId
+            ? {
+                ...s,
+                ...studentFields,
+              }
+            : s
+        )
       )
     );
     setRemarks((prev) => ({
@@ -3300,12 +3304,13 @@ export default function App() {
       };
     });
 
-    setStudents(nextStudents);
+    const sortedImported = sortStudentsKhmer(nextStudents);
+    setStudents(sortedImported);
     setRemarks(nextRemarks);
     markDataEdited(true);
     setBannerMsg({
       type: 'success',
-      text: `បាននាំចូលបញ្ជីឈ្មោះសិស្ស ${nextStudents.length} នាក់ពីឯកសារ Excel រួចរាល់។`,
+      text: `បាននាំចូលបញ្ជីឈ្មោះសិស្ស ${sortedImported.length} នាក់ពីឯកសារ Excel និងតម្រៀបតាមអក្ខរក្រមខ្មែររួចរាល់។`,
     });
   };
 
