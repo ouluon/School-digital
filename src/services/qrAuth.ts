@@ -15,6 +15,69 @@ import {
   signInWithQrCredentials,
   verifyAndPrepareQrAuthCredential,
 } from './googleAuth';
+import { toKhmerDigits } from '../utils/khmerCalendar';
+
+const APP_QR_LOGO_SRC = '/pwa-192x192.png';
+let cachedQrLogoPromise: Promise<HTMLImageElement | null> | null = null;
+
+function loadAppLogoImage(): Promise<HTMLImageElement | null> {
+  if (typeof Image === 'undefined') return Promise.resolve(null);
+  if (cachedQrLogoPromise) return cachedQrLogoPromise;
+
+  cachedQrLogoPromise = new Promise<HTMLImageElement | null>((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+    img.onload = () => resolve(img);
+    img.onerror = () => {
+      cachedQrLogoPromise = null;
+      resolve(null);
+    };
+    img.src = APP_QR_LOGO_SRC;
+  });
+
+  return cachedQrLogoPromise;
+}
+
+export function formatQrTeacherLabel(params: {
+  displayName?: string | null;
+  gender?: string | null;
+  className?: string | null;
+}): string {
+  const rawName = (params.displayName || '').trim();
+  const isGenericName =
+    !rawName ||
+    rawName === 'គ្រូបន្ទុកថ្នាក់' ||
+    rawName === 'គណនីគ្រូបន្ទុកថ្នាក់' ||
+    rawName === 'សូមស្វាគមន៍';
+  const hasHonorific = /^(លោកគ្រូ|អ្នកគ្រូ)/.test(rawName);
+  const honorific =
+    params.gender === 'ប្រុស'
+      ? 'លោកគ្រូ '
+      : params.gender === 'ស្រី'
+      ? 'អ្នកគ្រូ '
+      : '';
+
+  const teacherPart = rawName
+    ? isGenericName || hasHonorific
+      ? rawName
+      : `${honorific}${rawName}`
+    : 'គ្រូបន្ទុកថ្នាក់';
+
+  const rawClass = (params.className || '')
+    .trim()
+    .replace(/^ថ្នាក់ទី\s*/, '')
+    .replace(/^ថ្នាក់\s*/, '')
+    .trim();
+  const formattedClass = rawClass
+    ? toKhmerDigits(rawClass).replace(/\s*\(\s*/g, ' (').replace(/\s*\)\s*/g, ')').trim()
+    : '';
+
+  if (formattedClass && !teacherPart.includes(formattedClass)) {
+    return `${teacherPart} - ${formattedClass}`;
+  }
+  return teacherPart;
+}
 
 export const QR_PASS_PREFIX = 'SDQR1';
 const QR_PASS_DOC_ID = 'active';
@@ -416,6 +479,8 @@ export async function downloadAccountQrCardPng(params: {
   payload: string;
   displayName?: string | null;
   email?: string | null;
+  gender?: string | null;
+  className?: string | null;
 }): Promise<void> {
   const width = 640;
   const height = 780;
@@ -441,36 +506,82 @@ export async function downloadAccountQrCardPng(params: {
   ctx.stroke();
 
   // Blue header band inside card
+  const headerTop = 28;
+  const headerHeight = 122;
   ctx.fillStyle = '#1d4ed8';
   ctx.beginPath();
-  ctx.roundRect(28, 28, width - 56, 118, [28, 28, 0, 0]);
+  ctx.roundRect(28, headerTop, width - 56, headerHeight, [28, 28, 0, 0]);
   ctx.fill();
 
-  // Header text
+  // App logo placed on the top-left corner of the blue header band
+  const logo = await loadAppLogoImage();
+  if (logo) {
+    const logoSize = 78;
+    const logoX = 28 + 22;
+    const logoCenterX = logoX + logoSize / 2;
+    const logoCenterY = headerTop + headerHeight / 2;
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    // Crisp white circular ring around the badge
+    ctx.beginPath();
+    ctx.arc(logoCenterX, logoCenterY, logoSize / 2 + 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(logoCenterX, logoCenterY, logoSize / 2, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(
+      logo,
+      logoX,
+      logoCenterY - logoSize / 2,
+      logoSize,
+      logoSize
+    );
+    ctx.restore();
+  }
+
+  // Centered title and subtitle inside the blue header band
   ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ffffff';
-  ctx.font = '700 28px "Noto Sans Khmer", "Battambang", sans-serif';
-  ctx.fillText('School Digital', width / 2, 82);
+  ctx.font = '700 30px "Noto Sans Khmer", "Battambang", sans-serif';
+  ctx.fillText('School Digital', width / 2, 79);
 
   ctx.fillStyle = '#dbeafe';
   ctx.font = '500 17px "Noto Sans Khmer", "Battambang", sans-serif';
   ctx.fillText('QR Code សម្រាប់ចូលគណនីរហ័ស', width / 2, 118);
 
-  // User info
-  const cleanName = (params.displayName || '').trim() || 'គ្រូបន្ទុកថ្នាក់';
+  // Teacher label with honorific and class name
+  const teacherLabel = formatQrTeacherLabel({
+    displayName: params.displayName,
+    gender: params.gender,
+    className: params.className,
+  });
   const cleanEmail = (params.email || '').trim();
 
+  const maxNameWidth = width - 104;
+  let nameFontSize = 24;
   ctx.fillStyle = '#0f172a';
-  ctx.font = '700 24px "Noto Sans Khmer", "Battambang", sans-serif';
-  ctx.fillText(cleanName.slice(0, 36), width / 2, 194);
+  ctx.font = `700 ${nameFontSize}px "Noto Sans Khmer", "Battambang", sans-serif`;
+  while (
+    nameFontSize > 16 &&
+    ctx.measureText(teacherLabel).width > maxNameWidth
+  ) {
+    nameFontSize -= 1;
+    ctx.font = `700 ${nameFontSize}px "Noto Sans Khmer", "Battambang", sans-serif`;
+  }
+  ctx.fillText(teacherLabel, width / 2, 194, maxNameWidth);
 
   if (cleanEmail) {
     ctx.fillStyle = '#475569';
     ctx.font = '500 16px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillText(cleanEmail.slice(0, 48), width / 2, 226);
+    ctx.fillText(cleanEmail.slice(0, 56), width / 2, 226, maxNameWidth);
   }
 
-  // Pure white QR code frame with quiet border
+  // Pure white QR code frame with quiet border (clean, unobstructed QR modules)
   const qrCanvas = document.createElement('canvas');
   await QRCode.toCanvas(qrCanvas, params.payload, {
     width: 360,
@@ -516,7 +627,7 @@ export async function downloadAccountQrCardPng(params: {
     throw new Error('មិនអាចទាញយករូបភាព QR Code បានទេ។');
   }
 
-  const safeSlug = cleanName
+  const safeSlug = teacherLabel
     .toLowerCase()
     .replace(/[^a-z0-9]+/gi, '-')
     .replace(/^-|-$/g, '');

@@ -3836,6 +3836,7 @@ export default function App() {
           initialProfile={userProfile}
           defaultSchoolName={settings.schoolName}
           defaultTeacherName={settings.teacherName}
+          defaultClassName={settings.className}
           onClose={() => setIsProfileModalOpen(false)}
           onSave={handleSaveUserProfile}
         />
@@ -3942,6 +3943,7 @@ export default function App() {
           initialProfile={userProfile}
           defaultSchoolName={settings.schoolName}
           defaultTeacherName={settings.teacherName}
+          defaultClassName={settings.className}
           onClose={() => setIsProfileModalOpen(false)}
           onSave={handleSaveUserProfile}
         />
@@ -4931,6 +4933,7 @@ export default function App() {
         initialProfile={userProfile}
         defaultSchoolName={settings.schoolName}
         defaultTeacherName={settings.teacherName}
+        defaultClassName={settings.className}
         onClose={() => setIsProfileModalOpen(false)}
         onSave={handleSaveUserProfile}
       />

@@ -29,6 +29,7 @@ interface AccountProfileModalProps {
   initialProfile: UserProfileData | null;
   defaultSchoolName?: string;
   defaultTeacherName?: string;
+  defaultClassName?: string;
   onClose: () => void;
   onSave: (
     nextProfile: UserProfileData,
@@ -49,6 +50,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
   initialProfile,
   defaultSchoolName = '',
   defaultTeacherName = '',
+  defaultClassName = '',
   onClose,
   onSave,
 }) => {
@@ -453,7 +455,9 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
           {user.emailVerified && (
             <AccountQrCard
               user={user}
-              displayName={displayName.trim() || user.displayName}
+              displayName={displayName.trim() || defaultTeacherName || user.displayName}
+              gender={gender || initialProfile?.gender}
+              teachingClassName={defaultClassName}
               variant="compact"
             />
           )}

@@ -15,6 +15,7 @@ import {
 import {
   ActiveUserQrPass,
   downloadAccountQrCardPng,
+  formatQrTeacherLabel,
   generateOrRotateUserQrPass,
   loadUserQrPass,
   renderQrDataUrl,
@@ -24,12 +25,16 @@ import {
 interface AccountQrCardProps {
   user: User;
   displayName?: string | null;
+  gender?: string | null;
+  teachingClassName?: string | null;
   variant?: 'default' | 'compact';
 }
 
 export const AccountQrCard: React.FC<AccountQrCardProps> = ({
   user,
   displayName,
+  gender,
+  teachingClassName,
   variant = 'default',
 }) => {
   const [qrPass, setQrPass] = useState<ActiveUserQrPass | null>(null);
@@ -138,6 +143,8 @@ export const AccountQrCard: React.FC<AccountQrCardProps> = ({
         payload: qrPass.payload,
         displayName: displayName || user.displayName,
         email: user.email,
+        gender,
+        className: teachingClassName,
       });
       setStatusMessage('បានទាញយករូបភាព QR Code រួចរាល់។');
     } catch (err: unknown) {
@@ -280,6 +287,13 @@ export const AccountQrCard: React.FC<AccountQrCardProps> = ({
           </div>
 
           <div className="flex-1 w-full space-y-2.5">
+            <p className="text-xs font-bold text-slate-800 dark:text-slate-100 text-center sm:text-left">
+              {formatQrTeacherLabel({
+                displayName: displayName || user.displayName,
+                gender,
+                className: teachingClassName,
+              })}
+            </p>
             <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed text-center sm:text-left">
               សូមរក្សាទុករូបភាព QR Code នេះជាការសម្ងាត់។ ប្រសិនបើសង្ស័យថាអ្នកដទៃបានឃើញ សូមចុច «បង្កើត QR ថ្មី» ដើម្បីបិទ QR ចាស់ភ្លាមៗ។
             </p>

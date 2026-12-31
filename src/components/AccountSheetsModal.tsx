@@ -243,7 +243,13 @@ export const AccountSheetsModal: React.FC<AccountSheetsModalProps> = ({
               {user && user.emailVerified && (
                 <AccountQrCard
                   user={user}
-                  displayName={userProfile?.displayName || user.displayName}
+                  displayName={
+                    userProfile?.displayName?.trim() ||
+                    settings.teacherName?.trim() ||
+                    user.displayName
+                  }
+                  gender={userProfile?.gender}
+                  teachingClassName={settings.className}
                 />
               )}
 
@@ -421,7 +427,13 @@ export const AccountSheetsModal: React.FC<AccountSheetsModalProps> = ({
               {user && user.emailVerified && (
                 <AccountQrCard
                   user={user}
-                  displayName={userProfile?.displayName || user.displayName}
+                  displayName={
+                    userProfile?.displayName?.trim() ||
+                    settings.teacherName?.trim() ||
+                    user.displayName
+                  }
+                  gender={userProfile?.gender}
+                  teachingClassName={settings.className}
                 />
               )}
 
