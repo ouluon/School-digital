@@ -74,6 +74,7 @@ import {
 import { toKhmerDigits } from '../utils/khmerCalendar';
 import { MonthlyScoresTab } from './MonthlyScoresTab';
 import { SemesterResultsTab } from './SemesterResultsTab';
+import { ExcelActionsMenu } from './ExcelActionsMenu';
 import { StudentPhotosMap } from '../services/studentPhotos';
 
 export type ScoreScopeMode = 'monthly' | 'semester';
@@ -111,6 +112,9 @@ interface ScoresTabProps {
   annualDomainGrades: DomainGradeMap;
   remarks: RemarksMap;
   onDownloadReport?: () => void;
+  onImportExcel?: (file: File) => void | Promise<void>;
+  isDownloadingReport?: boolean;
+  isImportingExcel?: boolean;
   autoSaveState?: 'idle' | 'saving' | 'saved_local' | 'saved_cloud' | 'synced_sheet';
   // Monthly handlers
   onChangeMonthlyScore: (studentId: string, subjectKey: string, value: number | undefined) => void;
@@ -258,6 +262,9 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
   annualDomainGrades,
   remarks,
   onDownloadReport,
+  onImportExcel,
+  isDownloadingReport = false,
+  isImportingExcel = false,
   autoSaveState = 'saved_cloud',
   onChangeMonthlyScore,
   onToggleAllMonthlyKnowledge,
@@ -1664,29 +1671,13 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
               </div>
             </div>
 
-            {onDownloadReport && (
-              <>
-                <button
-                  type="button"
-                  onClick={onDownloadReport}
-                  aria-label="ទាញយក ឬផ្ញើទៅ Telegram"
-                  title="ទាញយក"
-                  className="lg:hidden w-10 h-10 rounded-xl bg-[#0c2352] hover:bg-[#133273] text-white shadow-sm flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-                >
-                  <Download className="w-4.5 h-4.5" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onDownloadReport}
-                  aria-label="ទាញយក ឬផ្ញើទៅ Telegram"
-                  title="ទាញយក"
-                  className="hidden lg:inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-blue-700 dark:text-blue-300 text-xs font-bold shadow-xs transition-colors shrink-0 cursor-pointer"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>ទាញយក</span>
-                </button>
-              </>
+            {onDownloadReport && onImportExcel && (
+              <ExcelActionsMenu
+                onDownloadExcel={onDownloadReport}
+                onImportExcel={onImportExcel}
+                isDownloading={isDownloadingReport}
+                isImporting={isImportingExcel}
+              />
             )}
           </div>
 

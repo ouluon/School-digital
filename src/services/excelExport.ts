@@ -1,7 +1,9 @@
 import ExcelJS from 'exceljs';
 import type * as ExcelTypes from 'exceljs';
 import {
+  ALL_MONTHLY_SUBJECTS,
   AttendanceMap,
+  AttendanceMark,
   COMPETENCY_SUBJECT_KEYS,
   ClassSettings,
   CompetencyRubricMap,
@@ -14,6 +16,7 @@ import {
   MonthlyScoresByMonth,
   RemarksMap,
   SEMESTER_COMPETENCY_SUBJECTS,
+  SEMESTER_EXAM_SUBJECTS,
   ScoreMap,
   SemesterScoresByTerm,
   Student,
@@ -24,6 +27,7 @@ import {
   getMonthKey,
   getMonthlyScoresMonthYear,
   getResolvedMonthlySubjectGroups,
+  getResolvedMonthlySubjects,
   getResolvedSemesterExamSubjects,
 } from '../types/gradebook';
 import {
@@ -2257,4 +2261,582 @@ export async function parseStudentRosterFromExcel(file: File): Promise<{
 
   return { students: parsedStudents, remarksByIndex };
 }
+
+function normalizeMatchText(raw: string): string {
+  return raw
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/\s+/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+function toAsciiDigits(raw: string): string {
+  return raw.replace(/[០-៩]/g, (ch) => String(ch.charCodeAt(0) - 0x17e0));
+}
+
+function parseExcelNumericScore(
+  raw: string,
+  maxScore: number,
+  isKnowledge = false
+): number | undefined {
+  const cleaned = toAsciiDigits(raw).replace(/,/g, '.').trim();
+  if (!cleaned) return undefined;
+  if (isKnowledge) {
+    const pct = cleaned.replace(/%/g, '').trim();
+    const num = Number(pct);
+    if (!Number.isFinite(num)) return undefined;
+    if (num === 80 || Math.abs(num - 0.8) < 0.01) return 80;
+    return undefined;
+  }
+  const num = Number(cleaned);
+  if (!Number.isFinite(num) || num < 0) return undefined;
+  return Math.min(maxScore, Math.round(num * 100) / 100);
+}
+
+function buildStudentLookupMaps(students: Student[]): {
+  byCode: Map<string, Student>;
+  byName: Map<string, Student>;
+} {
+  const byCode = new Map<string, Student>();
+  const byName = new Map<string, Student>();
+  for (const stu of students) {
+    const code = normalizeMatchText(stu.studentCode || '');
+    if (code) byCode.set(code, stu);
+    const name = normalizeMatchText(stu.name || '');
+    if (name) byName.set(name, stu);
+  }
+  return { byCode, byName };
+}
+
+function matchExistingStudent(
+  codeRaw: string,
+  nameRaw: string,
+  lookup: { byCode: Map<string, Student>; byName: Map<string, Student> }
+): Student | undefined {
+  const code = normalizeMatchText(codeRaw);
+  if (code) {
+    const hit = lookup.byCode.get(code);
+    if (hit) return hit;
+  }
+  const name = normalizeMatchText(nameRaw);
+  if (name) {
+    return lookup.byName.get(name);
+  }
+  return undefined;
+}
+
+async function loadExcelWorkbook(file: File): Promise<ExcelTypes.Workbook> {
+  const lowerName = file.name.toLowerCase();
+  if (lowerName.endsWith('.xls') && !lowerName.endsWith('.xlsx')) {
+    throw new Error(
+      'កម្មវិធីគាំទ្រឯកសារ .xlsx។ សូមរក្សាទុក File Excel ជាប្រភេទ .xlsx រួចនាំចូលម្តងទៀត។'
+    );
+  }
+  const buffer = await file.arrayBuffer();
+  const Workbook = getExcelWorkbookConstructor();
+  const workbook = new Workbook();
+  await workbook.xlsx.load(buffer);
+  if (workbook.worksheets.length === 0) {
+    throw new Error('មិនមានទំព័រទិន្នន័យនៅក្នុងឯកសារ Excel នេះទេ។');
+  }
+  return workbook;
+}
+
+function normalizeAttendanceMark(raw: string): AttendanceMark {
+  const s = raw.replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, '').trim();
+  if (s === 'យ') return 'យ';
+  if (s === 'ច្ប' || s === 'ច') return 'ច្ប';
+  if (s === 'អច្ប' || s === 'អ') return 'អច្ប';
+  return '';
+}
+
+export async function parseAttendanceFromExcel(
+  file: File,
+  students: Student[],
+  settings: ClassSettings
+): Promise<{
+  matchedCount: number;
+  attendance: AttendanceMap;
+  remarks: RemarksMap;
+  sheetName: string;
+}> {
+  const workbook = await loadExcelWorkbook(file);
+  const { month } = getAttendanceMonthYear(settings);
+  const monthLabel = KHMER_MONTHS.find((m) => m.value === month)?.label || '';
+
+  const orderedSheets = [...workbook.worksheets].sort((a, b) => {
+    const aMatch = monthLabel && a.name.includes(monthLabel) ? 0 : 1;
+    const bMatch = monthLabel && b.name.includes(monthLabel) ? 0 : 1;
+    return aMatch - bMatch;
+  });
+
+  let targetWs: ExcelTypes.Worksheet | null = null;
+  let headerRowIdx = -1;
+  let codeCol = -1;
+  let nameCol = -1;
+  let remarkCol = -1;
+  let dayCols: Array<{ col: number; day: number }> = [];
+
+  for (const ws of orderedSheets) {
+    const scanMax = Math.min(ws.rowCount, 25);
+    const maxCol = Math.min(ws.columnCount, 60);
+    for (let r = 1; r <= scanMax; r++) {
+      const row = ws.getRow(r);
+      let foundName = -1;
+      let foundCode = -1;
+      let foundRemark = -1;
+      const foundDays: Array<{ col: number; day: number }> = [];
+      for (let c = 1; c <= maxCol; c++) {
+        const raw = getExcelCellString(row.getCell(c));
+        if (!raw) continue;
+        const norm = normalizeMatchText(raw);
+        if (norm.includes('អត្តលេខ')) foundCode = c;
+        else if (norm.includes('គោត្តនាមនិងនាម') || norm === 'ឈ្មោះសិស្ស' || norm === 'ឈ្មោះ') {
+          foundName = c;
+        } else if (norm === 'ផ្សេងៗ' || norm.includes('សេចក្តីផ្សេងៗ')) {
+          foundRemark = c;
+        } else {
+          const dNum = Number(toAsciiDigits(raw).trim());
+          if (Number.isInteger(dNum) && dNum >= 1 && dNum <= 31) {
+            foundDays.push({ col: c, day: dNum });
+          }
+        }
+      }
+      if (foundName > 0 && foundDays.length >= 15) {
+        targetWs = ws;
+        headerRowIdx = r;
+        codeCol = foundCode;
+        nameCol = foundName;
+        remarkCol = foundRemark;
+        dayCols = foundDays;
+        break;
+      }
+    }
+    if (targetWs) break;
+  }
+
+  if (!targetWs || headerRowIdx < 0) {
+    throw new Error(
+      'រកមិនឃើញតារាងវត្តមាននៅក្នុងឯកសារ Excel នេះទេ។ សូមប្រើឯកសារដែលទាញយកចេញពីកម្មវិធី។'
+    );
+  }
+
+  // Detect data start row (skip weekday subheader row right below day numbers)
+  let dataStartRow = headerRowIdx + 1;
+  const nextRow = targetWs.getRow(dataStartRow);
+  const nextRowName = normalizeMatchText(getExcelCellString(nextRow.getCell(nameCol)));
+  if (!nextRowName || nextRowName.includes('គោត្តនាម') || nextRowName.includes('ឈ្មោះ')) {
+    dataStartRow += 1;
+  }
+
+  const lookup = buildStudentLookupMaps(students);
+  const attendance: AttendanceMap = {};
+  const remarks: RemarksMap = {};
+  let matchedCount = 0;
+
+  for (let r = dataStartRow; r <= targetWs.rowCount; r++) {
+    const row = targetWs.getRow(r);
+    const nameRaw = getExcelCellString(row.getCell(nameCol));
+    if (!nameRaw) continue;
+    const normName = normalizeMatchText(nameRaw);
+    if (normName.includes('ចំនួនសិស្សមករៀន') || normName.includes('សរុប')) break;
+
+    const codeRaw = codeCol > 0 ? getExcelCellString(row.getCell(codeCol)) : '';
+    const stu = matchExistingStudent(codeRaw, nameRaw, lookup);
+    if (!stu) continue;
+
+    matchedCount++;
+    const dayMap: Record<number, AttendanceMark> = {};
+    for (const { col, day } of dayCols) {
+      const mark = normalizeAttendanceMark(getExcelCellString(row.getCell(col)));
+      if (mark) {
+        dayMap[day] = mark;
+      }
+    }
+    attendance[stu.id] = dayMap;
+
+    if (remarkCol > 0) {
+      const rem = getExcelCellString(row.getCell(remarkCol));
+      if (rem) remarks[stu.id] = rem;
+    }
+  }
+
+  if (matchedCount === 0) {
+    throw new Error(
+      'រកមិនឃើញឈ្មោះសិស្សដែលត្រូវគ្នាជាមួយបញ្ជីសិស្សបច្ចុប្បន្នទេ។'
+    );
+  }
+
+  return {
+    matchedCount,
+    attendance,
+    remarks,
+    sheetName: targetWs.name,
+  };
+}
+
+export async function parseMonthlyScoresFromExcel(
+  file: File,
+  students: Student[],
+  settings: ClassSettings
+): Promise<{
+  matchedCount: number;
+  scores: ScoreMap;
+  remarks: RemarksMap;
+  sheetName: string;
+}> {
+  const workbook = await loadExcelWorkbook(file);
+  const { month, year } = getMonthlyScoresMonthYear(settings);
+  const monthLabel = KHMER_MONTHS.find((m) => m.value === month)?.label || '';
+
+  const orderedSheets = [...workbook.worksheets].sort((a, b) => {
+    const aMatch = monthLabel && a.name.includes(monthLabel) ? 0 : 1;
+    const bMatch = monthLabel && b.name.includes(monthLabel) ? 0 : 1;
+    return aMatch - bMatch;
+  });
+
+  const labelToKey = new Map<string, string>();
+  ALL_MONTHLY_SUBJECTS.forEach((s) => labelToKey.set(normalizeMatchText(s.label), s.key));
+  getResolvedMonthlySubjects(settings, month, year).forEach((s) =>
+    labelToKey.set(normalizeMatchText(s.label), s.key)
+  );
+
+  let targetWs: ExcelTypes.Worksheet | null = null;
+  let headerRowIdx = -1;
+  let leafRowIdx = -1;
+  let codeCol = -1;
+  let nameCol = -1;
+  let remarkCol = -1;
+  let subjectCols: Array<{ col: number; key: string }> = [];
+
+  for (const ws of orderedSheets) {
+    const scanMax = Math.min(ws.rowCount, 25);
+    const maxCol = Math.min(ws.columnCount, 60);
+    for (let r = 1; r <= scanMax; r++) {
+      const row = ws.getRow(r);
+      let foundName = -1;
+      let foundCode = -1;
+      let foundRemark = -1;
+      for (let c = 1; c <= maxCol; c++) {
+        const norm = normalizeMatchText(getExcelCellString(row.getCell(c)));
+        if (!norm) continue;
+        if (norm.includes('អត្តលេខ')) foundCode = c;
+        else if (norm.includes('គោត្តនាមនិងនាម') || norm === 'ឈ្មោះសិស្ស' || norm === 'ឈ្មោះ') {
+          foundName = c;
+        } else if (norm.includes('សេចក្តីផ្សេងៗ') || norm === 'ផ្សេងៗ') {
+          foundRemark = c;
+        }
+      }
+      if (foundName <= 0) continue;
+
+      // Scan headerRow and headerRow+1 for leaf subject labels
+      const foundSubs: Array<{ col: number; key: string }> = [];
+      const seenCols = new Set<number>();
+      for (const hr of [r, r + 1]) {
+        if (hr > ws.rowCount) continue;
+        const hRow = ws.getRow(hr);
+        for (let c = foundName + 1; c <= maxCol; c++) {
+          if (seenCols.has(c)) continue;
+          const norm = normalizeMatchText(getExcelCellString(hRow.getCell(c)));
+          if (!norm) continue;
+          if (norm.includes('លទ្ធផលប្រចាំខែ') || norm === 'ពិន្ទុសរុប') continue;
+          if (norm.includes('សេចក្តីផ្សេងៗ') || norm === 'ផ្សេងៗ') {
+            foundRemark = c;
+            continue;
+          }
+          const key = labelToKey.get(norm);
+          if (key) {
+            foundSubs.push({ col: c, key });
+            seenCols.add(c);
+          }
+        }
+      }
+
+      if (foundSubs.length >= 3) {
+        targetWs = ws;
+        headerRowIdx = r;
+        leafRowIdx = r + 1;
+        codeCol = foundCode;
+        nameCol = foundName;
+        remarkCol = foundRemark;
+        subjectCols = foundSubs;
+        break;
+      }
+    }
+    if (targetWs) break;
+  }
+
+  if (!targetWs || headerRowIdx < 0) {
+    throw new Error(
+      'រកមិនឃើញតារាងពិន្ទុប្រចាំខែនៅក្នុងឯកសារ Excel នេះទេ។ សូមប្រើឯកសារដែលទាញយកចេញពីកម្មវិធី។'
+    );
+  }
+
+  const lookup = buildStudentLookupMaps(students);
+  const scores: ScoreMap = {};
+  const remarks: RemarksMap = {};
+  let matchedCount = 0;
+
+  for (let r = leafRowIdx + 1; r <= targetWs.rowCount; r++) {
+    const row = targetWs.getRow(r);
+    const nameRaw = getExcelCellString(row.getCell(nameCol));
+    if (!nameRaw) continue;
+    const normName = normalizeMatchText(nameRaw);
+    if (normName.includes('មធ្យមភាគ') || normName.includes('សរុប')) break;
+
+    const codeRaw = codeCol > 0 ? getExcelCellString(row.getCell(codeCol)) : '';
+    const stu = matchExistingStudent(codeRaw, nameRaw, lookup);
+    if (!stu) continue;
+
+    matchedCount++;
+    const stuMap: Record<string, number | undefined> = {};
+    for (const { col, key } of subjectCols) {
+      const rawVal = getExcelCellString(row.getCell(col));
+      const parsed = parseExcelNumericScore(
+        rawVal,
+        settings.maxScore,
+        key === 'comp_knowledge'
+      );
+      if (parsed !== undefined) {
+        stuMap[key] = parsed;
+      }
+    }
+    scores[stu.id] = stuMap;
+
+    if (remarkCol > 0) {
+      const rem = getExcelCellString(row.getCell(remarkCol));
+      if (rem) remarks[stu.id] = rem;
+    }
+  }
+
+  if (matchedCount === 0) {
+    throw new Error(
+      'រកមិនឃើញឈ្មោះសិស្សដែលត្រូវគ្នាជាមួយបញ្ជីសិស្សបច្ចុប្បន្នទេ។'
+    );
+  }
+
+  return {
+    matchedCount,
+    scores,
+    remarks,
+    sheetName: targetWs.name,
+  };
+}
+
+export async function parseSemesterScoresFromExcel(
+  file: File,
+  students: Student[],
+  settings: ClassSettings
+): Promise<{
+  matchedCount: number;
+  semesterScores: ScoreMap;
+  domainGrades: DomainGradeMap;
+  annualScores: ScoreMap;
+  annualDomainGrades: DomainGradeMap;
+  remarks: RemarksMap;
+  sheetName: string;
+}> {
+  const workbook = await loadExcelWorkbook(file);
+  const isSem2 = settings.semester === 2;
+  const semDigit = isSem2 ? '២' : '១';
+
+  const orderedSheets = [...workbook.worksheets].sort((a, b) => {
+    const aMatch = a.name.includes(`ឆមាស`) && (a.name.includes(semDigit) || a.name.includes(String(settings.semester))) ? 0 : 1;
+    const bMatch = b.name.includes(`ឆមាស`) && (b.name.includes(semDigit) || b.name.includes(String(settings.semester))) ? 0 : 1;
+    return aMatch - bMatch;
+  });
+
+  const examLabelToKey = new Map<string, string>();
+  SEMESTER_EXAM_SUBJECTS.forEach((s) =>
+    examLabelToKey.set(normalizeMatchText(s.label), s.key)
+  );
+  getResolvedSemesterExamSubjects(settings, settings.semester).forEach((s) =>
+    examLabelToKey.set(normalizeMatchText(s.label), s.key)
+  );
+  const compLabelToKey = new Map<string, string>();
+  SEMESTER_COMPETENCY_SUBJECTS.forEach((s) =>
+    compLabelToKey.set(normalizeMatchText(s.label), s.key)
+  );
+  const domainLabelToKey = new Map<string, string>();
+  DOMAIN_GRADES.forEach((d) =>
+    domainLabelToKey.set(normalizeMatchText(d.label), d.key)
+  );
+
+  let targetWs: ExcelTypes.Worksheet | null = null;
+  let dataStartRow = -1;
+  let codeCol = -1;
+  let nameCol = -1;
+  let remarkCol = -1;
+  let semScoreCols: Array<{ col: number; key: string }> = [];
+  let semDomainCols: Array<{ col: number; key: string }> = [];
+  let annScoreCols: Array<{ col: number; key: string }> = [];
+  let annDomainCols: Array<{ col: number; key: string }> = [];
+
+  for (const ws of orderedSheets) {
+    const scanMax = Math.min(ws.rowCount, 25);
+    const maxCol = Math.min(ws.columnCount, 60);
+    for (let r = 1; r <= scanMax; r++) {
+      const row = ws.getRow(r);
+      let foundName = -1;
+      let foundCode = -1;
+      let foundRemark = -1;
+      let annualStartCol = Infinity;
+
+      for (let c = 1; c <= maxCol; c++) {
+        const norm = normalizeMatchText(getExcelCellString(row.getCell(c)));
+        if (!norm) continue;
+        if (norm.includes('អត្តលេខ')) foundCode = c;
+        else if (norm.includes('គោត្តនាមនិងនាម') || norm === 'ឈ្មោះសិស្ស' || norm === 'ឈ្មោះ') {
+          foundName = c;
+        } else if (norm.includes('សេចក្តីផ្សេងៗ') || norm === 'ផ្សេងៗ') {
+          foundRemark = c;
+        } else if (norm === 'ប្រចាំឆ្នាំ') {
+          annualStartCol = Math.min(annualStartCol, c);
+        }
+      }
+      if (foundName <= 0) continue;
+
+      const isThreeRow = annualStartCol < Infinity;
+      const leafRowIdx = isThreeRow ? r + 2 : r + 1;
+      if (leafRowIdx > ws.rowCount) continue;
+      const leafRow = ws.getRow(leafRowIdx);
+
+      const sScoreCols: Array<{ col: number; key: string }> = [];
+      const sDomCols: Array<{ col: number; key: string }> = [];
+      const aScoreCols: Array<{ col: number; key: string }> = [];
+      const aDomCols: Array<{ col: number; key: string }> = [];
+
+      for (let c = foundName + 1; c <= maxCol; c++) {
+        const norm = normalizeMatchText(getExcelCellString(leafRow.getCell(c)));
+        if (!norm) continue;
+        if (norm.includes('សេចក្តីផ្សេងៗ') || norm === 'ផ្សេងៗ') {
+          foundRemark = c;
+          continue;
+        }
+        const inAnnual = c >= annualStartCol;
+        const examKey = !inAnnual ? examLabelToKey.get(norm) : undefined;
+        if (examKey) {
+          sScoreCols.push({ col: c, key: examKey });
+          continue;
+        }
+        const compKey = compLabelToKey.get(norm);
+        if (compKey) {
+          if (inAnnual) aScoreCols.push({ col: c, key: compKey });
+          else sScoreCols.push({ col: c, key: compKey });
+          continue;
+        }
+        const domKey = domainLabelToKey.get(norm);
+        if (domKey) {
+          if (inAnnual) aDomCols.push({ col: c, key: domKey });
+          else sDomCols.push({ col: c, key: domKey });
+        }
+      }
+
+      if (sScoreCols.length >= 3) {
+        targetWs = ws;
+        dataStartRow = leafRowIdx + 1;
+        codeCol = foundCode;
+        nameCol = foundName;
+        remarkCol = foundRemark;
+        semScoreCols = sScoreCols;
+        semDomainCols = sDomCols;
+        annScoreCols = aScoreCols;
+        annDomainCols = aDomCols;
+        break;
+      }
+    }
+    if (targetWs) break;
+  }
+
+  if (!targetWs || dataStartRow < 0) {
+    throw new Error(
+      'រកមិនឃើញតារាងពិន្ទុប្រឡងឆមាសនៅក្នុងឯកសារ Excel នេះទេ។ សូមប្រើឯកសារដែលទាញយកចេញពីកម្មវិធី។'
+    );
+  }
+
+  const lookup = buildStudentLookupMaps(students);
+  const semesterScores: ScoreMap = {};
+  const domainGrades: DomainGradeMap = {};
+  const annualScores: ScoreMap = {};
+  const annualDomainGrades: DomainGradeMap = {};
+  const remarks: RemarksMap = {};
+  let matchedCount = 0;
+
+  for (let r = dataStartRow; r <= targetWs.rowCount; r++) {
+    const row = targetWs.getRow(r);
+    const nameRaw = getExcelCellString(row.getCell(nameCol));
+    if (!nameRaw) continue;
+    const normName = normalizeMatchText(nameRaw);
+    if (normName.includes('មធ្យមភាគ') || normName.includes('សរុប')) break;
+
+    const codeRaw = codeCol > 0 ? getExcelCellString(row.getCell(codeCol)) : '';
+    const stu = matchExistingStudent(codeRaw, nameRaw, lookup);
+    if (!stu) continue;
+
+    matchedCount++;
+    const stuSemScores: Record<string, number | undefined> = {};
+    for (const { col, key } of semScoreCols) {
+      const parsed = parseExcelNumericScore(
+        getExcelCellString(row.getCell(col)),
+        settings.maxScore,
+        key === 'comp_knowledge'
+      );
+      if (parsed !== undefined) stuSemScores[key] = parsed;
+    }
+    semesterScores[stu.id] = stuSemScores;
+
+    if (semDomainCols.length > 0) {
+      const stuDoms: Record<string, string> = {};
+      for (const { col, key } of semDomainCols) {
+        const val = getExcelCellString(row.getCell(col));
+        if (val) stuDoms[key] = val;
+      }
+      if (Object.keys(stuDoms).length > 0) domainGrades[stu.id] = stuDoms;
+    }
+
+    if (annScoreCols.length > 0) {
+      const stuAnnScores: Record<string, number | undefined> = {};
+      for (const { col, key } of annScoreCols) {
+        const parsed = parseExcelNumericScore(
+          getExcelCellString(row.getCell(col)),
+          settings.maxScore,
+          key === 'comp_knowledge'
+        );
+        if (parsed !== undefined) stuAnnScores[key] = parsed;
+      }
+      if (Object.keys(stuAnnScores).length > 0) annualScores[stu.id] = stuAnnScores;
+    }
+
+    if (annDomainCols.length > 0) {
+      const stuAnnDoms: Record<string, string> = {};
+      for (const { col, key } of annDomainCols) {
+        const val = getExcelCellString(row.getCell(col));
+        if (val) stuAnnDoms[key] = val;
+      }
+      if (Object.keys(stuAnnDoms).length > 0) annualDomainGrades[stu.id] = stuAnnDoms;
+    }
+
+    if (remarkCol > 0) {
+      const rem = getExcelCellString(row.getCell(remarkCol));
+      if (rem) remarks[stu.id] = rem;
+    }
+  }
+
+  if (matchedCount === 0) {
+    throw new Error(
+      'រកមិនឃើញឈ្មោះសិស្សដែលត្រូវគ្នាជាមួយបញ្ជីសិស្សបច្ចុប្បន្នទេ។'
+    );
+  }
+
+  return {
+    matchedCount,
+    semesterScores,
+    domainGrades,
+    annualScores,
+    annualDomainGrades,
+    remarks,
+    sheetName: targetWs.name,
+  };
+}
+
 

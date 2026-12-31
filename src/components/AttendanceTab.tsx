@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { AnnualHolidaysModal } from './AnnualHolidaysModal';
 import { AttendanceCalendarView } from './AttendanceCalendarView';
+import { ExcelActionsMenu } from './ExcelActionsMenu';
 import { HorizontalScrollStrip } from './HorizontalScrollStrip';
 import { StudentAvatar } from './StudentAvatar';
 import { StudentPhotosMap } from '../services/studentPhotos';
@@ -91,7 +92,9 @@ interface AttendanceTabProps {
   onClearDayAllPresent: (day: number) => void;
   onChangeMonthYear: (month: number, year: number, isAutoRollover?: boolean) => void;
   onDownloadReport?: () => void;
+  onImportExcel?: (file: File) => void | Promise<void>;
   isDownloadingReport?: boolean;
+  isImportingExcel?: boolean;
   autoSaveState?: 'idle' | 'saving' | 'saved_local' | 'saved_cloud' | 'synced_sheet';
 }
 
@@ -110,7 +113,9 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   onClearDayAllPresent,
   onChangeMonthYear,
   onDownloadReport,
+  onImportExcel,
   isDownloadingReport = false,
+  isImportingExcel = false,
   autoSaveState = 'idle',
 }) => {
   const { month: activeMonth, year: activeYear } = getAttendanceMonthYear(settings);
@@ -848,20 +853,13 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
             </button>
           </div>
 
-          {onDownloadReport && (
-            <button
-              type="button"
-              onClick={onDownloadReport}
-              disabled={isDownloadingReport}
-              className="h-10 px-3.5 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-blue-700 dark:text-blue-300 text-xs font-bold inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap disabled:opacity-60 transition-colors cursor-pointer shrink-0"
-            >
-              {isDownloadingReport ? (
-                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-              ) : (
-                <Download className="w-4 h-4 shrink-0" />
-              )}
-              <span>ទាញយក</span>
-            </button>
+          {onDownloadReport && onImportExcel && (
+            <ExcelActionsMenu
+              onDownloadExcel={onDownloadReport}
+              onImportExcel={onImportExcel}
+              isDownloading={isDownloadingReport}
+              isImporting={isImportingExcel}
+            />
           )}
         </div>
       </div>

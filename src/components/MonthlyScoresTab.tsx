@@ -252,6 +252,15 @@ export const MonthlyScoresTab: React.FC<MonthlyScoresTabProps> = ({
   }, [openManageColumnsRequest]);
 
   useEffect(() => {
+    if (!columnActionNotice) return;
+    const delayMs = columnActionNotice.tone === 'success' ? 3500 : 4500;
+    const timer = window.setTimeout(() => {
+      setColumnActionNotice(null);
+    }, delayMs);
+    return () => window.clearTimeout(timer);
+  }, [columnActionNotice]);
+
+  useEffect(() => {
     if (openEditLabelsRequest > 0) {
       const targetKey =
         selectedGroup?.key && editableGroups.some((g) => g.key === selectedGroup.key)

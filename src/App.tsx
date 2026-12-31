@@ -85,16 +85,17 @@ import {
   syncDataToSpreadsheet,
 } from './services/googleSheets';
 import {
-  CSV_MIME_TYPE,
   EXCEL_MIME_TYPE,
   ShareScope,
   buildShareFilename,
-  buildShareSummaryText,
-  convertXlsxBlobToCsvBlob,
-  exportGoogleSheetAsExcelBlob,
   generateLocalShareBlobs,
+  isIosThirdPartyBrowser,
+  parseAttendanceFromExcel,
+  parseMonthlyScoresFromExcel,
+  parseSemesterScoresFromExcel,
+  shareFileViaNativeSheet,
+  triggerExcelDownload,
 } from './services/excelExport';
-import { generatePdfFile } from './services/pdfExport';
 import {
   loadUserGradebookFromCloud,
   saveUserGradebookToCloud,
@@ -150,7 +151,7 @@ import { UserProfileMenu } from './components/UserProfileMenu';
 import { WorkspaceRoleDropdown } from './components/WorkspaceRoleDropdown';
 import { AppFooter } from './components/AppFooter';
 import { ConfirmSyncModal, PendingSyncSummary } from './components/ConfirmSyncModal';
-import { ShareExcelModal } from './components/ShareExcelModal';
+import { ExcelActionsMenu } from './components/ExcelActionsMenu';
 import {
   AccountApprovalStatus,
   AppRole,
@@ -712,21 +713,7 @@ export default function App() {
   const [pendingTitle, setPendingTitle] = useState<string>('');
   const [isSyncing, setIsSyncing] = useState(false);
   const [isPreparingShare, setIsPreparingShare] = useState(false);
-  const [shareModal, setShareModal] = useState<{
-    open: boolean;
-    scope: ShareScope;
-    file: File | null;
-    csvFile: File | null;
-    sourceLabel: string;
-    summaryText: string;
-  }>({
-    open: false,
-    scope: 'attendance',
-    file: null,
-    csvFile: null,
-    sourceLabel: '',
-    summaryText: '',
-  });
+  const [isImportingExcel, setIsImportingExcel] = useState(false);
   const [bannerMsg, setBannerMsg] = useState<{
     type: 'success' | 'error' | 'warning';
     text: string;
@@ -750,6 +737,15 @@ export default function App() {
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isSignOutConfirmOpen, isSigningOut]);
+
+  useEffect(() => {
+    if (!bannerMsg || bannerMsg.isAuthHelp) return;
+    const delayMs = bannerMsg.type === 'success' ? 3500 : 4500;
+    const timer = window.setTimeout(() => {
+      setBannerMsg(null);
+    }, delayMs);
+    return () => window.clearTimeout(timer);
+  }, [bannerMsg]);
 
   useEffect(() => {
     applyThemeMode(themeMode);
@@ -3314,111 +3310,180 @@ export default function App() {
     });
   };
 
-  const handleShareTelegram = async (
-    scope: ShareScope,
-    forceGoogleDriveExport = false
-  ) => {
+  const handleDownloadExcel = async (scope: ShareScope) => {
     setIsPreparingShare(true);
     setBannerMsg(null);
     try {
-      const token = getAccessToken();
-      const canUseDrive = Boolean(activeSheet && token);
-      let blob: Blob | null = null;
-      let csvBlob: Blob | null = null;
-      let filename = buildShareFilename(scope, settings);
-      let sourceLabel = 'បង្កើតតារាង Excel ពីទិន្នន័យបច្ចុប្បន្ន';
-
-      if (canUseDrive && forceGoogleDriveExport) {
-        try {
-          blob = await exportGoogleSheetAsExcelBlob(
-            token!,
-            activeSheet!.spreadsheetId
-          );
-          csvBlob = await convertXlsxBlobToCsvBlob(blob);
-          filename = buildShareFilename(scope, settings, activeSheet!.title);
-          sourceLabel = 'នាំចេញផ្ទាល់ពី Google Sheet (.xlsx)';
-        } catch {
-          if (forceGoogleDriveExport) {
-            throw new Error(
-              'មិនអាចទាញយកឯកសារ Excel ពី Google Sheet បានទេ។ សូមសាកល្បងម្តងទៀត។'
-            );
-          }
-          blob = null;
-          csvBlob = null;
-        }
-      }
-
-      if (!blob) {
-        const generated = await generateLocalShareBlobs({
-          scope,
-          settings,
-          students,
-          attendance: currentAttendance,
-          monthlyScores: currentMonthlyScores,
-          monthlyScoresByMonth,
-          semesterScores: currentSemesterScores,
-          domainGrades: currentDomainGrades,
-          semesterScoresByTerm,
-          domainGradesByTerm,
-          competencyRubricsByMonth,
-          competencyRubricsByTerm,
-          remarks,
-          userId: user?.uid,
-        });
-        blob = generated.xlsxBlob;
-        csvBlob = generated.csvBlob;
-      }
-
-      const file = new File([blob], filename, { type: EXCEL_MIME_TYPE });
-      const csvFilename = filename.replace(/\.xlsx$/i, '.csv');
-      const csvFile = csvBlob
-        ? new File([csvBlob], csvFilename, { type: CSV_MIME_TYPE })
-        : null;
-      const summaryText = buildShareSummaryText(
+      const filename = buildShareFilename(scope, settings);
+      const generated = await generateLocalShareBlobs({
         scope,
         settings,
-        students.length,
-        activeSheet?.url
-      );
+        students,
+        attendance: currentAttendance,
+        monthlyScores: currentMonthlyScores,
+        monthlyScoresByMonth,
+        semesterScores: currentSemesterScores,
+        domainGrades: currentDomainGrades,
+        semesterScoresByTerm,
+        domainGradesByTerm,
+        competencyRubricsByMonth,
+        competencyRubricsByTerm,
+        remarks,
+        userId: user?.uid,
+      });
 
-      setShareModal({
-        open: true,
-        scope,
-        file,
-        csvFile,
-        sourceLabel,
-        summaryText,
+      const file = new File([generated.xlsxBlob], filename, {
+        type: EXCEL_MIME_TYPE,
+      });
+
+      if (isIosThirdPartyBrowser()) {
+        const outcome = await shareFileViaNativeSheet(file, file.name);
+        if (outcome === 'shared') {
+          setBannerMsg({
+            type: 'success',
+            text: `បានទាញយកឯកសារ "${filename}" រួចរាល់!`,
+          });
+          return;
+        }
+        if (outcome === 'cancelled') return;
+      }
+
+      triggerExcelDownload(file, file.name);
+      setBannerMsg({
+        type: 'success',
+        text: `បានទាញយកឯកសារ "${filename}" រួចរាល់!`,
       });
     } catch (err: unknown) {
       const msg =
         err instanceof Error
           ? err.message
-          : 'មានបញ្ហាក្នុងការបង្កើតឯកសារ Excel សម្រាប់ចែករំលែក។';
+          : 'មានបញ្ហាក្នុងការបង្កើតឯកសារ Excel។';
       setBannerMsg({ type: 'error', text: msg });
     } finally {
       setIsPreparingShare(false);
     }
   };
 
-  const handleDownloadPdf = async (scope: ShareScope) => {
-    return generatePdfFile({
-      scope,
-      settings,
-      students,
-      attendance: currentAttendance,
-      monthlyScores: currentMonthlyScores,
-      monthlyScoresByMonth,
-      semesterScores: currentSemesterScores,
-      domainGrades: currentDomainGrades,
-      semesterScoresByTerm,
-      domainGradesByTerm,
-      competencyRubricsByMonth,
-      competencyRubricsByTerm,
-      remarks,
-      userId: user?.uid,
-      googleSheetTitle: activeSheet?.title,
-    });
+  const handleImportExcelByScope = async (scope: ShareScope, file: File) => {
+    if (students.length === 0) {
+      setBannerMsg({
+        type: 'warning',
+        text: 'សូមបន្ថែម ឬនាំចូលបញ្ជីឈ្មោះសិស្សជាមុនសិន មុនពេលបញ្ចូលទិន្នន័យពី File Excel។',
+      });
+      return;
+    }
+
+    setIsImportingExcel(true);
+    setBannerMsg(null);
+    try {
+      if (scope === 'attendance') {
+        const parsed = await parseAttendanceFromExcel(file, students, settings);
+        setAttendanceByMonth((prev) => {
+          const existing = prev[attendanceMonthKey] || {};
+          const merged = { ...existing };
+          for (const [stuId, dayMap] of Object.entries(parsed.attendance)) {
+            merged[stuId] = { ...(existing[stuId] || {}), ...dayMap };
+          }
+          return { ...prev, [attendanceMonthKey]: merged };
+        });
+        if (Object.keys(parsed.remarks).length > 0) {
+          setRemarks((prev) => ({ ...prev, ...parsed.remarks }));
+        }
+        markDataEdited(true);
+        setBannerMsg({
+          type: 'success',
+          text: `បានបញ្ចូលវត្តមានពី File Excel (${parsed.matchedCount} នាក់) រួចរាល់!`,
+        });
+        return;
+      }
+
+      if (scope === 'monthly') {
+        const parsed = await parseMonthlyScoresFromExcel(file, students, settings);
+        setMonthlyScoresByMonth((prev) => {
+          const existing = prev[monthlyMonthKey] || {};
+          const merged = { ...existing };
+          for (const [stuId, subMap] of Object.entries(parsed.scores)) {
+            merged[stuId] = { ...(existing[stuId] || {}), ...subMap };
+          }
+          return { ...prev, [monthlyMonthKey]: merged };
+        });
+        if (Object.keys(parsed.remarks).length > 0) {
+          setRemarks((prev) => ({ ...prev, ...parsed.remarks }));
+        }
+        markDataEdited(true);
+        setBannerMsg({
+          type: 'success',
+          text: `បានបញ្ចូលពិន្ទុប្រចាំខែពី File Excel (${parsed.matchedCount} នាក់) រួចរាល់!`,
+        });
+        return;
+      }
+
+      const parsed = await parseSemesterScoresFromExcel(file, students, settings);
+      setSemesterScoresByTerm((prev) => {
+        const next = { ...prev };
+        const existingSem = prev[currentTermKey] || {};
+        const mergedSem = { ...existingSem };
+        for (const [stuId, subMap] of Object.entries(parsed.semesterScores)) {
+          mergedSem[stuId] = { ...(existingSem[stuId] || {}), ...subMap };
+        }
+        next[currentTermKey] = mergedSem;
+
+        if (Object.keys(parsed.annualScores).length > 0) {
+          const existingAnn = prev['annual'] || {};
+          const mergedAnn = { ...existingAnn };
+          for (const [stuId, subMap] of Object.entries(parsed.annualScores)) {
+            mergedAnn[stuId] = { ...(existingAnn[stuId] || {}), ...subMap };
+          }
+          next['annual'] = mergedAnn;
+        }
+        return next;
+      });
+
+      if (
+        Object.keys(parsed.domainGrades).length > 0 ||
+        Object.keys(parsed.annualDomainGrades).length > 0
+      ) {
+        setDomainGradesByTerm((prev) => {
+          const next = { ...prev };
+          if (Object.keys(parsed.domainGrades).length > 0) {
+            const existingDom = prev[currentTermKey] || {};
+            const mergedDom = { ...existingDom };
+            for (const [stuId, domMap] of Object.entries(parsed.domainGrades)) {
+              mergedDom[stuId] = { ...(existingDom[stuId] || {}), ...domMap };
+            }
+            next[currentTermKey] = mergedDom;
+          }
+          if (Object.keys(parsed.annualDomainGrades).length > 0) {
+            const existingAnnDom = prev['annual'] || {};
+            const mergedAnnDom = { ...existingAnnDom };
+            for (const [stuId, domMap] of Object.entries(parsed.annualDomainGrades)) {
+              mergedAnnDom[stuId] = { ...(existingAnnDom[stuId] || {}), ...domMap };
+            }
+            next['annual'] = mergedAnnDom;
+          }
+          return next;
+        });
+      }
+
+      if (Object.keys(parsed.remarks).length > 0) {
+        setRemarks((prev) => ({ ...prev, ...parsed.remarks }));
+      }
+      markDataEdited(true);
+      setBannerMsg({
+        type: 'success',
+        text: `បានបញ្ចូលពិន្ទុប្រឡងឆមាសពី File Excel (${parsed.matchedCount} នាក់) រួចរាល់!`,
+      });
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'មានបញ្ហាក្នុងការអានឯកសារ Excel។';
+      setBannerMsg({ type: 'error', text: msg });
+    } finally {
+      setIsImportingExcel(false);
+    }
   };
+
 
   const activeTabHeader = useMemo(() => {
     switch (activeTab) {
@@ -4005,21 +4070,15 @@ export default function App() {
               </button>
 
               {activeTab === 'scores' && scoresViewMode !== 'detail' && (
-                <button
-                  type="button"
-                  onClick={() => void handleShareTelegram(scoreScope)}
-                  disabled={isPreparingShare}
-                  aria-label="ទាញយក ឬផ្ញើទៅ Telegram"
-                  title="ទាញយក"
-                  className="hidden lg:inline-flex h-9 px-3 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-blue-700 dark:text-blue-300 text-xs font-bold items-center gap-1.5 whitespace-nowrap disabled:opacity-60 cursor-pointer shrink-0"
-                >
-                  {isPreparingShare ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Download className="w-3.5 h-3.5" />
-                  )}
-                  <span>ទាញយក</span>
-                </button>
+                <div className="hidden lg:inline-flex shrink-0">
+                  <ExcelActionsMenu
+                    onDownloadExcel={() => void handleDownloadExcel(scoreScope)}
+                    onImportExcel={(file) => void handleImportExcelByScope(scoreScope, file)}
+                    isDownloading={isPreparingShare}
+                    isImporting={isImportingExcel}
+                    buttonClassName="h-9 w-9 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-xs inline-flex items-center justify-center disabled:opacity-60 cursor-pointer shrink-0 transition-colors"
+                  />
+                </div>
               )}
 
               {hasToken && (
@@ -4260,20 +4319,13 @@ export default function App() {
                     {settings.academicYear}
                   </span>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => void handleShareTelegram('attendance')}
-                  disabled={isPreparingShare}
-                  aria-label="ទាញយក ឬផ្ញើទៅ Telegram"
-                  title="ទាញយក"
-                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl btn-primary flex items-center justify-center shrink-0 disabled:opacity-60 cursor-pointer"
-                >
-                  {isPreparingShare ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Download className="w-4 h-4" />
-                  )}
-                </button>
+                <ExcelActionsMenu
+                  variant="primary"
+                  onDownloadExcel={() => void handleDownloadExcel('attendance')}
+                  onImportExcel={(file) => void handleImportExcelByScope('attendance', file)}
+                  isDownloading={isPreparingShare}
+                  isImporting={isImportingExcel}
+                />
               </div>
             )}
           </div>
@@ -4483,8 +4535,10 @@ export default function App() {
               }));
               markDataEdited(false);
             }}
-            onDownloadReport={() => void handleShareTelegram('attendance')}
+            onDownloadReport={() => void handleDownloadExcel('attendance')}
+            onImportExcel={(file) => void handleImportExcelByScope('attendance', file)}
             isDownloadingReport={isPreparingShare}
+            isImportingExcel={isImportingExcel}
             autoSaveState={autoSaveState}
           />
         )}
@@ -4546,7 +4600,10 @@ export default function App() {
             annualDomainGrades={domainGradesByTerm['annual'] || {}}
             remarks={remarks}
             autoSaveState={autoSaveState}
-            onDownloadReport={() => void handleShareTelegram(scoreScope)}
+            onDownloadReport={() => void handleDownloadExcel(scoreScope)}
+            onImportExcel={(file) => void handleImportExcelByScope(scoreScope, file)}
+            isDownloadingReport={isPreparingShare}
+            isImportingExcel={isImportingExcel}
             onChangeMonthlyScore={handleChangeMonthlyScore}
             onToggleAllMonthlyKnowledge={handleToggleAllKnowledge}
             onSaveMonthlyCompetencyRubric={handleSaveCompetencyRubric}
@@ -4865,29 +4922,6 @@ export default function App() {
         isSubmitting={isSyncing}
         onCancel={() => setPendingSync(null)}
         onConfirm={handleConfirmSync}
-      />
-
-      {/* Share Excel (.xlsx) to Telegram / OS Share Sheet Modal */}
-      <ShareExcelModal
-        open={shareModal.open}
-        file={shareModal.file}
-        csvFile={shareModal.csvFile}
-        sourceLabel={shareModal.sourceLabel}
-        summaryText={shareModal.summaryText}
-        googleSheetUrl={activeSheet?.url}
-        hasUnsavedChanges={hasUnsavedChanges}
-        canUseGoogleDriveExport={Boolean(activeSheet && hasToken)}
-        isSwitchingSource={isPreparingShare}
-        onSwitchToGoogleDriveExport={() =>
-          handleShareTelegram(shareModal.scope, true)
-        }
-        onDownloadPdf={() => handleDownloadPdf(shareModal.scope)}
-        onClose={() =>
-          setShareModal((prev) => ({
-            ...prev,
-            open: false,
-          }))
-        }
       />
 
       {/* Account Personal Info & Profile Photo Modal */}
