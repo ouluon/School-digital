@@ -27,6 +27,7 @@ interface AccountQrCardProps {
   displayName?: string | null;
   gender?: string | null;
   teachingClassName?: string | null;
+  schoolName?: string | null;
   variant?: 'default' | 'compact';
 }
 
@@ -35,6 +36,7 @@ export const AccountQrCard: React.FC<AccountQrCardProps> = ({
   displayName,
   gender,
   teachingClassName,
+  schoolName,
   variant = 'default',
 }) => {
   const [qrPass, setQrPass] = useState<ActiveUserQrPass | null>(null);
@@ -145,6 +147,7 @@ export const AccountQrCard: React.FC<AccountQrCardProps> = ({
         email: user.email,
         gender,
         className: teachingClassName,
+        schoolName,
       });
       setStatusMessage('បានទាញយករូបភាព QR Code រួចរាល់។');
     } catch (err: unknown) {

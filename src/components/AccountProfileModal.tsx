@@ -458,6 +458,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
               displayName={displayName.trim() || defaultTeacherName || user.displayName}
               gender={gender || initialProfile?.gender}
               teachingClassName={defaultClassName}
+              schoolName={schoolName.trim() || defaultSchoolName}
               variant="compact"
             />
           )}

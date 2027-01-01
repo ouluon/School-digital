@@ -1312,6 +1312,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
               onOpenAccountInfo={onOpenAccountSheets}
               onSignOut={onSignOut}
               isPrincipalMode={true}
+              workspaceMode="principal"
             />
           </div>
         </div>

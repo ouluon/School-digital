@@ -82,6 +82,7 @@ interface UserProfileMenuProps {
   onRefreshVerification?: () => void;
   onResendVerification?: () => void;
   isPrincipalMode?: boolean;
+  workspaceMode?: 'teacher' | 'principal' | 'admin';
 }
 
 export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
@@ -95,6 +96,7 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
   onRefreshVerification,
   onResendVerification,
   isPrincipalMode = false,
+  workspaceMode,
 }) => {
   const { profile, openSignatureOverview, openSignatureAndStampModal } =
     useUserProfileContext();
@@ -124,9 +126,23 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
     user.displayName ||
     user.email?.split('@')[0] ||
     'គណនីគ្រូបន្ទុកថ្នាក់';
-  const profileSubtitle = [profile?.roleTitle, profile?.schoolName]
-    .filter((v): v is string => Boolean(v && v.trim()))
-    .join(' · ');
+  const effectiveRoleMode: 'teacher' | 'principal' | 'admin' =
+    workspaceMode ?? (isPrincipalMode ? 'principal' : 'teacher');
+  const roleLabel =
+    effectiveRoleMode === 'admin'
+      ? 'ADMIN'
+      : effectiveRoleMode === 'principal'
+      ? profile?.gender === 'ស្រី'
+        ? 'នាយិកាសាលា'
+        : 'នាយកសាលា'
+      : 'គ្រូបន្ទុកថ្នាក់';
+  const roleColorClass =
+    effectiveRoleMode === 'admin'
+      ? 'font-bold tracking-wide text-rose-600 dark:text-rose-400'
+      : effectiveRoleMode === 'principal'
+      ? 'font-semibold text-amber-700 dark:text-amber-400'
+      : 'font-semibold text-blue-700 dark:text-blue-400';
+  const profileSchoolName = (profile?.schoolName || '').trim();
   const isVerified = user.emailVerified;
   const isCloudActive = isVerified;
 
@@ -204,11 +220,15 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
               <div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
                 {displayName}
               </div>
-              {profileSubtitle && (
-                <div className="text-[11px] font-medium text-blue-700 dark:text-blue-400 truncate mt-0.5">
-                  {profileSubtitle}
-                </div>
-              )}
+              <div className="text-[11px] truncate mt-0.5">
+                <span className={roleColorClass}>{roleLabel}</span>
+                {profileSchoolName && (
+                  <span className="font-medium text-slate-500 dark:text-slate-400">
+                    {' · '}
+                    {profileSchoolName}
+                  </span>
+                )}
+              </div>
               {user.email && (
                 <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                   {user.email}

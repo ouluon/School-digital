@@ -86,6 +86,20 @@ const PROGRESS_METRIC_OPTIONS: Array<{
 ];
 
 const KHMER_WEEKDAYS_SHORT = ['អា', 'ច', 'អ', 'ព', 'ព្រ', 'សុ', 'ស'] as const;
+const KHMER_WEEKDAYS_FULL = [
+  'អាទិត្យ',
+  'ចន្ទ',
+  'អង្គារ',
+  'ពុធ',
+  'ព្រហស្បតិ៍',
+  'សុក្រ',
+  'សៅរ៍',
+] as const;
+
+function formatPercentCompact(value: number): string {
+  const rounded = Number(value.toFixed(1));
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
 
 const SUBJECT_SHORT_LABELS: Record<string, string> = {
   khmer: 'ខ្មែរ',
@@ -315,9 +329,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     const days: Array<{
       dateStr: string;
       shortDay: string;
+      fullDay: string;
       dayNum: number;
       rate: number;
       present: number;
+      late: number;
       excused: number;
       unexcused: number;
     }> = [];
@@ -332,9 +348,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       days.push({
         dateStr: formatLocalIsoDate(d),
         shortDay: KHMER_WEEKDAYS_SHORT[d.getDay()],
+        fullDay: KHMER_WEEKDAYS_FULL[d.getDay()],
         dayNum: d.getDate(),
         rate,
         present: summary.present,
+        late: summary.late,
         excused: summary.excused,
         unexcused: summary.unexcused,
       });
@@ -973,91 +991,93 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         </div>
       </section>
 
-      {/* 3. Today's Attendance Summary Card with Selectable Chart Type */}
-      <section className="surface-card rounded-2xl p-4 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
-              ការចុះអវត្តមានថ្ងៃនេះ
-            </h3>
-            <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
-              ·
-            </span>
-            <span className="font-mono-num text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
-              {todayIsoDate}
-            </span>
-          </div>
-
-          {/* Chart Type Selector */}
-          <div
-            role="group"
-            aria-label="ជ្រើសរើសប្រភេទក្រាបអវត្តមាន"
-            className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/70 self-start sm:self-auto overflow-x-auto max-w-full"
-          >
-            {CHART_TYPE_OPTIONS.map(({ key, label, Icon }) => {
-              const active = chartPrefs.attendanceChartType === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => updateChartPrefs({ attendanceChartType: key })}
-                  aria-pressed={active}
-                  className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                    active
-                      ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Selected Chart Rendering */}
-        {chartPrefs.attendanceChartType === 'line' && (
-          <div className="my-4 rounded-2xl bg-gradient-to-br from-[#0b40aa] via-[#1353cf] to-[#1f68eb] dark:from-[#0b348a] dark:via-[#1146b3] dark:to-[#1957cf] p-5 sm:p-6 text-white shadow-md shadow-blue-900/15">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="font-mono-num text-4xl sm:text-5xl font-extrabold tracking-tight leading-none">
-                  {attendanceRate.toFixed(1)}%
-                </div>
-                <p className="mt-2 text-sm font-medium text-blue-100/95">
-                  <span className="font-mono-num font-semibold">
-                    {todaySummary.present}
-                  </span>{' '}
-                  នៃ{' '}
-                  <span className="font-mono-num font-semibold">
-                    {students.length}
-                  </span>{' '}
-                  នាក់ មករៀន
-                </p>
-              </div>
-              {activeAttDay && (
-                <div className="text-right text-xs text-blue-100/90 font-medium">
-                  <div>
-                    ថ្ងៃ{activeAttDay.shortDay} ទី{' '}
-                    <span className="font-mono-num">{activeAttDay.dayNum}</span>
-                  </div>
-                  <div className="font-mono-num font-bold text-white mt-0.5">
-                    {activeAttDay.rate.toFixed(1)}% ({activeAttDay.present}/
-                    {students.length})
-                  </div>
-                </div>
-              )}
+      {/* 3 & 4. Side-by-side Analytics Cards on Desktop */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+        {/* 3. Today's Attendance Summary Card with Selectable Chart Type */}
+        <section className="surface-card rounded-2xl p-4 sm:p-5 flex flex-col min-w-0">
+          <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row sm:items-center lg:items-start xl:items-center justify-between gap-2">
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
+              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
+                ការចុះអវត្តមានថ្ងៃនេះ
+              </h3>
+              <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
+                ·
+              </span>
+              <span className="font-mono-num text-xs font-medium text-slate-500 dark:text-slate-400">
+                {todayIsoDate}
+              </span>
             </div>
 
-            <div className="my-4">
-              <svg
-                viewBox={`0 0 ${sparkGeometry.width} ${sparkGeometry.height}`}
-                preserveAspectRatio="none"
-                className="w-full h-16 sm:h-20 overflow-visible"
-                role="img"
-                aria-label={`និន្នាការអត្រាវត្តមាន ៧ ថ្ងៃចុងក្រោយ ${attendanceRate.toFixed(
-                  1
-                )}%`}
+            {/* Chart Type Selector */}
+            <div
+              role="group"
+              aria-label="ជ្រើសរើសប្រភេទក្រាបអវត្តមាន"
+              className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/70 self-start sm:self-auto overflow-x-auto max-w-full"
+            >
+              {CHART_TYPE_OPTIONS.map(({ key, label, Icon }) => {
+                const active = chartPrefs.attendanceChartType === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => updateChartPrefs({ attendanceChartType: key })}
+                    aria-pressed={active}
+                    className={`min-h-[30px] px-2 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                      active
+                        ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <Icon className="w-3 h-3 shrink-0" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Selected Chart Rendering */}
+          {chartPrefs.attendanceChartType === 'line' && (
+            <div className="my-3 flex-1 flex flex-col justify-between rounded-2xl bg-gradient-to-br from-[#0b40aa] via-[#1353cf] to-[#1f68eb] dark:from-[#0b348a] dark:via-[#1146b3] dark:to-[#1957cf] p-4 text-white shadow-md shadow-blue-900/15">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-mono-num text-3xl sm:text-4xl font-extrabold tracking-tight leading-none">
+                    {formatPercentCompact(attendanceRate)}%
+                  </div>
+                  <p className="mt-1.5 text-xs sm:text-sm font-medium text-blue-100/95">
+                    <span className="font-mono-num font-semibold">
+                      {todaySummary.present}
+                    </span>{' '}
+                    នៃ{' '}
+                    <span className="font-mono-num font-semibold">
+                      {students.length}
+                    </span>{' '}
+                    នាក់ មករៀន
+                  </p>
+                </div>
+                {activeAttDay && (
+                  <div className="text-right text-[11px] text-blue-100/90 font-medium shrink-0">
+                    <div>
+                      ថ្ងៃ{activeAttDay.fullDay} ទី{' '}
+                      <span className="font-mono-num">{activeAttDay.dayNum}</span>
+                    </div>
+                    <div className="font-mono-num font-bold text-white mt-0.5">
+                      {formatPercentCompact(activeAttDay.rate)}% ({activeAttDay.present}/
+                      {students.length})
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="my-3">
+                <svg
+                  viewBox={`0 0 ${sparkGeometry.width} ${sparkGeometry.height}`}
+                  preserveAspectRatio="none"
+                  className="w-full h-14 sm:h-16 overflow-visible"
+                  role="img"
+                  aria-label={`និន្នាការអត្រាវត្តមាន ៧ ថ្ងៃចុងក្រោយ ${formatPercentCompact(
+                    attendanceRate
+                  )}%`}
               >
                 <polyline
                   fill="none"
@@ -1126,13 +1146,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         )}
 
         {chartPrefs.attendanceChartType === 'area' && (
-          <div className="my-4 rounded-2xl bg-gradient-to-br from-[#0b40aa] via-[#1353cf] to-[#1f68eb] dark:from-[#0b348a] dark:via-[#1146b3] dark:to-[#1957cf] p-5 sm:p-6 text-white shadow-md shadow-blue-900/15">
-            <div className="flex items-start justify-between gap-3">
+          <div className="my-3 flex-1 flex flex-col justify-between rounded-2xl bg-gradient-to-br from-[#0b40aa] via-[#1353cf] to-[#1f68eb] dark:from-[#0b348a] dark:via-[#1146b3] dark:to-[#1957cf] p-4 text-white shadow-md shadow-blue-900/15">
+            <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="font-mono-num text-4xl sm:text-5xl font-extrabold tracking-tight leading-none">
-                  {attendanceRate.toFixed(1)}%
+                <div className="font-mono-num text-3xl sm:text-4xl font-extrabold tracking-tight leading-none">
+                  {formatPercentCompact(attendanceRate)}%
                 </div>
-                <p className="mt-2 text-sm font-medium text-blue-100/95">
+                <p className="mt-1.5 text-xs sm:text-sm font-medium text-blue-100/95">
                   <span className="font-mono-num font-semibold">
                     {todaySummary.present}
                   </span>{' '}
@@ -1144,27 +1164,27 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 </p>
               </div>
               {activeAttDay && (
-                <div className="text-right text-xs text-blue-100/90 font-medium">
+                <div className="text-right text-[11px] text-blue-100/90 font-medium shrink-0">
                   <div>
-                    ថ្ងៃ{activeAttDay.shortDay} ទី{' '}
+                    ថ្ងៃ{activeAttDay.fullDay} ទី{' '}
                     <span className="font-mono-num">{activeAttDay.dayNum}</span>
                   </div>
                   <div className="font-mono-num font-bold text-white mt-0.5">
-                    {activeAttDay.rate.toFixed(1)}% ({activeAttDay.present}/
+                    {formatPercentCompact(activeAttDay.rate)}% ({activeAttDay.present}/
                     {students.length})
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="my-4">
+            <div className="my-3">
               <svg
                 viewBox={`0 0 ${sparkGeometry.width} ${sparkGeometry.height}`}
                 preserveAspectRatio="none"
-                className="w-full h-20 sm:h-24 overflow-visible"
+                className="w-full h-16 sm:h-20 overflow-visible"
                 role="img"
-                aria-label={`ក្រាបផ្ទៃអត្រាវត្តមាន ៧ ថ្ងៃចុងក្រោយ ${attendanceRate.toFixed(
-                  1
+                aria-label={`ក្រាបផ្ទៃអត្រាវត្តមាន ៧ ថ្ងៃចុងក្រោយ ${formatPercentCompact(
+                  attendanceRate
                 )}%`}
               >
                 <defs>
@@ -1254,29 +1274,33 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         )}
 
         {chartPrefs.attendanceChartType === 'bar' && (
-          <div className="my-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-900/70 p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div className="my-3 flex-1 flex flex-col justify-between rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-900/70 p-3.5 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div>
-                <div className="font-mono-num text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-slate-100 leading-none">
-                  {activeAttDay ? `${activeAttDay.rate.toFixed(1)}%` : '0.0%'}
-                </div>
-                <p className="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                <div className="font-mono-num text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 leading-none">
                   {activeAttDay
-                    ? `ថ្ងៃ${activeAttDay.shortDay} ទី ${toKhmerDigits(
+                    ? `${formatPercentCompact(activeAttDay.rate)}%`
+                    : '0%'}
+                </div>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                  {activeAttDay
+                    ? `ថ្ងៃ${activeAttDay.fullDay} ទី ${toKhmerDigits(
                         activeAttDay.dayNum
-                      )} · មករៀន ${activeAttDay.present} · ច្បាប់ ${
-                        activeAttDay.excused
-                      } · អត់ច្បាប់ ${activeAttDay.unexcused}`
+                      )} · មករៀន ${activeAttDay.present} · យឺត ${
+                        activeAttDay.late
+                      } · ច្បាប់ ${activeAttDay.excused} · អត់ច្បាប់ ${
+                        activeAttDay.unexcused
+                      }`
                     : 'មិនទាន់មានទិន្នន័យ'}
                 </p>
               </div>
-              <span className="font-mono-num text-xs font-semibold text-blue-700 dark:text-blue-300">
+              <span className="font-mono-num text-[11px] font-semibold text-blue-700 dark:text-blue-300">
                 {deltaArrow}
                 {formattedDelta}% ធៀបម្សិលមិញ
               </span>
             </div>
 
-            <div className="grid grid-cols-7 gap-2 sm:gap-3 items-end h-36 pt-5">
+            <div className="grid grid-cols-7 gap-1.5 sm:gap-2 items-end h-32 pt-3">
               {attendanceTrendDays.map((d, idx) => {
                 const isSelected =
                   hoveredAttIdx === idx ||
@@ -1329,15 +1353,15 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         )}
 
         {chartPrefs.attendanceChartType === 'donut' && (
-          <div className="my-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-900/70 p-4 sm:p-5">
-            <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-6">
-              <div className="relative w-40 h-40 shrink-0 flex items-center justify-center">
+          <div className="my-3 flex-1 flex items-center rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-900/70 p-3.5 sm:p-4">
+            <div className="w-full flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center justify-center sm:justify-between gap-4">
+              <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
                 <svg
                   viewBox="0 0 140 140"
                   className="w-full h-full -rotate-90"
                   role="img"
-                  aria-label={`ក្រាបរង្វង់អវត្តមានថ្ងៃនេះ ${attendanceRate.toFixed(
-                    1
+                  aria-label={`ក្រាបរង្វង់អវត្តមានថ្ងៃនេះ ${formatPercentCompact(
+                    attendanceRate
                   )}%`}
                 >
                   <circle
@@ -1369,7 +1393,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
                   <span className="font-mono-num text-2xl font-extrabold text-slate-900 dark:text-white leading-none">
-                    {attendanceRate.toFixed(1)}%
+                    {formatPercentCompact(attendanceRate)}%
                   </span>
                   <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-1">
                     អត្រាវត្តមាន
@@ -1377,11 +1401,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 </div>
               </div>
 
-              <div className="w-full sm:flex-1 space-y-2.5">
+              <div className="w-full sm:flex-1 space-y-1.5">
                 {attendanceDonutSegments.segments.map((seg) => (
                   <div
                     key={seg.key}
-                    className="flex items-center justify-between gap-3 py-1.5 border-b border-slate-200/70 dark:border-slate-800 last:border-b-0"
+                    className="flex items-center justify-between gap-2 py-1 border-b border-slate-200/70 dark:border-slate-800 last:border-b-0"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
@@ -1396,7 +1420,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     <div className="font-mono-num text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                       {seg.count} នាក់{' '}
                       <span className="text-slate-500 dark:text-slate-400 font-medium">
-                        ({seg.pct.toFixed(1)}%)
+                        ({formatPercentCompact(seg.pct)}%)
                       </span>
                     </div>
                   </div>
@@ -1407,62 +1431,62 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         )}
 
         {/* 2x2 Attendance Breakdown Grid */}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="mt-auto grid grid-cols-2 gap-2.5">
           {/* Total Students */}
-          <div className="rounded-xl px-3.5 py-3 flex items-center gap-3 bg-blue-50/75 dark:bg-blue-950/35 border border-blue-200/80 dark:border-blue-800/50">
-            <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-600 dark:text-blue-300 flex items-center justify-center shrink-0">
-              <Users className="w-5 h-5" />
+          <div className="rounded-xl px-2.5 xl:px-3 py-2 xl:py-2.5 flex items-center gap-2.5 bg-blue-50/75 dark:bg-blue-950/35 border border-blue-200/80 dark:border-blue-800/50 min-w-0">
+            <div className="w-8 h-8 xl:w-9 xl:h-9 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-600 dark:text-blue-300 flex items-center justify-center shrink-0">
+              <Users className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1 text-center">
-              <p className="text-xs font-semibold text-blue-700 dark:text-blue-300">
+              <p className="text-[11px] font-semibold text-blue-700 dark:text-blue-300 truncate">
                 សិស្សសរុប
               </p>
-              <p className="font-mono-num text-lg font-bold text-blue-700 dark:text-blue-200 leading-tight mt-0.5">
+              <p className="font-mono-num text-base font-bold text-blue-700 dark:text-blue-200 leading-tight mt-0.5">
                 {students.length}
               </p>
             </div>
           </div>
 
           {/* Present */}
-          <div className="rounded-xl px-3.5 py-3 flex items-center gap-3 bg-emerald-50/75 dark:bg-emerald-950/35 border border-emerald-200/80 dark:border-emerald-800/50">
-            <div className="w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
-              <UserCheck className="w-5 h-5" />
+          <div className="rounded-xl px-2.5 xl:px-3 py-2 xl:py-2.5 flex items-center gap-2.5 bg-emerald-50/75 dark:bg-emerald-950/35 border border-emerald-200/80 dark:border-emerald-800/50 min-w-0">
+            <div className="w-8 h-8 xl:w-9 xl:h-9 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
+              <UserCheck className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1 text-center">
-              <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 truncate">
                 មករៀន
               </p>
-              <p className="font-mono-num text-lg font-bold text-emerald-700 dark:text-emerald-200 leading-tight mt-0.5">
+              <p className="font-mono-num text-base font-bold text-emerald-700 dark:text-emerald-200 leading-tight mt-0.5">
                 {todaySummary.present}
               </p>
             </div>
           </div>
 
           {/* Excused */}
-          <div className="rounded-xl px-3.5 py-3 flex items-center gap-3 bg-amber-50/75 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-800/50">
-            <div className="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
-              <Clock3 className="w-5 h-5" />
+          <div className="rounded-xl px-2.5 xl:px-3 py-2 xl:py-2.5 flex items-center gap-2.5 bg-amber-50/75 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-800/50 min-w-0">
+            <div className="w-8 h-8 xl:w-9 xl:h-9 rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
+              <Clock3 className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1 text-center">
-              <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+              <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 truncate">
                 ច្បាប់
               </p>
-              <p className="font-mono-num text-lg font-bold text-amber-700 dark:text-amber-200 leading-tight mt-0.5">
+              <p className="font-mono-num text-base font-bold text-amber-700 dark:text-amber-200 leading-tight mt-0.5">
                 {todaySummary.excused}
               </p>
             </div>
           </div>
 
           {/* Unexcused */}
-          <div className="rounded-xl px-3.5 py-3 flex items-center gap-3 bg-rose-50/75 dark:bg-rose-950/35 border border-rose-200/80 dark:border-rose-800/50">
-            <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-900/60 text-rose-600 dark:text-rose-300 flex items-center justify-center shrink-0">
-              <UserX className="w-5 h-5" />
+          <div className="rounded-xl px-2.5 xl:px-3 py-2 xl:py-2.5 flex items-center gap-2.5 bg-rose-50/75 dark:bg-rose-950/35 border border-rose-200/80 dark:border-rose-800/50 min-w-0">
+            <div className="w-8 h-8 xl:w-9 xl:h-9 rounded-full bg-rose-100 dark:bg-rose-900/60 text-rose-600 dark:text-rose-300 flex items-center justify-center shrink-0">
+              <UserX className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1 text-center">
-              <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+              <p className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 truncate">
                 អត់ច្បាប់
               </p>
-              <p className="font-mono-num text-lg font-bold text-rose-700 dark:text-rose-200 leading-tight mt-0.5">
+              <p className="font-mono-num text-base font-bold text-rose-700 dark:text-rose-200 leading-tight mt-0.5">
                 {todaySummary.unexcused}
               </p>
             </div>
@@ -1473,18 +1497,18 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       {/* 4. Student Academic Progress Card with Chart Type & Metric Selectors */}
       <section
         aria-labelledby="student-progress-heading"
-        className="surface-card rounded-2xl p-4 sm:p-6"
+        className="surface-card rounded-2xl p-4 sm:p-5 flex flex-col min-w-0"
       >
         {/* Header + Chart Type Selector */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row sm:items-center lg:items-start xl:items-center justify-between gap-2">
           <div className="min-w-0">
             <h3
               id="student-progress-heading"
-              className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100"
+              className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100"
             >
               វឌ្ឍនភាពការសិក្សាសិស្ស
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
               {activeMonthlyTarget
                 ? `${activeMonthlyTarget.label} · ឆ្នាំសិក្សា ${settings.academicYear}`
                 : `ឆ្នាំសិក្សា ${settings.academicYear}`}
@@ -1494,7 +1518,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           <div
             role="group"
             aria-label="ជ្រើសរើសប្រភេទក្រាបវឌ្ឍនភាពសិស្ស"
-            className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/70 self-start lg:self-auto overflow-x-auto max-w-full"
+            className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/70 self-start sm:self-auto overflow-x-auto max-w-full"
           >
             {CHART_TYPE_OPTIONS.map(({ key, label, Icon }) => {
               const active = chartPrefs.progressChartType === key;
@@ -1504,13 +1528,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   type="button"
                   onClick={() => updateChartPrefs({ progressChartType: key })}
                   aria-pressed={active}
-                  className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                  className={`min-h-[30px] px-2 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                     active
                       ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-xs'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <Icon className="w-3 h-3 shrink-0" />
                   <span>{label}</span>
                 </button>
               );
@@ -1521,11 +1545,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         {/* Metric Tabs & Optional Recorded Month Selector */}
         {progressAnalytics.hasData ? (
           <>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <div
                 role="group"
                 aria-label="ជ្រើសរើសទិន្នន័យវឌ្ឍនភាព"
-                className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 overflow-x-auto max-w-full"
+                className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 overflow-x-auto max-w-full"
               >
                 {PROGRESS_METRIC_OPTIONS.map(({ key, label }) => {
                   const active = chartPrefs.progressMetric === key;
@@ -1535,7 +1559,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                       type="button"
                       onClick={() => updateChartPrefs({ progressMetric: key })}
                       aria-pressed={active}
-                      className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                      className={`min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                         active
                           ? 'bg-blue-600 text-white shadow-xs'
                           : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -1549,12 +1573,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
               {recordedMonths.length > 1 &&
                 chartPrefs.progressMetric !== 'monthly' && (
-                  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
                     <span>ខែ៖</span>
                     <select
                       value={activeMonthlyTarget?.key || ''}
                       onChange={(e) => setSelectedProgressMonthKey(e.target.value)}
-                      className="min-h-[34px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="min-h-[30px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
                       {recordedMonths.map((rm) => (
                         <option key={rm.key} value={rm.key}>
@@ -1566,41 +1590,41 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 )}
             </div>
 
-            {/* 4-Column Academic KPI Strip */}
-            <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60">
-              <div className="px-3.5 py-2.5">
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            {/* 4-Column Academic KPI Strip (2x2 on narrow lg split, 4-col on xl+) */}
+            <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 lg:divide-y xl:divide-y-0 sm:divide-x lg:divide-x-0 xl:divide-x divide-slate-200/80 dark:divide-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60">
+              <div className="px-2.5 py-2 min-w-0">
+                <p className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 truncate">
                   មធ្យមភាគថ្នាក់
                 </p>
-                <p className="font-mono-num text-lg font-extrabold text-blue-700 dark:text-blue-300 mt-0.5">
+                <p className="font-mono-num text-base font-extrabold text-blue-700 dark:text-blue-300 mt-0.5">
                   {progressAnalytics.classAverage.toFixed(2)}
-                  <span className="text-xs font-medium text-slate-400"> / 10</span>
+                  <span className="text-[11px] font-medium text-slate-400"> / 10</span>
                 </p>
               </div>
-              <div className="px-3.5 py-2.5">
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <div className="px-2.5 py-2 min-w-0">
+                <p className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 truncate">
                   អត្រាជាប់ (≥ ៥.០)
                 </p>
-                <p className="font-mono-num text-lg font-extrabold text-emerald-700 dark:text-emerald-300 mt-0.5">
+                <p className="font-mono-num text-base font-extrabold text-emerald-700 dark:text-emerald-300 mt-0.5">
                   {progressAnalytics.passRate.toFixed(1)}%
                 </p>
               </div>
-              <div className="px-3.5 py-2.5">
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <div className="px-2.5 py-2 min-w-0">
+                <p className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 truncate">
                   និទ្ទេសល្អ (A–B)
                 </p>
-                <p className="font-mono-num text-lg font-extrabold text-indigo-700 dark:text-indigo-300 mt-0.5">
+                <p className="font-mono-num text-base font-extrabold text-indigo-700 dark:text-indigo-300 mt-0.5">
                   {progressAnalytics.topABCount}{' '}
-                  <span className="text-xs font-medium text-slate-400">នាក់</span>
+                  <span className="text-[11px] font-medium text-slate-400">នាក់</span>
                 </p>
               </div>
-              <div className="px-3.5 py-2.5">
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <div className="px-2.5 py-2 min-w-0">
+                <p className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 truncate">
                   សិស្សមានពិន្ទុ
                 </p>
-                <p className="font-mono-num text-lg font-extrabold text-slate-800 dark:text-slate-100 mt-0.5">
+                <p className="font-mono-num text-base font-extrabold text-slate-800 dark:text-slate-100 mt-0.5">
                   {progressAnalytics.gradedCount}
-                  <span className="text-xs font-medium text-slate-400">
+                  <span className="text-[11px] font-medium text-slate-400">
                     /{students.length}
                   </span>
                 </p>
@@ -1608,7 +1632,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             </div>
 
             {/* Active Hover / Selection Readout */}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 min-h-[24px] text-xs">
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 min-h-[20px] text-[11px]">
               <span className="font-semibold text-slate-700 dark:text-slate-200">
                 {activeProgDatum
                   ? activeProgDatum.fullLabel
@@ -1626,11 +1650,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             </div>
 
             {/* Progress Visualization Canvas */}
-            <div className="mt-2 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 p-3 sm:p-4">
+            <div className="mt-1.5 flex-1 flex flex-col justify-center rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 p-2.5 sm:p-3">
               {chartPrefs.progressChartType === 'bar' && (
                 <svg
                   viewBox={`0 0 ${progressChartGeom.width} ${progressChartGeom.height}`}
-                  className="w-full h-52 sm:h-60 overflow-visible"
+                  className="w-full h-44 sm:h-48 overflow-visible"
                   role="img"
                   aria-label="ក្រាបសសរវឌ្ឍនភាពការសិក្សាសិស្ស"
                 >
@@ -1727,7 +1751,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 chartPrefs.progressChartType === 'area') && (
                 <svg
                   viewBox={`0 0 ${progressChartGeom.width} ${progressChartGeom.height}`}
-                  className="w-full h-52 sm:h-60 overflow-visible"
+                  className="w-full h-44 sm:h-48 overflow-visible"
                   role="img"
                   aria-label="ក្រាបបន្ទាត់ឬផ្ទៃវឌ្ឍនភាពការសិក្សាសិស្ស"
                 >
@@ -1866,8 +1890,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               )}
 
               {chartPrefs.progressChartType === 'donut' && (
-                <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-6 py-2">
-                  <div className="relative w-44 h-44 shrink-0 flex items-center justify-center">
+                <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center justify-center sm:justify-between gap-4 py-1">
+                  <div className="relative w-36 h-36 shrink-0 flex items-center justify-center">
                     <svg
                       viewBox="0 0 150 150"
                       className="w-full h-full -rotate-90"
@@ -1927,7 +1951,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     </div>
                   </div>
 
-                  <div className="w-full sm:flex-1 grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-1.5">
+                  <div className="w-full sm:flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-x-3 gap-y-1">
                     {progressDonutSegments.segments.map((seg) => {
                       const isFocused = hoveredProgIdx === seg.idx;
                       return (
@@ -1965,7 +1989,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             </div>
           </>
         ) : (
-          <div className="mt-4 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 px-4 py-8 text-center">
+          <div className="mt-3 flex-1 flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 px-4 py-6 text-center">
             <div className="w-11 h-11 rounded-xl bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300 flex items-center justify-center mx-auto">
               <GraduationCap className="w-6 h-6" />
             </div>
@@ -1993,6 +2017,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           </div>
         )}
       </section>
+      </div>
     </div>
   );
 };

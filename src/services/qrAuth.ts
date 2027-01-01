@@ -481,6 +481,7 @@ export async function downloadAccountQrCardPng(params: {
   email?: string | null;
   gender?: string | null;
   className?: string | null;
+  schoolName?: string | null;
 }): Promise<void> {
   const width = 640;
   const height = 780;
@@ -490,6 +491,21 @@ export async function downloadAccountQrCardPng(params: {
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     throw new Error('មិនអាចបង្កើតរូបភាព QR Code បានទេ។');
+  }
+
+  // Ensure Khmer Muol web font is loaded before painting onto canvas
+  if (typeof document !== 'undefined' && document.fonts?.load) {
+    try {
+      await Promise.race([
+        Promise.allSettled([
+          document.fonts.load('400 21px "Khmer OS Muol Light"'),
+          document.fonts.load('400 21px "Moul"'),
+        ]),
+        new Promise((resolve) => setTimeout(resolve, 1200)),
+      ]);
+    } catch {
+      // Proceed with fallback fonts if Font Loading API fails
+    }
   }
 
   // Crisp light card surface
@@ -515,9 +531,9 @@ export async function downloadAccountQrCardPng(params: {
 
   // App logo placed on the top-left corner of the blue header band
   const logo = await loadAppLogoImage();
+  const logoSize = 78;
+  const logoX = 28 + 22;
   if (logo) {
-    const logoSize = 78;
-    const logoX = 28 + 22;
     const logoCenterX = logoX + logoSize / 2;
     const logoCenterY = headerTop + headerHeight / 2;
 
@@ -543,16 +559,38 @@ export async function downloadAccountQrCardPng(params: {
     ctx.restore();
   }
 
-  // Centered title and subtitle inside the blue header band
+  // Centered app title and school name (Khmer OS Muol Light) inside the blue header band
+  const cleanSchoolName = (params.schoolName || '').trim();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ffffff';
   ctx.font = '700 30px "Noto Sans Khmer", "Battambang", sans-serif';
-  ctx.fillText('School Digital', width / 2, 79);
 
-  ctx.fillStyle = '#dbeafe';
-  ctx.font = '500 17px "Noto Sans Khmer", "Battambang", sans-serif';
-  ctx.fillText('QR Code សម្រាប់ចូលគណនីរហ័ស', width / 2, 118);
+  if (cleanSchoolName) {
+    ctx.fillText('School Digital', width / 2, 74);
+
+    // Keep centered school name clear of the left logo badge
+    const maxSchoolWidth = logo
+      ? (width / 2 - (logoX + logoSize + 18)) * 2
+      : width - 104;
+    let schoolFontSize = 21;
+    const schoolFontFamily =
+      '"Khmer OS Muol Light", "Moul", "Hanuman", serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `400 ${schoolFontSize}px ${schoolFontFamily}`;
+    while (
+      schoolFontSize > 13 &&
+      ctx.measureText(cleanSchoolName).width > maxSchoolWidth
+    ) {
+      schoolFontSize -= 1;
+      ctx.font = `400 ${schoolFontSize}px ${schoolFontFamily}`;
+    }
+    ctx.fillText(cleanSchoolName, width / 2, 120, maxSchoolWidth);
+  } else {
+    ctx.textBaseline = 'middle';
+    ctx.fillText('School Digital', width / 2, headerTop + headerHeight / 2);
+    ctx.textBaseline = 'alphabetic';
+  }
 
   // Teacher label with honorific and class name
   const teacherLabel = formatQrTeacherLabel({

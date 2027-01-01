@@ -957,6 +957,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               onOpenSchoolInfo={onOpenSchoolInfo}
               onOpenAccountInfo={onOpenAccountSheets}
               onSignOut={onSignOut}
+              workspaceMode="admin"
             />
           </div>
         </div>

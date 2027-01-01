@@ -250,6 +250,10 @@ export const AccountSheetsModal: React.FC<AccountSheetsModalProps> = ({
                   }
                   gender={userProfile?.gender}
                   teachingClassName={settings.className}
+                  schoolName={
+                    userProfile?.schoolName?.trim() ||
+                    settings.schoolName?.trim()
+                  }
                 />
               )}
 
@@ -434,6 +438,10 @@ export const AccountSheetsModal: React.FC<AccountSheetsModalProps> = ({
                   }
                   gender={userProfile?.gender}
                   teachingClassName={settings.className}
+                  schoolName={
+                    userProfile?.schoolName?.trim() ||
+                    settings.schoolName?.trim()
+                  }
                 />
               )}
 

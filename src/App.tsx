@@ -4143,6 +4143,7 @@ export default function App() {
                 onSignOut={handleSignOut}
                 onRefreshVerification={handleRefreshVerification}
                 onResendVerification={handleResendVerification}
+                workspaceMode={workspaceMode}
               />
             </div>
           </div>
