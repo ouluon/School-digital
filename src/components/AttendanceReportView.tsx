@@ -388,7 +388,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
     onResetPrincipalStampConfig,
     initialMonth,
   } = useReportApprovalContext();
-  const activePrincipalCfg = isPrincipalReviewMode ? principalStampConfig : undefined;
+  const activePrincipalCfg = principalStampConfig;
   const showPrincipalStampEditor = Boolean(
     isPrincipalReviewMode &&
       isPrincipalStampEditorOpen &&

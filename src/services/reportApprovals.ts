@@ -13,6 +13,10 @@ import {
   where,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
+import {
+  PrincipalSignatureStampConfig,
+  normalizePrincipalSignatureStampConfig,
+} from '../components/SignatureStampPositionControls';
 
 export type ReportApprovalType =
   | 'ranking'
@@ -595,5 +599,107 @@ export function subscribeTeacherReportApprovals(
   );
 }
 
+const PRINCIPAL_STAMP_CONFIG_DOC_ID = 'principalStamp';
 
+export function subscribeSchoolPrincipalStampConfig(
+  schoolId: string,
+  onChange: (config: PrincipalSignatureStampConfig | null) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  if (!isValidId(schoolId)) {
+    return () => {};
+  }
+  const docRef = doc(
+    db,
+    'schools',
+    schoolId,
+    'schoolConfigs',
+    PRINCIPAL_STAMP_CONFIG_DOC_ID
+  );
+  return onSnapshot(
+    docRef,
+    (snap) => {
+      if (!snap.exists()) {
+        onChange(null);
+        return;
+      }
+      onChange(
+        normalizePrincipalSignatureStampConfig(
+          snap.data() as Partial<PrincipalSignatureStampConfig>
+        )
+      );
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
+}
 
+export async function saveSchoolPrincipalStampConfig(params: {
+  schoolId: string;
+  updatedByUid: string;
+  config: PrincipalSignatureStampConfig;
+}): Promise<void> {
+  if (!isValidId(params.schoolId) || !isValidId(params.updatedByUid)) {
+    return;
+  }
+  const normalized = normalizePrincipalSignatureStampConfig(params.config);
+  const docPath = `schools/${params.schoolId}/schoolConfigs/${PRINCIPAL_STAMP_CONFIG_DOC_ID}`;
+  const docRef = doc(
+    db,
+    'schools',
+    params.schoolId,
+    'schoolConfigs',
+    PRINCIPAL_STAMP_CONFIG_DOC_ID
+  );
+
+  let exists = false;
+  try {
+    const snap = await getDoc(docRef);
+    exists = snap.exists();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, docPath);
+  }
+
+  if (exists) {
+    try {
+      await updateDoc(docRef, {
+        stampScale: normalized.stampScale,
+        stampOffsetX: normalized.stampOffsetX,
+        stampOffsetY: normalized.stampOffsetY,
+        principalSigScale: normalized.principalSigScale,
+        principalSigOffsetX: normalized.principalSigOffsetX,
+        principalSigOffsetY: normalized.principalSigOffsetY,
+        directorNameScale: normalized.directorNameScale,
+        directorNameGapPx: normalized.directorNameGapPx,
+        directorNameOffsetX: normalized.directorNameOffsetX,
+        updatedByUid: params.updatedByUid,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, docPath);
+    }
+    return;
+  }
+
+  try {
+    await setDoc(docRef, {
+      schoolId: params.schoolId,
+      configId: PRINCIPAL_STAMP_CONFIG_DOC_ID,
+      stampScale: normalized.stampScale,
+      stampOffsetX: normalized.stampOffsetX,
+      stampOffsetY: normalized.stampOffsetY,
+      principalSigScale: normalized.principalSigScale,
+      principalSigOffsetX: normalized.principalSigOffsetX,
+      principalSigOffsetY: normalized.principalSigOffsetY,
+      directorNameScale: normalized.directorNameScale,
+      directorNameGapPx: normalized.directorNameGapPx,
+      directorNameOffsetX: normalized.directorNameOffsetX,
+      updatedByUid: params.updatedByUid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, docPath);
+  }
+}

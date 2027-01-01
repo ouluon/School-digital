@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   BarChart3,
@@ -28,7 +28,9 @@ import {
   ReportApprovalType,
   buildReportApprovalId,
   getReportTypeMeta,
+  saveSchoolPrincipalStampConfig,
   signReportAsPrincipal,
+  subscribeSchoolPrincipalStampConfig,
   unsignReportAsPrincipal,
 } from '../services/reportApprovals';
 import { StudentPhotosMap } from '../services/studentPhotos';
@@ -318,6 +320,57 @@ export const PrincipalReportApprovalView: React.FC<
     useState<PrincipalSignatureStampConfig>(() =>
       loadPrincipalSignatureStampConfig(user.uid)
     );
+  const stampSaveTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!school.id) return;
+    const unsub = subscribeSchoolPrincipalStampConfig(
+      school.id,
+      (remoteCfg) => {
+        if (!remoteCfg || stampSaveTimerRef.current !== null) return;
+        setPrincipalStampConfig(remoteCfg);
+        savePrincipalSignatureStampConfig(user.uid, remoteCfg);
+      },
+      () => {
+        // Keep local cache on transient read errors
+      }
+    );
+    return () => {
+      unsub();
+      if (stampSaveTimerRef.current !== null) {
+        window.clearTimeout(stampSaveTimerRef.current);
+        stampSaveTimerRef.current = null;
+      }
+    };
+  }, [school.id, user.uid]);
+
+  const scheduleSaveSchoolStampConfig = (
+    next: PrincipalSignatureStampConfig,
+    immediate = false
+  ) => {
+    if (!school.id || !user.uid) return;
+    if (stampSaveTimerRef.current !== null) {
+      window.clearTimeout(stampSaveTimerRef.current);
+      stampSaveTimerRef.current = null;
+    }
+    const persist = () => {
+      void saveSchoolPrincipalStampConfig({
+        schoolId: school.id,
+        updatedByUid: user.uid,
+        config: next,
+      }).catch(() => {
+        // Keep local preview smooth if temporarily offline
+      });
+    };
+    if (immediate) {
+      persist();
+    } else {
+      stampSaveTimerRef.current = window.setTimeout(() => {
+        stampSaveTimerRef.current = null;
+        persist();
+      }, 450);
+    }
+  };
 
   const updatePrincipalStampConfig = <
     K extends keyof PrincipalSignatureStampConfig,
@@ -328,6 +381,7 @@ export const PrincipalReportApprovalView: React.FC<
     setPrincipalStampConfig((prev) => {
       const next = { ...prev, [key]: value };
       savePrincipalSignatureStampConfig(user.uid, next);
+      scheduleSaveSchoolStampConfig(next, false);
       return next;
     });
   };
@@ -336,6 +390,7 @@ export const PrincipalReportApprovalView: React.FC<
     const next = { ...DEFAULT_PRINCIPAL_SIGNATURE_STAMP_CONFIG };
     setPrincipalStampConfig(next);
     savePrincipalSignatureStampConfig(user.uid, next);
+    scheduleSaveSchoolStampConfig(next, true);
   };
 
   const academicYears = useMemo(

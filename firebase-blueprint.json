@@ -1152,6 +1152,101 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SchoolStampConfig": {
+      "title": "SchoolStampConfig",
+      "description": "School-wide Principal stamp, signature, and director name layout settings configured by the Principal and applied in real time to both Principal and Homeroom Teacher report previews and PDFs.",
+      "type": "object",
+      "properties": {
+        "schoolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "configId": {
+          "type": "string",
+          "enum": ["principalStamp"],
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "stampScale": {
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 180
+        },
+        "stampOffsetX": {
+          "type": "integer",
+          "minimum": -140,
+          "maximum": 140
+        },
+        "stampOffsetY": {
+          "type": "integer",
+          "minimum": -120,
+          "maximum": 120
+        },
+        "principalSigScale": {
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 180
+        },
+        "principalSigOffsetX": {
+          "type": "integer",
+          "minimum": -140,
+          "maximum": 140
+        },
+        "principalSigOffsetY": {
+          "type": "integer",
+          "minimum": -120,
+          "maximum": 120
+        },
+        "directorNameScale": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 180
+        },
+        "directorNameGapPx": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 120
+        },
+        "directorNameOffsetX": {
+          "type": "integer",
+          "minimum": -100,
+          "maximum": 100
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "schoolId",
+        "configId",
+        "stampScale",
+        "stampOffsetX",
+        "stampOffsetY",
+        "principalSigScale",
+        "principalSigOffsetX",
+        "principalSigOffsetY",
+        "directorNameScale",
+        "directorNameGapPx",
+        "directorNameOffsetX",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1206,6 +1301,10 @@
     "/schools/{schoolId}/reportApprovals/{approvalId}": {
       "schema": { "$ref": "#/entities/ReportApproval" },
       "description": "Teacher signatures and Principal approval signatures/stamps for school reports."
+    },
+    "/schools/{schoolId}/schoolConfigs/{configId}": {
+      "schema": { "$ref": "#/entities/SchoolStampConfig" },
+      "description": "School-wide Principal stamp, signature, and director name layout settings synced to all teachers in the school."
     },
     "/schoolCodes/{code}": {
       "schema": { "$ref": "#/entities/SchoolCodeLookup" },

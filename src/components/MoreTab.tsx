@@ -759,7 +759,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     initialPeriodType,
     initialMonth,
   } = useReportApprovalContext();
-  const activePrincipalCfg = isPrincipalReviewMode ? principalStampConfig : undefined;
+  const activePrincipalCfg = principalStampConfig;
   const showPrincipalStampEditor = Boolean(
     isPrincipalReviewMode &&
       isPrincipalStampEditorOpen &&

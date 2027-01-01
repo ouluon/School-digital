@@ -970,6 +970,80 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidSchoolStampConfig(data, schoolId, configId) {
+      return data.keys().hasAll([
+          'schoolId',
+          'configId',
+          'stampScale',
+          'stampOffsetX',
+          'stampOffsetY',
+          'principalSigScale',
+          'principalSigOffsetX',
+          'principalSigOffsetY',
+          'directorNameScale',
+          'directorNameGapPx',
+          'directorNameOffsetX',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'schoolId',
+          'configId',
+          'stampScale',
+          'stampOffsetX',
+          'stampOffsetY',
+          'principalSigScale',
+          'principalSigOffsetX',
+          'principalSigOffsetY',
+          'directorNameScale',
+          'directorNameGapPx',
+          'directorNameOffsetX',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.schoolId is string &&
+        isValidId(data.schoolId) &&
+        data.schoolId == schoolId &&
+        data.configId is string &&
+        isValidId(data.configId) &&
+        data.configId == configId &&
+        data.configId == 'principalStamp' &&
+        data.stampScale is int &&
+        data.stampScale >= 50 &&
+        data.stampScale <= 180 &&
+        data.stampOffsetX is int &&
+        data.stampOffsetX >= -140 &&
+        data.stampOffsetX <= 140 &&
+        data.stampOffsetY is int &&
+        data.stampOffsetY >= -120 &&
+        data.stampOffsetY <= 120 &&
+        data.principalSigScale is int &&
+        data.principalSigScale >= 50 &&
+        data.principalSigScale <= 180 &&
+        data.principalSigOffsetX is int &&
+        data.principalSigOffsetX >= -140 &&
+        data.principalSigOffsetX <= 140 &&
+        data.principalSigOffsetY is int &&
+        data.principalSigOffsetY >= -120 &&
+        data.principalSigOffsetY <= 120 &&
+        data.directorNameScale is int &&
+        data.directorNameScale >= 60 &&
+        data.directorNameScale <= 180 &&
+        data.directorNameGapPx is int &&
+        data.directorNameGapPx >= 8 &&
+        data.directorNameGapPx <= 120 &&
+        data.directorNameOffsetX is int &&
+        data.directorNameOffsetX >= -100 &&
+        data.directorNameOffsetX <= 100 &&
+        data.updatedByUid is string &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function hasValidPendingInviteForSelf(data) {
       return ('inviteId' in data) &&
         data.inviteId is string &&
@@ -1611,6 +1685,52 @@ service cloud.firestore {
           isValidId(approvalId) &&
           isPrincipalOfSchool(schoolId) &&
           existing().schoolId == schoolId;
+      }
+
+      // School-Wide Principal Stamp / Signature / Name Layout Settings
+      match /schoolConfigs/{configId} {
+        allow get: if isValidId(schoolId) &&
+          isValidId(configId) &&
+          configId == 'principalStamp' &&
+          (isPrincipalOfSchool(schoolId) || isMemberOfSchool(schoolId)) &&
+          (resource == null || existing().schoolId == schoolId);
+
+        allow list: if false;
+
+        allow create: if isValidId(schoolId) &&
+          isValidId(configId) &&
+          configId == 'principalStamp' &&
+          isPrincipalOfSchool(schoolId) &&
+          isValidSchoolStampConfig(incoming(), schoolId, configId) &&
+          incoming().updatedByUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidId(schoolId) &&
+          isValidId(configId) &&
+          configId == 'principalStamp' &&
+          isPrincipalOfSchool(schoolId) &&
+          isValidSchoolStampConfig(incoming(), schoolId, configId) &&
+          incoming().schoolId == existing().schoolId &&
+          incoming().configId == existing().configId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedByUid == request.auth.uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'stampScale',
+            'stampOffsetX',
+            'stampOffsetY',
+            'principalSigScale',
+            'principalSigOffsetX',
+            'principalSigOffsetY',
+            'directorNameScale',
+            'directorNameGapPx',
+            'directorNameOffsetX',
+            'updatedByUid',
+            'updatedAt'
+          ]);
+
+        allow delete: if false;
       }
     }
 

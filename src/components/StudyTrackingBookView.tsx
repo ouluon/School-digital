@@ -512,7 +512,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
     initialPeriodType,
     initialMonth,
   } = useReportApprovalContext();
-  const activePrincipalCfg = isPrincipalReviewMode ? principalStampConfig : undefined;
+  const activePrincipalCfg = principalStampConfig;
   const showPrincipalStampEditor = Boolean(
     isPrincipalReviewMode &&
       isPrincipalStampEditorOpen &&
