@@ -749,9 +749,11 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     getApproval,
     syncTeacherSignature,
     isPrincipalReviewMode,
+    principalStampConfig,
     initialPeriodType,
     initialMonth,
   } = useReportApprovalContext();
+  const activePrincipalCfg = isPrincipalReviewMode ? principalStampConfig : undefined;
   const defaultMonthlyPeriod = getMonthlyScoresMonthYear(settings);
   const [periodType, setPeriodType] = useState<ReportPeriodType>(
     initialPeriodType || 'monthly'
@@ -1344,7 +1346,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             )}</div>
             ${buildPrincipalApprovalPdfGapHtml(
               rankingApproval,
-              docConfig.directorNameGapPx,
+              activePrincipalCfg?.directorNameGapPx ?? docConfig.directorNameGapPx,
               {
                 stampSizePx: calcPrincipalStampSizePx({
                   orientation: 'portrait',
@@ -1353,18 +1355,18 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                   marginRightMm: docConfig.marginRightMm,
                 }),
                 stampOffsetTopPx: Math.round(rankingSignHeaderFontPx * 3.8 + 8),
-                stampScale: docConfig.stampScale,
-                stampOffsetX: docConfig.stampOffsetX,
-                stampOffsetY: docConfig.stampOffsetY,
-                principalSigScale: docConfig.principalSigScale,
-                principalSigOffsetX: docConfig.principalSigOffsetX,
-                principalSigOffsetY: docConfig.principalSigOffsetY,
+                stampScale: activePrincipalCfg?.stampScale ?? docConfig.stampScale,
+                stampOffsetX: activePrincipalCfg?.stampOffsetX ?? docConfig.stampOffsetX,
+                stampOffsetY: activePrincipalCfg?.stampOffsetY ?? docConfig.stampOffsetY,
+                principalSigScale: activePrincipalCfg?.principalSigScale ?? docConfig.principalSigScale,
+                principalSigOffsetX: activePrincipalCfg?.principalSigOffsetX ?? docConfig.principalSigOffsetX,
+                principalSigOffsetY: activePrincipalCfg?.principalSigOffsetY ?? docConfig.principalSigOffsetY,
                 padTopPx: 8,
               }
             )}
             ${
               resolvedDirectorName
-                ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:${Math.round(rankingSummaryFontPx * docConfig.directorNameScale) / 100}px;line-height:1.85;left:${docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
+                ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:${Math.round(rankingSummaryFontPx * (activePrincipalCfg?.directorNameScale ?? docConfig.directorNameScale)) / 100}px;line-height:1.85;left:${activePrincipalCfg?.directorNameOffsetX ?? docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
                     resolvedDirectorName
                   )}</div>`
                 : ''
@@ -1640,7 +1642,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             )}</div>
             ${buildPrincipalApprovalPdfGapHtml(
               honorApproval,
-              honorDocConfig.directorNameGapPx,
+              activePrincipalCfg?.directorNameGapPx ?? honorDocConfig.directorNameGapPx,
               {
                 stampSizePx: calcPrincipalStampSizePx({
                   orientation: 'portrait',
@@ -1649,18 +1651,18 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                   marginRightMm: honorDocConfig.marginRightMm,
                 }),
                 stampOffsetTopPx: Math.round(footerFs * 3.8 + 8),
-                stampScale: honorDocConfig.stampScale,
-                stampOffsetX: honorDocConfig.stampOffsetX,
-                stampOffsetY: honorDocConfig.stampOffsetY,
-                principalSigScale: honorDocConfig.principalSigScale,
-                principalSigOffsetX: honorDocConfig.principalSigOffsetX,
-                principalSigOffsetY: honorDocConfig.principalSigOffsetY,
+                stampScale: activePrincipalCfg?.stampScale ?? honorDocConfig.stampScale,
+                stampOffsetX: activePrincipalCfg?.stampOffsetX ?? honorDocConfig.stampOffsetX,
+                stampOffsetY: activePrincipalCfg?.stampOffsetY ?? honorDocConfig.stampOffsetY,
+                principalSigScale: activePrincipalCfg?.principalSigScale ?? honorDocConfig.principalSigScale,
+                principalSigOffsetX: activePrincipalCfg?.principalSigOffsetX ?? honorDocConfig.principalSigOffsetX,
+                principalSigOffsetY: activePrincipalCfg?.principalSigOffsetY ?? honorDocConfig.principalSigOffsetY,
                 padTopPx: 8,
               }
             )}
             ${
               resolvedHonorDirectorName
-                ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:${Math.round((footerFs + 1) * honorDocConfig.directorNameScale) / 100}px;line-height:1.85;left:${honorDocConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
+                ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:${Math.round((footerFs + 1) * (activePrincipalCfg?.directorNameScale ?? honorDocConfig.directorNameScale)) / 100}px;line-height:1.85;left:${activePrincipalCfg?.directorNameOffsetX ?? honorDocConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(
                     resolvedHonorDirectorName
                   )}</div>`
                 : ''
@@ -3380,9 +3382,9 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               <div
                 style={{
                   fontFamily: "'Khmer OS Muol Light','Moul','Hanuman',serif",
-                  fontSize: `${Math.round(rankingSummaryFontPx * docConfig.directorNameScale) / 100}px`,
+                  fontSize: `${Math.round(rankingSummaryFontPx * (activePrincipalCfg?.directorNameScale ?? docConfig.directorNameScale)) / 100}px`,
                   position: 'relative',
-                  left: `${docConfig.directorNameOffsetX}px`,
+                  left: `${activePrincipalCfg?.directorNameOffsetX ?? docConfig.directorNameOffsetX}px`,
                   color: '#dc2626',
                 }}
                 className="relative z-[2] font-normal leading-[1.85] pb-2"
@@ -3952,9 +3954,9 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               <div
                 style={{
                   fontFamily: "'Khmer OS Muol Light','Moul','Hanuman',serif",
-                  fontSize: `${Math.round((honorDocConfig.footerFontSize + 1) * honorDocConfig.directorNameScale) / 100}px`,
+                  fontSize: `${Math.round((honorDocConfig.footerFontSize + 1) * (activePrincipalCfg?.directorNameScale ?? honorDocConfig.directorNameScale)) / 100}px`,
                   position: 'relative',
-                  left: `${honorDocConfig.directorNameOffsetX}px`,
+                  left: `${activePrincipalCfg?.directorNameOffsetX ?? honorDocConfig.directorNameOffsetX}px`,
                   color: '#dc2626',
                 }}
                 className="relative z-[2] font-normal"

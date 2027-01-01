@@ -10,6 +10,7 @@ import {
   FileText,
   Loader2,
   PenLine,
+  SlidersHorizontal,
   Stamp,
   Trash2,
 } from 'lucide-react';
@@ -52,6 +53,13 @@ import { toKhmerDigits } from '../utils/khmerCalendar';
 import { AttendanceReportView } from './AttendanceReportView';
 import { MoreTab } from './MoreTab';
 import { ScoreSheetReportView } from './ScoreSheetReportView';
+import {
+  DEFAULT_PRINCIPAL_SIGNATURE_STAMP_CONFIG,
+  PrincipalSignatureStampConfig,
+  SignatureStampPositionControls,
+  loadPrincipalSignatureStampConfig,
+  savePrincipalSignatureStampConfig,
+} from './SignatureStampPositionControls';
 import { StudyTrackingBookView } from './StudyTrackingBookView';
 
 interface PrincipalReportApprovalViewProps {
@@ -307,6 +315,30 @@ export const PrincipalReportApprovalView: React.FC<
   const [includeStamp, setIncludeStamp] = useState(true);
   const [isSigning, setIsSigning] = useState(false);
   const [isUnsigning, setIsUnsigning] = useState(false);
+  const [isStampEditorOpen, setIsStampEditorOpen] = useState(false);
+  const [principalStampConfig, setPrincipalStampConfig] =
+    useState<PrincipalSignatureStampConfig>(() =>
+      loadPrincipalSignatureStampConfig(user.uid)
+    );
+
+  const updatePrincipalStampConfig = <
+    K extends keyof PrincipalSignatureStampConfig,
+  >(
+    key: K,
+    value: PrincipalSignatureStampConfig[K]
+  ) => {
+    setPrincipalStampConfig((prev) => {
+      const next = { ...prev, [key]: value };
+      savePrincipalSignatureStampConfig(user.uid, next);
+      return next;
+    });
+  };
+
+  const resetPrincipalStampConfig = () => {
+    const next = { ...DEFAULT_PRINCIPAL_SIGNATURE_STAMP_CONFIG };
+    setPrincipalStampConfig(next);
+    savePrincipalSignatureStampConfig(user.uid, next);
+  };
 
   const academicYears = useMemo(
     () => getAcademicYearOptionsFromData(classes),
@@ -633,6 +665,20 @@ export const PrincipalReportApprovalView: React.FC<
               </label>
             )}
 
+            <button
+              type="button"
+              onClick={() => setIsStampEditorOpen((v) => !v)}
+              aria-expanded={isStampEditorOpen}
+              className={`h-9 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                isStampEditorOpen
+                  ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300'
+                  : 'bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>កែប្រែ</span>
+            </button>
+
             {principalSigned ? (
               <button
                 type="button"
@@ -672,6 +718,55 @@ export const PrincipalReportApprovalView: React.FC<
           </div>
         </div>
 
+        {/* Principal-only Stamp & Signature Position Editor */}
+        {isStampEditorOpen && (
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3.5 shadow-xs max-w-md">
+            <SignatureStampPositionControls
+              values={{
+                stampScale: principalStampConfig.stampScale,
+                stampOffsetX: principalStampConfig.stampOffsetX,
+                stampOffsetY: principalStampConfig.stampOffsetY,
+                principalSigScale: principalStampConfig.principalSigScale,
+                principalSigOffsetX: principalStampConfig.principalSigOffsetX,
+                principalSigOffsetY: principalStampConfig.principalSigOffsetY,
+                teacherSigScale: 100,
+                teacherSigOffsetX: 0,
+                teacherSigOffsetY: 0,
+                directorNameScale: principalStampConfig.directorNameScale,
+              }}
+              defaultValues={DEFAULT_PRINCIPAL_SIGNATURE_STAMP_CONFIG}
+              showDirectorControls
+              showTeacherControls={false}
+              onChange={(key, value) => {
+                if (
+                  key === 'stampScale' ||
+                  key === 'stampOffsetX' ||
+                  key === 'stampOffsetY' ||
+                  key === 'principalSigScale' ||
+                  key === 'principalSigOffsetX' ||
+                  key === 'principalSigOffsetY' ||
+                  key === 'directorNameScale'
+                ) {
+                  updatePrincipalStampConfig(key, value);
+                }
+              }}
+              onReset={resetPrincipalStampConfig}
+              nameControls={{
+                directorNameGapPx: principalStampConfig.directorNameGapPx,
+                directorNameOffsetX: principalStampConfig.directorNameOffsetX,
+                defaultDirectorGapPx:
+                  DEFAULT_PRINCIPAL_SIGNATURE_STAMP_CONFIG.directorNameGapPx,
+                defaultDirectorOffsetX:
+                  DEFAULT_PRINCIPAL_SIGNATURE_STAMP_CONFIG.directorNameOffsetX,
+                onChangeDirectorGap: (v) =>
+                  updatePrincipalStampConfig('directorNameGapPx', v),
+                onChangeDirectorOffsetX: (v) =>
+                  updatePrincipalStampConfig('directorNameOffsetX', v),
+              }}
+            />
+          </div>
+        )}
+
         {/* Exact Teacher Report Component wrapped in Principal Review Mode */}
         <ReportApprovalProvider
           mode="principal"
@@ -682,6 +777,7 @@ export const PrincipalReportApprovalView: React.FC<
           fallbackClassName={selectedClassRecord.name}
           overrideApprovals={reportApprovals}
           isPrincipalSigning={isSigning || isUnsigning}
+          principalStampConfig={principalStampConfig}
           initialPeriodType={
             selectedReportType === 'attendance_annual' ? 'annual' : 'monthly'
           }

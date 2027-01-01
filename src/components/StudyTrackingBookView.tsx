@@ -502,9 +502,11 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
     getApproval,
     syncTeacherSignature,
     isPrincipalReviewMode,
+    principalStampConfig,
     initialPeriodType,
     initialMonth,
   } = useReportApprovalContext();
+  const activePrincipalCfg = isPrincipalReviewMode ? principalStampConfig : undefined;
   const initialPeriod = getMonthlyScoresMonthYear(settings);
 
   const [periodType, setPeriodType] = useState<BookletPeriodType>(
@@ -981,7 +983,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
           <div style="position:relative;z-index:2;${moulStyle}font-size:11px;line-height:1.65;">${escapeHtml(resolvedDirectorTitle)}</div>
           ${buildPrincipalApprovalPdfGapHtml(
             trackingBookApproval,
-            Math.max(10, docConfig.directorNameGapPx - 15),
+            Math.max(10, (activePrincipalCfg?.directorNameGapPx ?? docConfig.directorNameGapPx) - 15),
             {
               stampSizePx: calcPrincipalStampSizePx({
                 orientation: 'landscape',
@@ -990,12 +992,12 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                 marginRightMm: docConfig.marginRightMm,
               }),
               stampOffsetTopPx: 40,
-              stampScale: docConfig.stampScale,
-              stampOffsetX: docConfig.stampOffsetX,
-              stampOffsetY: docConfig.stampOffsetY,
-              principalSigScale: docConfig.principalSigScale,
-              principalSigOffsetX: docConfig.principalSigOffsetX,
-              principalSigOffsetY: docConfig.principalSigOffsetY,
+              stampScale: activePrincipalCfg?.stampScale ?? docConfig.stampScale,
+              stampOffsetX: activePrincipalCfg?.stampOffsetX ?? docConfig.stampOffsetX,
+              stampOffsetY: activePrincipalCfg?.stampOffsetY ?? docConfig.stampOffsetY,
+              principalSigScale: activePrincipalCfg?.principalSigScale ?? docConfig.principalSigScale,
+              principalSigOffsetX: activePrincipalCfg?.principalSigOffsetX ?? docConfig.principalSigOffsetX,
+              principalSigOffsetY: activePrincipalCfg?.principalSigOffsetY ?? docConfig.principalSigOffsetY,
               maxSigHeightPx: 58,
               maxSigWidthPx: 145,
               padTopPx: 0,
@@ -1004,7 +1006,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
           )}
           ${
             resolvedDirectorName
-              ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:${Math.round(13.5 * docConfig.directorNameScale) / 100}px;line-height:1.65;transform:translateX(${docConfig.directorNameOffsetX}px);">${escapeHtml(resolvedDirectorName)}</div>`
+              ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:${Math.round(13.5 * (activePrincipalCfg?.directorNameScale ?? docConfig.directorNameScale)) / 100}px;line-height:1.65;transform:translateX(${activePrincipalCfg?.directorNameOffsetX ?? docConfig.directorNameOffsetX}px);">${escapeHtml(resolvedDirectorName)}</div>`
               : ''
           }
         </div>`
@@ -1708,9 +1710,9 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                       <div
                         style={{
                           fontFamily: "'Khmer OS Muol Light','Moul','Hanuman',serif",
-                          fontSize: `${Math.round(13.5 * docConfig.directorNameScale) / 100}px`,
+                          fontSize: `${Math.round(13.5 * (activePrincipalCfg?.directorNameScale ?? docConfig.directorNameScale)) / 100}px`,
                           color: '#dc2626',
-                          transform: `translateX(${docConfig.directorNameOffsetX}px)`,
+                          transform: `translateX(${activePrincipalCfg?.directorNameOffsetX ?? docConfig.directorNameOffsetX}px)`,
                         }}
                         className="relative z-[2] leading-[1.65] font-normal"
                       >

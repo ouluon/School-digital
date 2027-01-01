@@ -448,9 +448,11 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
     getApproval,
     syncTeacherSignature,
     isPrincipalReviewMode,
+    principalStampConfig,
     initialPeriodType,
     initialMonth,
   } = useReportApprovalContext();
+  const activePrincipalCfg = isPrincipalReviewMode ? principalStampConfig : undefined;
   const defaultMonthly = getMonthlyScoresMonthYear(settings);
   const [periodType, setPeriodType] = useState<ScoreSheetPeriodType>(
     initialPeriodType === 'semester1' || initialPeriodType === 'semester2'
@@ -1116,7 +1118,7 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
           <div style="position:relative;z-index:2;font-family:'Moul','Khmer OS Muol Light','Hanuman',serif;font-weight:400;font-size:${Math.max(10, docConfig.footerFontSize - 0.5)}px;line-height:1.65;margin-top:3px;">${escapeHtml(resolvedDirectorTitle)}</div>
           ${buildPrincipalApprovalPdfGapHtml(
             scoreSheetApproval,
-            docConfig.directorNameGapPx,
+            activePrincipalCfg?.directorNameGapPx ?? docConfig.directorNameGapPx,
             {
               stampSizePx: calcPrincipalStampSizePx({
                 orientation: 'landscape',
@@ -1125,18 +1127,18 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
                 marginRightMm: docConfig.marginRightMm,
               }),
               stampOffsetTopPx: Math.round(Math.max(10, docConfig.footerFontSize - 0.5) * 3.8 + 6),
-              stampScale: docConfig.stampScale,
-              stampOffsetX: docConfig.stampOffsetX,
-              stampOffsetY: docConfig.stampOffsetY,
-              principalSigScale: docConfig.principalSigScale,
-              principalSigOffsetX: docConfig.principalSigOffsetX,
-              principalSigOffsetY: docConfig.principalSigOffsetY,
+              stampScale: activePrincipalCfg?.stampScale ?? docConfig.stampScale,
+              stampOffsetX: activePrincipalCfg?.stampOffsetX ?? docConfig.stampOffsetX,
+              stampOffsetY: activePrincipalCfg?.stampOffsetY ?? docConfig.stampOffsetY,
+              principalSigScale: activePrincipalCfg?.principalSigScale ?? docConfig.principalSigScale,
+              principalSigOffsetX: activePrincipalCfg?.principalSigOffsetX ?? docConfig.principalSigOffsetX,
+              principalSigOffsetY: activePrincipalCfg?.principalSigOffsetY ?? docConfig.principalSigOffsetY,
               padTopPx: 8,
             }
           )}
           ${
             resolvedDirectorName
-              ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:${Math.round((docConfig.footerFontSize + 1) * docConfig.directorNameScale) / 100}px;line-height:1.85;left:${docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(resolvedDirectorName)}</div>`
+              ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:${Math.round((docConfig.footerFontSize + 1) * (activePrincipalCfg?.directorNameScale ?? docConfig.directorNameScale)) / 100}px;line-height:1.85;left:${activePrincipalCfg?.directorNameOffsetX ?? docConfig.directorNameOffsetX}px;padding-bottom:8px;">${escapeHtml(resolvedDirectorName)}</div>`
               : ''
           }
         </div>`
@@ -2315,9 +2317,9 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
               <div
                 style={{
                   fontFamily: "'Khmer OS Muol Light','Moul','Hanuman',serif",
-                  fontSize: `${Math.round((docConfig.footerFontSize + 1) * docConfig.directorNameScale) / 100}px`,
+                  fontSize: `${Math.round((docConfig.footerFontSize + 1) * (activePrincipalCfg?.directorNameScale ?? docConfig.directorNameScale)) / 100}px`,
                   position: 'relative',
-                  left: `${docConfig.directorNameOffsetX}px`,
+                  left: `${activePrincipalCfg?.directorNameOffsetX ?? docConfig.directorNameOffsetX}px`,
                   color: '#dc2626',
                 }}
                 className="relative z-[2] font-normal leading-[1.85] pb-2"

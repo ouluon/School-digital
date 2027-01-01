@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { PrincipalSignatureStampConfig } from '../components/SignatureStampPositionControls';
 import {
   ReportApprovalRecord,
   ReportApprovalType,
@@ -23,6 +24,7 @@ interface ReportApprovalContextValue {
   approvalsLoaded: boolean;
   isPrincipalReviewMode: boolean;
   isPrincipalSigning: boolean;
+  principalStampConfig?: PrincipalSignatureStampConfig;
   initialPeriodType?: 'monthly' | 'semester1' | 'semester2' | 'annual';
   initialMonth?: number;
   getApproval: (
@@ -64,6 +66,7 @@ interface ReportApprovalProviderProps {
   mode?: 'teacher' | 'principal';
   overrideApprovals?: ReportApprovalRecord[];
   isPrincipalSigning?: boolean;
+  principalStampConfig?: PrincipalSignatureStampConfig;
   initialPeriodType?: 'monthly' | 'semester1' | 'semester2' | 'annual';
   initialMonth?: number;
   onPrincipalSign?: (params: PrincipalSignActionParams) => Promise<void>;
@@ -81,6 +84,7 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
   mode = 'teacher',
   overrideApprovals,
   isPrincipalSigning = false,
+  principalStampConfig,
   initialPeriodType,
   initialMonth,
   onPrincipalSign,
@@ -243,6 +247,7 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
       approvalsLoaded: isPrincipalReviewMode ? true : liveApprovalsLoaded,
       isPrincipalReviewMode,
       isPrincipalSigning,
+      principalStampConfig,
       initialPeriodType,
       initialMonth,
       getApproval,
@@ -261,6 +266,7 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
       liveApprovalsLoaded,
       isPrincipalReviewMode,
       isPrincipalSigning,
+      principalStampConfig,
       initialPeriodType,
       initialMonth,
       getApproval,

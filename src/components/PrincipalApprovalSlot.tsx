@@ -81,12 +81,26 @@ export const PrincipalApprovalSlot: React.FC<PrincipalApprovalSlotProps> = ({
     getApproval,
     isPrincipalReviewMode,
     isPrincipalSigning,
+    principalStampConfig,
     principalSign,
     principalUnsign,
   } = useReportApprovalContext();
   const approval = getApproval(reportType, periodKey);
 
-  const safeGap = Math.max(compact ? 18 : 28, Math.round(gapHeightPx));
+  const activeCfg = isPrincipalReviewMode ? principalStampConfig : undefined;
+  const effGapHeightPx = activeCfg
+    ? compact
+      ? Math.max(10, activeCfg.directorNameGapPx - 15)
+      : activeCfg.directorNameGapPx
+    : gapHeightPx;
+  const effStampScale = activeCfg?.stampScale ?? stampScale;
+  const effStampOffsetX = activeCfg?.stampOffsetX ?? stampOffsetX;
+  const effStampOffsetY = activeCfg?.stampOffsetY ?? stampOffsetY;
+  const effSigScale = activeCfg?.principalSigScale ?? principalSigScale;
+  const effSigOffsetX = activeCfg?.principalSigOffsetX ?? principalSigOffsetX;
+  const effSigOffsetY = activeCfg?.principalSigOffsetY ?? principalSigOffsetY;
+
+  const safeGap = Math.max(compact ? 18 : 28, Math.round(effGapHeightPx));
   const sigUrl =
     approval?.principalSigned &&
     approval.principalSignatureDataUrl &&
@@ -107,17 +121,17 @@ export const PrincipalApprovalSlot: React.FC<PrincipalApprovalSlotProps> = ({
     const baseStamp = Math.round(stampSizePx ?? 136);
     const resolvedStamp = Math.max(
       40,
-      Math.round(baseStamp * (Math.max(50, Math.min(180, stampScale)) / 100))
+      Math.round(baseStamp * (Math.max(50, Math.min(180, effStampScale)) / 100))
     );
     const resolvedStampTop =
-      -Math.round(stampOffsetTopPx ?? (compact ? 40 : 48)) + Math.round(stampOffsetY);
+      -Math.round(stampOffsetTopPx ?? (compact ? 40 : 48)) + Math.round(effStampOffsetY);
     const resolvedStampMarginLeft =
       -Math.round(baseStamp * 0.78) +
       Math.round((baseStamp - resolvedStamp) / 2) +
-      Math.round(stampOffsetX);
+      Math.round(effStampOffsetX);
 
     // Signature sits below "នាយកសាលា", overlapping the lower-right rim of the stamp
-    const sigFactor = Math.max(50, Math.min(180, principalSigScale)) / 100;
+    const sigFactor = Math.max(50, Math.min(180, effSigScale)) / 100;
     const resolvedSigH = Math.max(
       20,
       Math.round((maxSigHeightPx ?? (compact ? 62 : 78)) * sigFactor)
@@ -126,9 +140,9 @@ export const PrincipalApprovalSlot: React.FC<PrincipalApprovalSlotProps> = ({
       40,
       Math.round((maxSigWidthPx ?? (compact ? 155 : 195)) * sigFactor)
     );
-    const resolvedSigTop = (compact ? -2 : 4) + Math.round(principalSigOffsetY);
+    const resolvedSigTop = (compact ? -2 : 4) + Math.round(effSigOffsetY);
     const resolvedSigShiftX =
-      Math.round(baseStamp * 0.24) + Math.round(principalSigOffsetX);
+      Math.round(baseStamp * 0.24) + Math.round(effSigOffsetX);
 
     return (
       <div

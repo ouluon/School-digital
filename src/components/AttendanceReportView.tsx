@@ -379,8 +379,10 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
     getApproval,
     syncTeacherSignature,
     isPrincipalReviewMode,
+    principalStampConfig,
     initialMonth,
   } = useReportApprovalContext();
+  const activePrincipalCfg = isPrincipalReviewMode ? principalStampConfig : undefined;
   const isPortrait = reportType === 'monthly-extract';
   const initialAtt = getAttendanceMonthYear(settings);
   const [selectedMonth, setSelectedMonth] = useState<number>(
@@ -845,7 +847,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
                 <div style="position:relative;z-index:2;${moulStyle}font-size:${Math.max(9.5, footerFontPx - 0.5)}px;line-height:1.7;margin-top:3px;">${escapeHtml(resolvedDirectorTitle)}</div>
                 ${buildPrincipalApprovalPdfGapHtml(
                   attendanceApproval,
-                  docConfig.directorNameGapPx,
+                  activePrincipalCfg?.directorNameGapPx ?? docConfig.directorNameGapPx,
                   {
                     stampSizePx: calcPrincipalStampSizePx({
                       orientation: isPortrait ? 'portrait' : 'landscape',
@@ -854,18 +856,18 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
                       marginRightMm: docConfig.marginRightMm,
                     }),
                     stampOffsetTopPx: Math.round(Math.max(9.5, footerFontPx - 0.5) * 3.8 + 6),
-                    stampScale: docConfig.stampScale,
-                    stampOffsetX: docConfig.stampOffsetX,
-                    stampOffsetY: docConfig.stampOffsetY,
-                    principalSigScale: docConfig.principalSigScale,
-                    principalSigOffsetX: docConfig.principalSigOffsetX,
-                    principalSigOffsetY: docConfig.principalSigOffsetY,
+                    stampScale: activePrincipalCfg?.stampScale ?? docConfig.stampScale,
+                    stampOffsetX: activePrincipalCfg?.stampOffsetX ?? docConfig.stampOffsetX,
+                    stampOffsetY: activePrincipalCfg?.stampOffsetY ?? docConfig.stampOffsetY,
+                    principalSigScale: activePrincipalCfg?.principalSigScale ?? docConfig.principalSigScale,
+                    principalSigOffsetX: activePrincipalCfg?.principalSigOffsetX ?? docConfig.principalSigOffsetX,
+                    principalSigOffsetY: activePrincipalCfg?.principalSigOffsetY ?? docConfig.principalSigOffsetY,
                     padTopPx: 8,
                   }
                 )}
                 ${
                   resolvedDirectorName
-                    ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:${Math.round((footerFontPx + 0.5) * docConfig.directorNameScale) / 100}px;line-height:1.85;left:${docConfig.directorNameOffsetX}px;padding-bottom:10px;">${escapeHtml(resolvedDirectorName)}</div>`
+                    ? `<div style="position:relative;z-index:2;font-family:'Khmer OS Muol Light','Moul','Hanuman',serif;font-weight:400;color:#dc2626;font-size:${Math.round((footerFontPx + 0.5) * (activePrincipalCfg?.directorNameScale ?? docConfig.directorNameScale)) / 100}px;line-height:1.85;left:${activePrincipalCfg?.directorNameOffsetX ?? docConfig.directorNameOffsetX}px;padding-bottom:10px;">${escapeHtml(resolvedDirectorName)}</div>`
                     : ''
                 }
               </div>`
@@ -1653,9 +1655,9 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             <div
               style={{
                 fontFamily: "'Khmer OS Muol Light','Moul','Hanuman',serif",
-                fontSize: `${Math.round((footerFontPx + 0.5) * docConfig.directorNameScale) / 100}px`,
+                fontSize: `${Math.round((footerFontPx + 0.5) * (activePrincipalCfg?.directorNameScale ?? docConfig.directorNameScale)) / 100}px`,
                 position: 'relative',
-                left: `${docConfig.directorNameOffsetX}px`,
+                left: `${activePrincipalCfg?.directorNameOffsetX ?? docConfig.directorNameOffsetX}px`,
                 color: '#dc2626',
               }}
               className="relative z-[2] font-normal leading-[1.85] pb-2"
