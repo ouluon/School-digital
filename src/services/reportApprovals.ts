@@ -97,7 +97,7 @@ export const REPORT_TYPE_META: ReportTypeMeta[] = [
   },
   {
     type: 'study_tracking_book',
-    category: 'attendance_tracking',
+    category: 'academic',
     label: 'សៀវភៅតាមដានការសិក្សា',
     shortLabel: 'សៀវភៅតាមដាន',
   },

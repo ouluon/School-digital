@@ -1162,7 +1162,7 @@ export const PrincipalReportApprovalView: React.FC<
               របាយការណ៍លទ្ធផលសិក្សា
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              ពិនិត្យ និងចុះហត្ថលេខាលើតារាងចំណាត់ថ្នាក់ តារាងកិត្តិយស និងតារាងស្រង់ពិន្ទុរបស់គ្រូ។
+              ពិនិត្យ និងចុះហត្ថលេខាលើតារាងចំណាត់ថ្នាក់ តារាងកិត្តិយស តារាងស្រង់ពិន្ទុ និងសៀវភៅតាមដានការសិក្សារបស់គ្រូ។
             </p>
           </div>
 
@@ -1199,7 +1199,7 @@ export const PrincipalReportApprovalView: React.FC<
               វត្តមាន និងតាមដាន
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              ពិនិត្យ និងចុះហត្ថលេខាលើរបាយការណ៍អវត្តមាន និងសៀវភៅតាមដានការសិក្សារបស់សិស្ស។
+              ពិនិត្យ និងចុះហត្ថលេខាលើរបាយការណ៍អវត្តមានប្រចាំខែ សង្ខេបខែ និងប្រចាំឆ្នាំរបស់សិស្ស។
             </p>
           </div>
 
