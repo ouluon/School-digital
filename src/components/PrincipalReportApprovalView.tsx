@@ -47,6 +47,7 @@ import {
   Student,
   getMonthKey,
 } from '../types/gradebook';
+import { getCalendarYearForAcademicMonth } from '../utils/calculations';
 import { toKhmerDigits } from '../utils/khmerCalendar';
 import { AttendanceReportView } from './AttendanceReportView';
 import { MoreTab } from './MoreTab';
@@ -91,6 +92,15 @@ function formatClassLabel(className?: string): string {
 
 function getMonthLabelKhmer(month: number): string {
   return KHMER_MONTHS.find((m) => m.value === month)?.label || String(month);
+}
+
+const ACADEMIC_MONTH_ORDER = [11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+function getAcademicMonthsOrdered() {
+  return ACADEMIC_MONTH_ORDER.map((value) => ({
+    value,
+    label: KHMER_MONTHS.find((m) => m.value === value)?.label || String(value),
+  }));
 }
 
 function getAcademicYearOptionsFromData(classes: SchoolClassRecord[]): string[] {
@@ -292,7 +302,6 @@ export const PrincipalReportApprovalView: React.FC<
   const [gradeFilter, setGradeFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth() + 1);
-  const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
 
   const [includeStamp, setIncludeStamp] = useState(true);
@@ -304,22 +313,33 @@ export const PrincipalReportApprovalView: React.FC<
     [classes]
   );
 
+  const activeAcademicYear = academicYears[0] || DEFAULT_ACADEMIC_YEAR;
+
+  const selectedYear = useMemo(
+    () =>
+      getCalendarYearForAcademicMonth(
+        activeAcademicYear,
+        selectedMonth,
+        now.getFullYear()
+      ),
+    [activeAcademicYear, selectedMonth, now]
+  );
+
+  const academicMonths = useMemo(() => getAcademicMonthsOrdered(), []);
+
   const currentPeriodKey = useMemo(() => {
     if (selectedReportType === 'attendance_annual') {
-      return `annual-${(academicYears[0] || DEFAULT_ACADEMIC_YEAR).replace(
-        /[^0-9-]/g,
-        ''
-      )}`;
+      return `annual-${activeAcademicYear.replace(/[^0-9-]/g, '')}`;
     }
     return getMonthKey(selectedYear, selectedMonth);
-  }, [selectedReportType, selectedYear, selectedMonth, academicYears]);
+  }, [selectedReportType, selectedYear, selectedMonth, activeAcademicYear]);
 
   const currentPeriodLabel = useMemo(() => {
     if (selectedReportType === 'attendance_annual') {
-      return `ប្រចាំឆ្នាំ ${academicYears[0] || DEFAULT_ACADEMIC_YEAR}`;
+      return `ប្រចាំឆ្នាំ ${activeAcademicYear}`;
     }
     return `ខែ ${getMonthLabelKhmer(selectedMonth)} ${toKhmerDigits(selectedYear)}`;
-  }, [selectedReportType, selectedMonth, selectedYear, academicYears]);
+  }, [selectedReportType, selectedMonth, selectedYear, activeAcademicYear]);
 
   const approvalById = useMemo(() => {
     const map = new Map<string, ReportApprovalRecord>();
@@ -771,7 +791,7 @@ export const PrincipalReportApprovalView: React.FC<
             <span>របាយការណ៍</span>
           </button>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5 ml-6">
-            ចុះហត្ថលេខាលើរបាយការណ៍របស់គ្រូក្នុងសាលា
+            ចុះហត្ថលេខាលើរបាយការណ៍របស់គ្រូក្នុងសាលា · ឆ្នាំសិក្សា {toKhmerDigits(activeAcademicYear)}
           </p>
         </div>
 
@@ -799,33 +819,24 @@ export const PrincipalReportApprovalView: React.FC<
           {selectedReportType !== 'attendance_annual' && (
             <div className="col-span-2 sm:col-span-1 lg:col-span-1 min-w-0">
               <label className="block text-[11.5px] font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                ខែ / ឆ្នាំ
+                ខែ
               </label>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="relative">
                 <select
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                  className="h-10 px-2 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0B3566]/30"
+                  className="w-full h-10 pl-3.5 pr-9 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-800 dark:text-slate-100 appearance-none focus:outline-none focus:ring-2 focus:ring-[#0B3566]/30 cursor-pointer"
                 >
-                  {KHMER_MONTHS.map((m) => (
+                  {academicMonths.map((m) => (
                     <option key={m.value} value={m.value}>
                       {m.label}
                     </option>
                   ))}
                 </select>
-                <select
-                  value={selectedYear}
-                  onChange={(e) => setSelectedYear(Number(e.target.value))}
-                  className="h-10 px-2 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0B3566]/30"
-                >
-                  {[selectedYear - 1, selectedYear, selectedYear + 1].map(
-                    (y) => (
-                      <option key={y} value={y}>
-                        {toKhmerDigits(y)}
-                      </option>
-                    )
-                  )}
-                </select>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                />
               </div>
             </div>
           )}
