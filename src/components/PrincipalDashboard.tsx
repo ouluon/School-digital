@@ -81,11 +81,18 @@ import {
   updateSchoolTaskProgress,
 } from '../services/principalPortal';
 import {
+  REPORT_TYPE_META,
   ReportApprovalRecord,
+  buildReportApprovalId,
   listSchoolReportApprovals,
 } from '../services/reportApprovals';
 import { UserProfileData } from '../services/userProfile';
-import { DEFAULT_ACADEMIC_YEAR, Gender, Student } from '../types/gradebook';
+import {
+  DEFAULT_ACADEMIC_YEAR,
+  Gender,
+  Student,
+  getMonthKey,
+} from '../types/gradebook';
 import { formatKhmerOfficialDate, toKhmerDigits } from '../utils/khmerCalendar';
 import { ThemeMode } from '../utils/theme';
 import { NotificationBell } from './NotificationBell';
@@ -532,8 +539,75 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
     );
     const pendingApprovals = teachers.filter((t) => t.status === 'pending');
     const pendingReportApprovals = reportApprovals.filter(
-      (r) => r.status === 'pending'
+      (r) => r.status === 'pending' || (r.teacherSigned && !r.principalSigned)
     );
+    const approvalMap = new Map<string, ReportApprovalRecord>();
+    for (const rec of reportApprovals) {
+      approvalMap.set(rec.id, rec);
+    }
+
+    const nowDate = new Date();
+    const currentMonthKey = getMonthKey(
+      nowDate.getFullYear(),
+      nowDate.getMonth() + 1
+    );
+    const currentAnnualKey = `annual-${(
+      classes[0]?.academicYear ||
+      defaultAcademicYear ||
+      DEFAULT_ACADEMIC_YEAR
+    ).replace(/[^0-9-]/g, '')}`;
+
+    // A class remains listed until ALL 7 report types for the current period are approved
+    // AND no pending/unapproved submissions remain for that class in any period.
+    const unapprovedSet = new Set<string>();
+    const unapprovedClassNames: string[] = [];
+    const pushUnapproved = (name?: string | null) => {
+      const clean = (name || '').trim();
+      if (!clean || unapprovedSet.has(clean)) return;
+      unapprovedSet.add(clean);
+      unapprovedClassNames.push(clean);
+    };
+
+    for (const clsSummary of activeClassSummaries) {
+      const clsId = clsSummary.classRecord.id;
+      const clsName = clsSummary.classRecord.name;
+      const hasPendingOrUnapprovedRec = reportApprovals.some(
+        (r) =>
+          r.classId === clsId &&
+          !r.principalSigned &&
+          r.status !== 'approved' &&
+          (r.status === 'pending' || r.teacherSigned)
+      );
+      const allCurrentReportsApproved = REPORT_TYPE_META.every((meta) => {
+        const periodKey =
+          meta.type === 'attendance_annual'
+            ? currentAnnualKey
+            : currentMonthKey;
+        const expectedId = buildReportApprovalId(clsId, meta.type, periodKey);
+        const rec =
+          approvalMap.get(expectedId) ||
+          reportApprovals.find(
+            (r) =>
+              r.classId === clsId &&
+              r.reportType === meta.type &&
+              r.periodKey === periodKey
+          );
+        return Boolean(rec && (rec.status === 'approved' || rec.principalSigned));
+      });
+
+      if (hasPendingOrUnapprovedRec || !allCurrentReportsApproved) {
+        pushUnapproved(clsName);
+      }
+    }
+
+    // Also include any pending report whose class wasn't matched in activeClassSummaries
+    for (const rec of pendingReportApprovals) {
+      const matchedClass = activeClassSummaries.find(
+        (c) => c.classRecord.id === rec.classId
+      );
+      pushUnapproved(matchedClass?.classRecord.name || rec.className);
+    }
+
     const pendingReportClassNames = Array.from(
       new Set(
         pendingReportApprovals
@@ -569,11 +643,14 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
       pendingApprovals,
       pendingReportApprovals,
       pendingReportClassNames,
+      unapprovedClassNames,
       overdueTasks,
       attentionCount,
     };
   }, [
     activeClassSummaries,
+    classes,
+    defaultAcademicYear,
     teacherRows,
     allStudents,
     teachers,
@@ -1708,141 +1785,129 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
                         </span>
                       </div>
 
-                      {overviewStats.attentionCount === 0 ? (
-                        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 flex items-center gap-3">
-                          <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
-                          <span className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300">
-                            ល្អប្រសើរ! មិនមានថ្នាក់ ឬការងារបន្ទាន់ដែលត្រូវតាមដាននៅពេលនេះទេ។
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="space-y-2">
-                          {overviewStats.classesMissingAttendance.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => setActiveTab('classes')}
-                              className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex items-center justify-between gap-3 hover:border-amber-300 dark:hover:border-amber-700 transition-colors text-left cursor-pointer"
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/70 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                                  <Clock className="w-4.5 h-4.5" />
+                      <div className="space-y-2">
+                        {overviewStats.classesMissingAttendance.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('classes')}
+                            className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex items-center justify-between gap-3 hover:border-amber-300 dark:hover:border-amber-700 transition-colors text-left cursor-pointer"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/70 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                                <Clock className="w-4.5 h-4.5" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                  {toKhmerDigits(
+                                    overviewStats.classesMissingAttendance.length
+                                  )}{' '}
+                                  ថ្នាក់មិនទាន់ចុះវត្តមានសិស្ស
                                 </div>
-                                <div className="min-w-0">
-                                  <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                                    {toKhmerDigits(
-                                      overviewStats.classesMissingAttendance.length
-                                    )}{' '}
-                                    ថ្នាក់មិនទាន់ចុះវត្តមានសិស្ស
-                                  </div>
-                                  <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                                    {overviewStats.classesMissingAttendance
-                                      .slice(0, 3)
-                                      .map((c) => c.classRecord.name)
-                                      .join(', ')}
-                                    {overviewStats.classesMissingAttendance.length > 3
-                                      ? '...'
-                                      : ''}
-                                  </div>
+                                <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                  {overviewStats.classesMissingAttendance
+                                    .slice(0, 3)
+                                    .map((c) => c.classRecord.name)
+                                    .join(', ')}
+                                  {overviewStats.classesMissingAttendance.length > 3
+                                    ? '...'
+                                    : ''}
                                 </div>
                               </div>
-                              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-                            </button>
-                          )}
+                            </div>
+                            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                          </button>
+                        )}
 
-                          {overviewStats.teachersMissingScores.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDirectoryMode('teachers');
-                                setTeacherStatusFilter('no_scores');
-                                setActiveTab('directory');
-                              }}
-                              className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex items-center justify-between gap-3 hover:border-rose-300 dark:hover:border-rose-700 transition-colors text-left cursor-pointer"
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                                  <FileText className="w-4.5 h-4.5" />
+                        {overviewStats.teachersMissingScores.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDirectoryMode('teachers');
+                              setTeacherStatusFilter('no_scores');
+                              setActiveTab('directory');
+                            }}
+                            className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex items-center justify-between gap-3 hover:border-rose-300 dark:hover:border-rose-700 transition-colors text-left cursor-pointer"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                                <FileText className="w-4.5 h-4.5" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                  {toKhmerDigits(
+                                    overviewStats.teachersMissingScores.length
+                                  )}{' '}
+                                  គ្រូមិនទាន់បញ្ចូលពិន្ទុខែ
                                 </div>
-                                <div className="min-w-0">
-                                  <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                                    {toKhmerDigits(
-                                      overviewStats.teachersMissingScores.length
-                                    )}{' '}
-                                    គ្រូមិនទាន់បញ្ចូលពិន្ទុខែ
-                                  </div>
-                                  <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                                    {overviewStats.teachersMissingScores
-                                      .slice(0, 3)
-                                      .map((t) => t.entry.displayName)
-                                      .join(', ')}
-                                  </div>
+                                <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                  {overviewStats.teachersMissingScores
+                                    .slice(0, 3)
+                                    .map((t) => t.entry.displayName)
+                                    .join(', ')}
                                 </div>
                               </div>
-                              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-                            </button>
-                          )}
+                            </div>
+                            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                          </button>
+                        )}
 
-                          {overviewStats.overdueTasks.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setTaskStatusFilter('overdue');
-                                setActiveTab('tasks');
-                              }}
-                              className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex items-center justify-between gap-3 hover:border-rose-300 transition-colors text-left cursor-pointer"
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                                  <AlertTriangle className="w-4.5 h-4.5" />
+                        {/* Always-visible button directly below "គ្រូមិនទាន់បញ្ចូលពិន្ទុខែ" */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTasksSubTab('approvals');
+                            setActiveTab('tasks');
+                          }}
+                          className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex items-center justify-between gap-3 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors text-left cursor-pointer"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                              <ClipboardCheck className="w-4.5 h-4.5" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                របាយការណ៍ត្រូវអនុម័ត
+                              </div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                {overviewStats.unapprovedClassNames.length > 0
+                                  ? overviewStats.unapprovedClassNames.join(', ')
+                                  : activeClassSummaries.length > 0
+                                  ? 'បានអនុម័តគ្រប់ថ្នាក់រួចរាល់'
+                                  : 'ចុចដើម្បីពិនិត្យ និងអនុម័តរបាយការណ៍'}
+                              </div>
+                            </div>
+                          </div>
+                          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                        </button>
+
+                        {overviewStats.overdueTasks.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTaskStatusFilter('overdue');
+                              setActiveTab('tasks');
+                            }}
+                            className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex items-center justify-between gap-3 hover:border-rose-300 transition-colors text-left cursor-pointer"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                                <AlertTriangle className="w-4.5 h-4.5" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                  {toKhmerDigits(overviewStats.overdueTasks.length)}{' '}
+                                  ការងារហួសថ្ងៃកំណត់
                                 </div>
-                                <div className="min-w-0">
-                                  <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                                    {toKhmerDigits(overviewStats.overdueTasks.length)}{' '}
-                                    ការងារហួសថ្ងៃកំណត់
-                                  </div>
-                                  <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                                    {overviewStats.overdueTasks[0]?.title}
-                                  </div>
+                                <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                  {overviewStats.overdueTasks[0]?.title}
                                 </div>
                               </div>
-                              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-                            </button>
-                          )}
+                            </div>
+                            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                          </button>
+                        )}
 
-                          {overviewStats.pendingReportApprovals.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setTasksSubTab('approvals');
-                                setActiveTab('tasks');
-                              }}
-                              className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex items-center justify-between gap-3 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors text-left cursor-pointer"
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-                                  <ClipboardCheck className="w-4.5 h-4.5" />
-                                </div>
-                                <div className="min-w-0">
-                                  <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                                    របាយការណ៍ត្រូវអនុម័ត
-                                  </div>
-                                  <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                                    {overviewStats.pendingReportClassNames.length > 0
-                                      ? overviewStats.pendingReportClassNames.join(
-                                          ', '
-                                        )
-                                      : `${toKhmerDigits(
-                                          overviewStats.pendingReportApprovals
-                                            .length
-                                        )} របាយការណ៍រង់ចាំអនុម័ត`}
-                                  </div>
-                                </div>
-                              </div>
-                              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-                            </button>
-                          )}
-
-                          {overviewStats.pendingApprovals.length > 0 && (
+                        {overviewStats.pendingApprovals.length > 0 && (
                             <button
                               type="button"
                               onClick={() => {
@@ -1871,8 +1936,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
                               <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
                             </button>
                           )}
-                        </div>
-                      )}
+                      </div>
                     </div>
 
                     {/* Daily Attendance Progress by Class ("វត្តមានសិស្សតាមថ្នាក់ថ្ងៃនេះ") */}
