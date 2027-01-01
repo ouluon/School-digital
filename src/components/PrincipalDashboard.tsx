@@ -531,6 +531,23 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
       (t) => !t.scoresEnteredThisMonth
     );
     const pendingApprovals = teachers.filter((t) => t.status === 'pending');
+    const pendingReportApprovals = reportApprovals.filter(
+      (r) => r.status === 'pending'
+    );
+    const pendingReportClassNames = Array.from(
+      new Set(
+        pendingReportApprovals
+          .map((r) => {
+            const matchedClass = activeClassSummaries.find(
+              (c) => c.classRecord.id === r.classId
+            );
+            return (
+              matchedClass?.classRecord.name?.trim() || r.className?.trim() || ''
+            );
+          })
+          .filter(Boolean)
+      )
+    );
     const overdueTasks = tasks.filter(
       (t) => t.status !== 'completed' && getTaskDueDiffDays(t.dueDate) < 0
     );
@@ -539,6 +556,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
       (classesMissingAttendance.length > 0 ? 1 : 0) +
       (teachersMissingScores.length > 0 ? 1 : 0) +
       (overdueTasks.length > 0 ? 1 : 0) +
+      (pendingReportApprovals.length > 0 ? 1 : 0) +
       (pendingApprovals.length > 0 ? 1 : 0);
 
     return {
@@ -549,10 +567,19 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
       classesMissingAttendance,
       teachersMissingScores,
       pendingApprovals,
+      pendingReportApprovals,
+      pendingReportClassNames,
       overdueTasks,
       attentionCount,
     };
-  }, [activeClassSummaries, teacherRows, allStudents, teachers, tasks]);
+  }, [
+    activeClassSummaries,
+    teacherRows,
+    allStudents,
+    teachers,
+    tasks,
+    reportApprovals,
+  ]);
 
   // Filtered Lists
   const filteredClasses = useMemo(() => {
@@ -1775,6 +1802,39 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
                                   </div>
                                   <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
                                     {overviewStats.overdueTasks[0]?.title}
+                                  </div>
+                                </div>
+                              </div>
+                              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                            </button>
+                          )}
+
+                          {overviewStats.pendingReportApprovals.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTasksSubTab('approvals');
+                                setActiveTab('tasks');
+                              }}
+                              className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 flex items-center justify-between gap-3 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors text-left cursor-pointer"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                  <ClipboardCheck className="w-4.5 h-4.5" />
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                    របាយការណ៍ត្រូវអនុម័ត
+                                  </div>
+                                  <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                    {overviewStats.pendingReportClassNames.length > 0
+                                      ? overviewStats.pendingReportClassNames.join(
+                                          ', '
+                                        )
+                                      : `${toKhmerDigits(
+                                          overviewStats.pendingReportApprovals
+                                            .length
+                                        )} របាយការណ៍រង់ចាំអនុម័ត`}
                                   </div>
                                 </div>
                               </div>
