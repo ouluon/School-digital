@@ -159,8 +159,8 @@ export const AppFooter: React.FC = () => {
         </div>
 
         {/* Mobile Footer: Flat layout (no card) with inward horizontal inset */}
-        <div className="lg:hidden w-full max-w-xl mx-auto px-7 sm:px-10 pt-5 pb-2">
-          <div className="flex items-center justify-between gap-3 pb-3.5">
+        <div className="lg:hidden w-full max-w-xl mx-auto px-7 sm:px-10 pt-5 pb-3">
+          <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="text-[15px] sm:text-base font-bold text-slate-900 dark:text-slate-100 leading-snug truncate">
                 School Digital
@@ -171,30 +171,6 @@ export const AppFooter: React.FC = () => {
             </div>
 
             <SocialIconsBar mobile />
-          </div>
-
-          <div className="border-t border-slate-200/90 dark:border-slate-800 pt-3 flex items-center justify-center gap-8 sm:gap-10 text-xs sm:text-[13px] font-semibold text-blue-600 dark:text-blue-400">
-            <button
-              type="button"
-              onClick={() => setActiveTopic('help')}
-              className="hover:text-blue-700 dark:hover:text-blue-300 hover:underline transition-colors cursor-pointer py-0.5"
-            >
-              ជំនួយ
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTopic('privacy')}
-              className="hover:text-blue-700 dark:hover:text-blue-300 hover:underline transition-colors cursor-pointer py-0.5"
-            >
-              ឯកជនភាព
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTopic('contact')}
-              className="hover:text-blue-700 dark:hover:text-blue-300 hover:underline transition-colors cursor-pointer py-0.5"
-            >
-              ទាក់ទងយើង
-            </button>
           </div>
         </div>
       </footer>

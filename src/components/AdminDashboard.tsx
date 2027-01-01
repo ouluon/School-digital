@@ -891,7 +891,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   ];
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip text-slate-900 dark:text-slate-100 pb-24 lg:pb-0 flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip text-slate-900 dark:text-slate-100 pb-16 lg:pb-0 flex flex-col">
       {/* Top Bar */}
       <header className="sticky top-0 z-30 w-full h-14 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 shadow-[0_1px_12px_-4px_rgba(15,23,42,0.06)] dark:shadow-[0_1px_12px_-4px_rgba(0,0,0,0.45)]">
         <div className="w-full h-full px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
