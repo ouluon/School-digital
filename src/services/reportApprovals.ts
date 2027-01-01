@@ -603,7 +603,7 @@ const PRINCIPAL_STAMP_CONFIG_DOC_ID = 'principalStamp';
 
 export function subscribeSchoolPrincipalStampConfig(
   schoolId: string,
-  onChange: (config: PrincipalSignatureStampConfig | null) => void,
+  onChange: (config: PrincipalSignatureStampConfig | null, updatedAtMs: number) => void,
   onError?: (err: unknown) => void
 ): () => void {
   if (!isValidId(schoolId)) {
@@ -620,13 +620,17 @@ export function subscribeSchoolPrincipalStampConfig(
     docRef,
     (snap) => {
       if (!snap.exists()) {
-        onChange(null);
+        onChange(null, 0);
         return;
       }
+      const data = snap.data() as Record<string, unknown>;
+      const updatedAtMs =
+        data.updatedAt instanceof Timestamp ? data.updatedAt.toMillis() : 0;
       onChange(
         normalizePrincipalSignatureStampConfig(
-          snap.data() as Partial<PrincipalSignatureStampConfig>
-        )
+          data as Partial<PrincipalSignatureStampConfig>
+        ),
+        updatedAtMs
       );
     },
     (err) => {

@@ -87,7 +87,7 @@ export const PrincipalApprovalSlot: React.FC<PrincipalApprovalSlotProps> = ({
   } = useReportApprovalContext();
   const approval = getApproval(reportType, periodKey);
 
-  const activeCfg = principalStampConfig;
+  const activeCfg = isPrincipalReviewMode ? principalStampConfig : undefined;
   const effGapHeightPx = activeCfg
     ? compact
       ? Math.max(10, activeCfg.directorNameGapPx - 15)

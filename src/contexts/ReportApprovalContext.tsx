@@ -1,8 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import {
-  DEFAULT_PRINCIPAL_SIGNATURE_STAMP_CONFIG,
-  PrincipalSignatureStampConfig,
-} from '../components/SignatureStampPositionControls';
+import { PrincipalSignatureStampConfig } from '../components/SignatureStampPositionControls';
 import {
   ReportApprovalRecord,
   ReportApprovalType,
@@ -29,6 +26,8 @@ interface ReportApprovalContextValue {
   isPrincipalReviewMode: boolean;
   isPrincipalSigning: boolean;
   principalStampConfig?: PrincipalSignatureStampConfig;
+  schoolPrincipalStampConfig?: PrincipalSignatureStampConfig | null;
+  schoolPrincipalStampVersion?: number;
   isPrincipalStampEditorOpen?: boolean;
   onTogglePrincipalStampEditor?: () => void;
   onClosePrincipalStampEditor?: () => void;
@@ -119,8 +118,10 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
   const isPrincipalReviewMode = mode === 'principal';
   const [liveApprovals, setLiveApprovals] = useState<ReportApprovalRecord[]>([]);
   const [liveApprovalsLoaded, setLiveApprovalsLoaded] = useState(false);
-  const [schoolStampConfig, setSchoolStampConfig] =
-    useState<PrincipalSignatureStampConfig | null>(null);
+  const [schoolStampState, setSchoolStampState] = useState<{
+    config: PrincipalSignatureStampConfig | null;
+    version: number;
+  }>({ config: null, version: 0 });
   const [resolvedClass, setResolvedClass] = useState<{
     id: string;
     name: string;
@@ -175,13 +176,13 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
   // Subscribe to school-wide Principal stamp/signature/name layout settings in Teacher mode
   useEffect(() => {
     if (isPrincipalReviewMode || !enabled || !schoolId) {
-      setSchoolStampConfig(null);
+      setSchoolStampState({ config: null, version: 0 });
       return;
     }
     const unsub = subscribeSchoolPrincipalStampConfig(
       schoolId,
-      (cfg) => {
-        setSchoolStampConfig(cfg);
+      (cfg, updatedAtMs) => {
+        setSchoolStampState({ config: cfg, version: updatedAtMs });
       },
       () => {
         // Non-fatal: keep default or last synced layout on transient errors
@@ -189,12 +190,6 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
     );
     return () => unsub();
   }, [isPrincipalReviewMode, enabled, schoolId]);
-
-  const effectivePrincipalStampConfig = useMemo<PrincipalSignatureStampConfig | undefined>(() => {
-    if (isPrincipalReviewMode) return principalStampConfig;
-    if (!enabled || !schoolId) return undefined;
-    return schoolStampConfig ?? DEFAULT_PRINCIPAL_SIGNATURE_STAMP_CONFIG;
-  }, [isPrincipalReviewMode, principalStampConfig, enabled, schoolId, schoolStampConfig]);
 
   const effectiveApprovals = useMemo(() => {
     if (isPrincipalReviewMode && overrideApprovals) {
@@ -298,7 +293,9 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
       approvalsLoaded: isPrincipalReviewMode ? true : liveApprovalsLoaded,
       isPrincipalReviewMode,
       isPrincipalSigning,
-      principalStampConfig: effectivePrincipalStampConfig,
+      principalStampConfig: isPrincipalReviewMode ? principalStampConfig : undefined,
+      schoolPrincipalStampConfig: schoolStampState.config,
+      schoolPrincipalStampVersion: schoolStampState.version,
       isPrincipalStampEditorOpen,
       onTogglePrincipalStampEditor,
       onClosePrincipalStampEditor,
@@ -322,7 +319,8 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
       liveApprovalsLoaded,
       isPrincipalReviewMode,
       isPrincipalSigning,
-      effectivePrincipalStampConfig,
+      principalStampConfig,
+      schoolStampState,
       isPrincipalStampEditorOpen,
       onTogglePrincipalStampEditor,
       onClosePrincipalStampEditor,

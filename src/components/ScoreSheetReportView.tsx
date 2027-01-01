@@ -67,7 +67,10 @@ import {
   shareFileViaNativeSheet,
   triggerExcelDownload,
 } from '../services/excelExport';
-import { useCloudDocConfigSync } from '../hooks/useCloudDocConfigSync';
+import {
+  useCloudDocConfigSync,
+  useSchoolPrincipalStampSync,
+} from '../hooks/useCloudDocConfigSync';
 
 export type ScoreSheetPeriodType = 'monthly' | 'semester1' | 'semester2';
 
@@ -446,10 +449,13 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
 }) => {
   const { profile: teacherProfile } = useUserProfileContext();
   const {
+    schoolId: approvalSchoolId,
     getApproval,
     syncTeacherSignature,
     isPrincipalReviewMode,
     principalStampConfig,
+    schoolPrincipalStampConfig,
+    schoolPrincipalStampVersion,
     isPrincipalStampEditorOpen,
     onTogglePrincipalStampEditor,
     onClosePrincipalStampEditor,
@@ -458,7 +464,7 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
     initialPeriodType,
     initialMonth,
   } = useReportApprovalContext();
-  const activePrincipalCfg = principalStampConfig;
+  const activePrincipalCfg = isPrincipalReviewMode ? principalStampConfig : undefined;
   const showPrincipalStampEditor = Boolean(
     isPrincipalReviewMode &&
       isPrincipalStampEditorOpen &&
@@ -524,6 +530,16 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
     readOnly: isPrincipalReviewMode,
     normalize: normalizeScoreSheetConfig,
     onApplyRemote: setDocConfig,
+  });
+
+  useSchoolPrincipalStampSync({
+    enabled: !isPrincipalReviewMode,
+    schoolId: approvalSchoolId,
+    userId,
+    configId: 'score_sheet',
+    remoteConfig: schoolPrincipalStampConfig,
+    remoteVersion: schoolPrincipalStampVersion,
+    onApplyPatch: (patch) => setDocConfig((prev) => ({ ...prev, ...patch })),
   });
 
   useEffect(() => {

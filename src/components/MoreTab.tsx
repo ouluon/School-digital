@@ -78,7 +78,10 @@ import {
   isHonorTemplateStyle,
 } from './honorTemplates';
 import { StudentPhotosMap } from '../services/studentPhotos';
-import { useCloudDocConfigSync } from '../hooks/useCloudDocConfigSync';
+import {
+  useCloudDocConfigSync,
+  useSchoolPrincipalStampSync,
+} from '../hooks/useCloudDocConfigSync';
 import {
   computeAnnualResults,
   computeCombinedMonthlyResults,
@@ -747,10 +750,13 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 }) => {
   const { profile: teacherProfile } = useUserProfileContext();
   const {
+    schoolId: approvalSchoolId,
     getApproval,
     syncTeacherSignature,
     isPrincipalReviewMode,
     principalStampConfig,
+    schoolPrincipalStampConfig,
+    schoolPrincipalStampVersion,
     isPrincipalStampEditorOpen,
     onTogglePrincipalStampEditor,
     onClosePrincipalStampEditor,
@@ -759,7 +765,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     initialPeriodType,
     initialMonth,
   } = useReportApprovalContext();
-  const activePrincipalCfg = principalStampConfig;
+  const activePrincipalCfg = isPrincipalReviewMode ? principalStampConfig : undefined;
   const showPrincipalStampEditor = Boolean(
     isPrincipalReviewMode &&
       isPrincipalStampEditorOpen &&
@@ -846,6 +852,26 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     readOnly: isPrincipalReviewMode,
     normalize: normalizeHonorDocConfig,
     onApplyRemote: setHonorDocConfig,
+  });
+
+  useSchoolPrincipalStampSync({
+    enabled: !isPrincipalReviewMode && viewMode === 'ranking',
+    schoolId: approvalSchoolId,
+    userId,
+    configId: 'ranking',
+    remoteConfig: schoolPrincipalStampConfig,
+    remoteVersion: schoolPrincipalStampVersion,
+    onApplyPatch: (patch) => setDocConfig((prev) => ({ ...prev, ...patch })),
+  });
+
+  useSchoolPrincipalStampSync({
+    enabled: !isPrincipalReviewMode && viewMode === 'honor',
+    schoolId: approvalSchoolId,
+    userId,
+    configId: 'honor',
+    remoteConfig: schoolPrincipalStampConfig,
+    remoteVersion: schoolPrincipalStampVersion,
+    onApplyPatch: (patch) => setHonorDocConfig((prev) => ({ ...prev, ...patch })),
   });
 
   useEffect(() => {

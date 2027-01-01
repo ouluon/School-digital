@@ -48,7 +48,10 @@ import {
   buildTeacherSignaturePdfGapHtml,
 } from './TeacherSignatureSlot';
 import { MottoDivider, getMottoDividerHtml } from './MottoDivider';
-import { useCloudDocConfigSync } from '../hooks/useCloudDocConfigSync';
+import {
+  useCloudDocConfigSync,
+  useSchoolPrincipalStampSync,
+} from '../hooks/useCloudDocConfigSync';
 import { useUserProfileContext } from '../contexts/UserProfileContext';
 import { useReportApprovalContext } from '../contexts/ReportApprovalContext';
 import {
@@ -500,10 +503,13 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
 }) => {
   const { profile } = useUserProfileContext();
   const {
+    schoolId: approvalSchoolId,
     getApproval,
     syncTeacherSignature,
     isPrincipalReviewMode,
     principalStampConfig,
+    schoolPrincipalStampConfig,
+    schoolPrincipalStampVersion,
     isPrincipalStampEditorOpen,
     onTogglePrincipalStampEditor,
     onClosePrincipalStampEditor,
@@ -512,7 +518,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
     initialPeriodType,
     initialMonth,
   } = useReportApprovalContext();
-  const activePrincipalCfg = principalStampConfig;
+  const activePrincipalCfg = isPrincipalReviewMode ? principalStampConfig : undefined;
   const showPrincipalStampEditor = Boolean(
     isPrincipalReviewMode &&
       isPrincipalStampEditorOpen &&
@@ -607,6 +613,16 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
     readOnly: isPrincipalReviewMode,
     normalize: normalizeStudyTrackingDocConfig,
     onApplyRemote: (remote) => setDocConfig(remote),
+  });
+
+  useSchoolPrincipalStampSync({
+    enabled: !isPrincipalReviewMode,
+    schoolId: approvalSchoolId,
+    userId,
+    configId: 'study_tracking_book',
+    remoteConfig: schoolPrincipalStampConfig,
+    remoteVersion: schoolPrincipalStampVersion,
+    onApplyPatch: (patch) => setDocConfig((prev) => ({ ...prev, ...patch })),
   });
 
   // Revoke object URL on unmount or close

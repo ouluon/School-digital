@@ -74,7 +74,10 @@ import {
   triggerExcelDownload,
 } from '../services/excelExport';
 import { DocConfigId } from '../services/docConfigsCloud';
-import { useCloudDocConfigSync } from '../hooks/useCloudDocConfigSync';
+import {
+  useCloudDocConfigSync,
+  useSchoolPrincipalStampSync,
+} from '../hooks/useCloudDocConfigSync';
 
 export type AttendanceReportType = 'monthly-summary' | 'monthly-extract' | 'annual';
 
@@ -377,10 +380,13 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
 }) => {
   const { profile: teacherProfile } = useUserProfileContext();
   const {
+    schoolId: approvalSchoolId,
     getApproval,
     syncTeacherSignature,
     isPrincipalReviewMode,
     principalStampConfig,
+    schoolPrincipalStampConfig,
+    schoolPrincipalStampVersion,
     isPrincipalStampEditorOpen,
     onTogglePrincipalStampEditor,
     onClosePrincipalStampEditor,
@@ -388,7 +394,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
     onResetPrincipalStampConfig,
     initialMonth,
   } = useReportApprovalContext();
-  const activePrincipalCfg = principalStampConfig;
+  const activePrincipalCfg = isPrincipalReviewMode ? principalStampConfig : undefined;
   const showPrincipalStampEditor = Boolean(
     isPrincipalReviewMode &&
       isPrincipalStampEditorOpen &&
@@ -512,6 +518,22 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
     normalize: (raw) => normalizeAttendanceDocConfig(reportType, raw, false),
     onApplyRemote: (next) => {
       setDocConfigState({ type: reportType, config: next });
+    },
+  });
+
+  useSchoolPrincipalStampSync({
+    enabled: !isPrincipalReviewMode && docConfigState.type === reportType,
+    schoolId: approvalSchoolId,
+    userId,
+    configId: cloudConfigId,
+    remoteConfig: schoolPrincipalStampConfig,
+    remoteVersion: schoolPrincipalStampVersion,
+    onApplyPatch: (patch) => {
+      setDocConfigState((prev) =>
+        prev.type === reportType
+          ? { type: prev.type, config: { ...prev.config, ...patch } }
+          : prev
+      );
     },
   });
 

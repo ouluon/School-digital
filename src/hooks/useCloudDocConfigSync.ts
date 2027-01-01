@@ -5,6 +5,7 @@ import {
   saveUserDocConfigToCloud,
   subscribeUserDocConfig,
 } from '../services/docConfigsCloud';
+import { PrincipalSignatureStampConfig } from '../components/SignatureStampPositionControls';
 
 interface UseCloudDocConfigSyncOptions<T extends object> {
   userId?: string | null;
@@ -213,3 +214,65 @@ export function useCloudDocConfigSync<T extends object>({
     scheduleSave(userId, configId, SAVE_DEBOUNCE_MS);
   }, [userId, configId, enabled, serializedConfig]);
 }
+
+const PRINCIPAL_STAMP_SYNC_VER_PREFIX = 'khmer_classbook_ps_ver_v1_';
+
+interface UseSchoolPrincipalStampSyncOptions {
+  enabled: boolean;
+  schoolId?: string;
+  userId?: string | null;
+  configId: DocConfigId;
+  remoteConfig?: PrincipalSignatureStampConfig | null;
+  remoteVersion?: number;
+  onApplyPatch: (patch: PrincipalSignatureStampConfig) => void;
+}
+
+/**
+ * Copies the Principal's school-wide stamp/signature/name values directly into
+ * a homeroom teacher's report docConfig whenever the Principal saves a newer
+ * revision (tracked by Firestore updatedAtMs). After applying, the teacher
+ * can freely adjust their own sliders again until the Principal saves a newer edit.
+ */
+export function useSchoolPrincipalStampSync({
+  enabled,
+  schoolId,
+  userId,
+  configId,
+  remoteConfig,
+  remoteVersion = 0,
+  onApplyPatch,
+}: UseSchoolPrincipalStampSyncOptions): void {
+  const onApplyPatchRef = useRef(onApplyPatch);
+  onApplyPatchRef.current = onApplyPatch;
+
+  useEffect(() => {
+    if (!enabled || !schoolId || !remoteConfig || remoteVersion <= 0) return;
+    if (typeof window === 'undefined') return;
+    const storageKey = `${PRINCIPAL_STAMP_SYNC_VER_PREFIX}${schoolId}_${userId || 'local'}_${configId}`;
+    let lastApplied = 0;
+    try {
+      const raw = Number(window.localStorage.getItem(storageKey) || '0');
+      if (Number.isFinite(raw) && raw > 0) lastApplied = raw;
+    } catch {
+      // Ignore storage read errors
+    }
+    if (remoteVersion <= lastApplied) return;
+    try {
+      window.localStorage.setItem(storageKey, String(remoteVersion));
+    } catch {
+      // Ignore storage write errors
+    }
+    onApplyPatchRef.current({
+      stampScale: remoteConfig.stampScale,
+      stampOffsetX: remoteConfig.stampOffsetX,
+      stampOffsetY: remoteConfig.stampOffsetY,
+      principalSigScale: remoteConfig.principalSigScale,
+      principalSigOffsetX: remoteConfig.principalSigOffsetX,
+      principalSigOffsetY: remoteConfig.principalSigOffsetY,
+      directorNameScale: remoteConfig.directorNameScale,
+      directorNameGapPx: remoteConfig.directorNameGapPx,
+      directorNameOffsetX: remoteConfig.directorNameOffsetX,
+    });
+  }, [enabled, schoolId, userId, configId, remoteConfig, remoteVersion]);
+}
+
