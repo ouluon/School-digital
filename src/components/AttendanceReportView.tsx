@@ -1691,7 +1691,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
           signed={docConfig.teacherSigned}
           reportType={cloudConfigId}
           periodKey={approvalPeriodKey}
-          onToggleSigned={(next) => {
+          onToggleSigned={(next, savedDataUrl) => {
             updateDocConfig('teacherSigned', next);
             void syncTeacherSignature({
               reportType: cloudConfigId,
@@ -1702,7 +1702,7 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
                   : `ខែ ${selectedMonthLabel} ${selectedCalendarYear}`,
               teacherSigned: next,
               teacherSignatureDataUrl: next
-                ? teacherProfile?.signatureDataUrl
+                ? savedDataUrl || teacherProfile?.signatureDataUrl
                 : '',
             });
           }}

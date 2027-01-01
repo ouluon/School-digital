@@ -85,6 +85,7 @@ import {
   ReportApprovalRecord,
   buildReportApprovalId,
   listSchoolReportApprovals,
+  subscribeSchoolReportApprovals,
 } from '../services/reportApprovals';
 import { UserProfileData } from '../services/userProfile';
 import {
@@ -463,6 +464,19 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
     directoryEntry?.schoolCode,
     directoryEntry?.schoolName,
   ]);
+
+  useEffect(() => {
+    const targetSchoolId = activeSchool?.id || '';
+    if (!targetSchoolId) return;
+    const unsub = subscribeSchoolReportApprovals(
+      targetSchoolId,
+      (list) => setReportApprovals(list),
+      () => {
+        // Keep current approvals on transient errors
+      }
+    );
+    return () => unsub();
+  }, [activeSchool?.id]);
 
   const handleSelectSchool = (nextId: string) => {
     setSelectedSchoolId(nextId);

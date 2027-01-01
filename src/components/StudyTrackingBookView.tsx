@@ -1732,7 +1732,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                     signed={docConfig.teacherSigned}
                     reportType="study_tracking_book"
                     periodKey={approvalPeriodKey}
-                    onToggleSigned={(next) => {
+                    onToggleSigned={(next, savedDataUrl) => {
                       updateDocConfig('teacherSigned', next);
                       void syncTeacherSignature({
                         reportType: 'study_tracking_book',
@@ -1740,7 +1740,7 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
                         periodLabel: periodTitleRed,
                         teacherSigned: next,
                         teacherSignatureDataUrl: next
-                          ? profile?.signatureDataUrl
+                          ? savedDataUrl || profile?.signatureDataUrl
                           : '',
                       });
                     }}

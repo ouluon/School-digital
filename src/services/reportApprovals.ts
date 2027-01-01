@@ -498,6 +498,15 @@ export async function syncTeacherSignatureToSchoolApproval(params: {
   }
 }
 
+function normalizeClassMatchKey(raw?: string | null): string {
+  return String(raw || '')
+    .replace(/[០-៩]/g, (ch) => String(ch.charCodeAt(0) - 0x17e0))
+    .replace(/^ថ្នាក់ទី\s*/i, '')
+    .replace(/^ថ្នាក់\s*/i, '')
+    .replace(/[()\s\-_/]/g, '')
+    .toLowerCase();
+}
+
 export async function resolveTeacherSchoolClassId(
   schoolId: string,
   teacherUid: string,
@@ -510,7 +519,7 @@ export async function resolveTeacherSchoolClassId(
     limit(100)
   );
   const snap = await getDocs(q);
-  const normalizedFallback = (fallbackClassName || '').trim().toLowerCase();
+  const normalizedFallback = normalizeClassMatchKey(fallbackClassName);
 
   let fallbackMatch: { id: string; name: string } | null = null;
   for (const d of snap.docs) {
@@ -521,13 +530,40 @@ export async function resolveTeacherSchoolClassId(
     }
     if (
       normalizedFallback &&
-      clsName.trim().toLowerCase() === normalizedFallback &&
+      normalizeClassMatchKey(clsName) === normalizedFallback &&
       !fallbackMatch
     ) {
       fallbackMatch = { id: d.id, name: clsName };
     }
   }
   return fallbackMatch;
+}
+
+export function subscribeSchoolReportApprovals(
+  schoolId: string,
+  onChange: (records: ReportApprovalRecord[]) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  if (!isValidId(schoolId)) {
+    return () => {};
+  }
+  const q = query(
+    collection(db, 'schools', schoolId, 'reportApprovals'),
+    where('schoolId', '==', schoolId),
+    limit(300)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs.map((d) =>
+        mapApprovalDoc(d.id, schoolId, d.data() as Record<string, unknown>)
+      );
+      onChange(list);
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
 }
 
 export function subscribeTeacherReportApprovals(
@@ -558,4 +594,6 @@ export function subscribeTeacherReportApprovals(
     }
   );
 }
+
+
 

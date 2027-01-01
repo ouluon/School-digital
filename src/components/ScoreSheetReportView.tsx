@@ -2353,7 +2353,7 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
             signed={docConfig.teacherSigned}
             reportType="score_sheet"
             periodKey={approvalPeriodKey}
-            onToggleSigned={(next) => {
+            onToggleSigned={(next, savedDataUrl) => {
               updateDocConfig('teacherSigned', next);
               void syncTeacherSignature({
                 reportType: 'score_sheet',
@@ -2361,7 +2361,7 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
                 periodLabel: periodSubtitleLabel,
                 teacherSigned: next,
                 teacherSignatureDataUrl: next
-                  ? teacherProfile?.signatureDataUrl
+                  ? savedDataUrl || teacherProfile?.signatureDataUrl
                   : '',
               });
             }}

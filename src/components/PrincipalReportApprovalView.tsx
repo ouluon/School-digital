@@ -3,13 +3,13 @@ import { User } from 'firebase/auth';
 import {
   BarChart3,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
   FileText,
   Loader2,
   PenLine,
-  Search,
   Stamp,
   Trash2,
 } from 'lucide-react';
@@ -83,10 +83,11 @@ function getMonthLabelKhmer(month: number): string {
 }
 
 function getAcademicYearOptionsFromData(classes: SchoolClassRecord[]): string[] {
-  const set = new Set<string>([DEFAULT_ACADEMIC_YEAR]);
+  const set = new Set<string>();
   classes.forEach((c) => {
     if (c.academicYear) set.add(c.academicYear);
   });
+  set.add(DEFAULT_ACADEMIC_YEAR);
   return Array.from(set);
 }
 
@@ -383,7 +384,16 @@ export const PrincipalReportApprovalView: React.FC<
           selectedReportType,
           currentPeriodKey
         );
-        const approval = approvalById.get(approvalId) || null;
+        const approval =
+          approvalById.get(approvalId) ||
+          reportApprovals.find(
+            (r) =>
+              r.reportType === selectedReportType &&
+              r.periodKey === currentPeriodKey &&
+              (r.classId === cls.id ||
+                (Boolean(cls.teacherUid) && r.teacherUid === cls.teacherUid))
+          ) ||
+          null;
         const status: 'approved' | 'pending' | 'unsent' = approval?.principalSigned
           ? 'approved'
           : approval?.teacherSigned
@@ -404,6 +414,7 @@ export const PrincipalReportApprovalView: React.FC<
     selectedReportType,
     currentPeriodKey,
     approvalById,
+    reportApprovals,
   ]);
 
   const kpiCounts = useMemo(() => {
@@ -430,8 +441,19 @@ export const PrincipalReportApprovalView: React.FC<
       selectedReportType,
       currentPeriodKey
     );
-    return approvalById.get(id) || null;
-  }, [selectedClassRecord, selectedReportType, currentPeriodKey, approvalById]);
+    return (
+      approvalById.get(id) ||
+      reportApprovals.find(
+        (r) =>
+          r.reportType === selectedReportType &&
+          r.periodKey === currentPeriodKey &&
+          (r.classId === selectedClassRecord.id ||
+            (Boolean(selectedClassRecord.teacherUid) &&
+              r.teacherUid === selectedClassRecord.teacherUid))
+      ) ||
+      null
+    );
+  }, [selectedClassRecord, selectedReportType, currentPeriodKey, approvalById, reportApprovals]);
 
   const activeBundle = useMemo(() => {
     if (!selectedClassRecord) return null;
@@ -743,43 +765,46 @@ export const PrincipalReportApprovalView: React.FC<
         </div>
 
         {/* Rounded Filter Bar */}
-        <div className="rounded-2xl bg-slate-100/90 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div>
-            <label className="block text-[11.5px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+        <div className="rounded-2xl bg-slate-100/90 dark:bg-slate-800/70 p-3.5 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="min-w-0">
+            <label className="block text-[11.5px] font-bold text-slate-600 dark:text-slate-300 mb-1.5">
               កម្រិតថ្នាក់
             </label>
-            <select
-              value={gradeFilter}
-              onChange={(e) => setGradeFilter(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0B3566]/30"
-            >
-              <option value="all">ទាំងអស់</option>
-              {gradeOptions.map((g) => (
-                <option key={g} value={String(g)}>
-                  ថ្នាក់ទី {toKhmerDigits(g)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-[11.5px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-              ស្វែងរក
-            </label>
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ស្វែងរកថ្នាក់ ឬគ្រូ..."
-                className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0B3566]/30"
+              <select
+                value={gradeFilter}
+                onChange={(e) => setGradeFilter(e.target.value)}
+                className="w-full h-10 pl-3.5 pr-9 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-700 dark:text-slate-100 appearance-none focus:outline-none focus:ring-2 focus:ring-[#0B3566]/30 cursor-pointer"
+              >
+                <option value="all">ទាំងអស់</option>
+                {gradeOptions.map((g) => (
+                  <option key={g} value={String(g)}>
+                    ថ្នាក់ទី {toKhmerDigits(g)}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
               />
             </div>
           </div>
 
-          <div>
-            <label className="block text-[11.5px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+          <div className="min-w-0">
+            <label className="block text-[11.5px] font-bold text-slate-600 dark:text-slate-300 mb-1.5">
+              ស្វែងរក
+            </label>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="ស្វែងរកថ្នាក់ ឬគ្រូ..."
+              className="w-full h-10 px-3.5 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0B3566]/30"
+            />
+          </div>
+
+          <div className="col-span-2 sm:col-span-1 lg:col-span-1 min-w-0">
+            <label className="block text-[11.5px] font-bold text-slate-600 dark:text-slate-300 mb-1.5">
               ប្រភេទរបាយការណ៍
             </label>
             <select
@@ -787,7 +812,7 @@ export const PrincipalReportApprovalView: React.FC<
               onChange={(e) =>
                 setSelectedReportType(e.target.value as ReportApprovalType)
               }
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0B3566]/30"
+              className="w-full h-10 px-3 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0B3566]/30"
             >
               {availableReportTypes.map((r) => (
                 <option key={r.type} value={r.type}>
@@ -798,15 +823,15 @@ export const PrincipalReportApprovalView: React.FC<
           </div>
 
           {selectedReportType !== 'attendance_annual' && (
-            <div>
-              <label className="block text-[11.5px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+            <div className="col-span-2 sm:col-span-1 lg:col-span-1 min-w-0">
+              <label className="block text-[11.5px] font-bold text-slate-600 dark:text-slate-300 mb-1.5">
                 ខែ / ឆ្នាំ
               </label>
               <div className="grid grid-cols-2 gap-1.5">
                 <select
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                  className="h-10 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0B3566]/30"
+                  className="h-10 px-2 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0B3566]/30"
                 >
                   {KHMER_MONTHS.map((m) => (
                     <option key={m.value} value={m.value}>
@@ -817,7 +842,7 @@ export const PrincipalReportApprovalView: React.FC<
                 <select
                   value={selectedYear}
                   onChange={(e) => setSelectedYear(Number(e.target.value))}
-                  className="h-10 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0B3566]/30"
+                  className="h-10 px-2 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0B3566]/30"
                 >
                   {[selectedYear - 1, selectedYear, selectedYear + 1].map(
                     (y) => (
@@ -872,7 +897,7 @@ export const PrincipalReportApprovalView: React.FC<
           <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 shadow-2xs">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
               <span className="w-2 h-2 rounded-full bg-slate-400" />
-              <span>មិនទាន់ផ្ញើ</span>
+              <span>មិនទាន់ស្នើ</span>
             </div>
             <div className="mt-1.5 text-2xl font-extrabold text-slate-600 dark:text-slate-300">
               {toKhmerDigits(kpiCounts.unsent)}
@@ -880,8 +905,91 @@ export const PrincipalReportApprovalView: React.FC<
           </div>
         </div>
 
-        {/* Navy Header Approval Table */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+        {/* Mobile Class Approval Cards */}
+        <div className="md:hidden space-y-2.5">
+          {tableRows.length === 0 ? (
+            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 py-10 px-4 text-center text-sm text-slate-500 dark:text-slate-400">
+              មិនមានថ្នាក់រៀនត្រូវនឹងការស្វែងរកទេ។
+            </div>
+          ) : (
+            tableRows.map((row, idx) => {
+              const badge =
+                row.status === 'approved'
+                  ? {
+                      label: 'រួចរាល់',
+                      dot: 'bg-emerald-500',
+                      cls: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300',
+                    }
+                  : row.status === 'pending'
+                  ? {
+                      label: 'រង់ចាំ',
+                      dot: 'bg-amber-500',
+                      cls: 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300',
+                    }
+                  : {
+                      label: 'មិនទាន់ស្នើ',
+                      dot: 'bg-slate-400',
+                      cls: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300',
+                    };
+
+              return (
+                <button
+                  key={row.cls.id}
+                  type="button"
+                  onClick={() => setSelectedClassId(row.cls.id)}
+                  className="w-full text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/85 dark:border-slate-800 p-4 shadow-2xs hover:border-blue-200 dark:hover:border-blue-800/70 active:scale-[0.99] transition-all cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-extrabold text-slate-900 dark:text-slate-100 leading-snug truncate">
+                        {toKhmerDigits(idx + 1)}. {formatClassLabel(row.cls.name)}
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        {row.teacherName}
+                      </div>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold shrink-0 ${badge.cls}`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${badge.dot}`}
+                      />
+                      <span>{badge.label}</span>
+                    </span>
+                  </div>
+
+                  <div className="border-t border-dashed border-slate-200 dark:border-slate-700/80 my-3" />
+
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="text-left min-w-0">
+                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        គ្រូ
+                      </div>
+                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-200 mt-0.5">
+                        {row.approval?.teacherSigned
+                          ? formatIsoDateKhmer(row.approval.teacherSignedAt)
+                          : '—'}
+                      </div>
+                    </div>
+                    <div className="text-right min-w-0">
+                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        នាយក
+                      </div>
+                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-200 mt-0.5">
+                        {row.approval?.principalSigned
+                          ? formatIsoDateKhmer(row.approval.principalSignedAt)
+                          : '—'}
+                      </div>
+                    </div>
+                  </div>
+                </button>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop Navy Header Approval Table */}
+        <div className="hidden md:block rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] border-collapse">
               <thead>
@@ -919,7 +1027,7 @@ export const PrincipalReportApprovalView: React.FC<
                             cls: 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300',
                           }
                         : {
-                            label: 'មិនទាន់ផ្ញើ',
+                            label: 'មិនទាន់ស្នើ',
                             dot: 'bg-slate-400',
                             cls: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300',
                           };

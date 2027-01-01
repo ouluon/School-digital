@@ -7,7 +7,7 @@ import { isValidProfileSignatureUrl } from '../services/userProfile';
 
 interface TeacherSignatureSlotProps {
   signed: boolean;
-  onToggleSigned: (next: boolean) => void;
+  onToggleSigned: (next: boolean, savedDataUrl?: string) => void;
   gapHeightPx: number;
   maxImgHeightPx?: number;
   maxImgWidthPx?: number;
@@ -48,7 +48,13 @@ export const TeacherSignatureSlot: React.FC<TeacherSignatureSlotProps> = ({
   periodKey,
 }) => {
   const { profile, openSignaturePad } = useUserProfileContext();
-  const { isPrincipalReviewMode, getApproval } = useReportApprovalContext();
+  const {
+    isPrincipalReviewMode,
+    approvalsLoaded,
+    getApproval,
+    syncTeacherSignature,
+  } = useReportApprovalContext();
+  const backfilledKeyRef = React.useRef<string>('');
 
   const safeGap = Math.max(8, Math.round(gapHeightPx));
   const scaleFactor = Math.max(50, Math.min(180, sigScale)) / 100;
@@ -105,13 +111,40 @@ export const TeacherSignatureSlot: React.FC<TeacherSignatureSlotProps> = ({
       ? profile.signatureDataUrl
       : '';
 
+  // Repair any approval previously marked teacherSigned with an empty image (e.g. from first-time draw)
+  React.useEffect(() => {
+    if (isPrincipalReviewMode || !approvalsLoaded || !reportType || !periodKey) return;
+    if (!signed || !savedSignature) return;
+    const approval = getApproval(reportType, periodKey);
+    if (!approval || !approval.teacherSigned || approval.teacherSignatureDataUrl) return;
+    const repairKey = `${approval.id}:${savedSignature.length}`;
+    if (backfilledKeyRef.current === repairKey) return;
+    backfilledKeyRef.current = repairKey;
+    void syncTeacherSignature({
+      reportType,
+      periodKey,
+      periodLabel: approval.periodLabel || periodKey,
+      teacherSigned: true,
+      teacherSignatureDataUrl: savedSignature,
+    });
+  }, [
+    isPrincipalReviewMode,
+    approvalsLoaded,
+    reportType,
+    periodKey,
+    signed,
+    savedSignature,
+    getApproval,
+    syncTeacherSignature,
+  ]);
+
   const handleSignClick = () => {
     if (savedSignature) {
-      onToggleSigned(true);
+      onToggleSigned(true, savedSignature);
       return;
     }
-    openSignaturePad(() => {
-      onToggleSigned(true);
+    openSignaturePad((newDataUrl) => {
+      onToggleSigned(true, newDataUrl);
     });
   };
 

@@ -20,6 +20,7 @@ interface ReportApprovalContextValue {
   teacherUid: string;
   teacherName: string;
   approvals: ReportApprovalRecord[];
+  approvalsLoaded: boolean;
   isPrincipalReviewMode: boolean;
   isPrincipalSigning: boolean;
   initialPeriodType?: 'monthly' | 'semester1' | 'semester2' | 'annual';
@@ -46,6 +47,7 @@ const ReportApprovalContext = createContext<ReportApprovalContextValue>({
   teacherUid: '',
   teacherName: '',
   approvals: [],
+  approvalsLoaded: false,
   isPrincipalReviewMode: false,
   isPrincipalSigning: false,
   getApproval: () => null,
@@ -87,6 +89,7 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
 }) => {
   const isPrincipalReviewMode = mode === 'principal';
   const [liveApprovals, setLiveApprovals] = useState<ReportApprovalRecord[]>([]);
+  const [liveApprovalsLoaded, setLiveApprovalsLoaded] = useState(false);
   const [resolvedClass, setResolvedClass] = useState<{
     id: string;
     name: string;
@@ -120,14 +123,19 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
   useEffect(() => {
     if (isPrincipalReviewMode || !enabled || !schoolId || !teacherUid) {
       setLiveApprovals([]);
+      setLiveApprovalsLoaded(false);
       return;
     }
     const unsub = subscribeTeacherReportApprovals(
       schoolId,
       teacherUid,
-      (list) => setLiveApprovals(list),
+      (list) => {
+        setLiveApprovals(list);
+        setLiveApprovalsLoaded(true);
+      },
       () => {
         // Keep current approvals on transient network errors
+        setLiveApprovalsLoaded(true);
       }
     );
     return () => unsub();
@@ -135,11 +143,12 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
 
   const effectiveApprovals = useMemo(() => {
     if (isPrincipalReviewMode && overrideApprovals) {
-      return overrideApprovals.filter(
-        (a) =>
-          (!classId || a.classId === classId) &&
-          (!teacherUid || !a.teacherUid || a.teacherUid === teacherUid)
-      );
+      return overrideApprovals.filter((a) => {
+        if (classId && a.classId === classId) {
+          return !teacherUid || !a.teacherUid || a.teacherUid === teacherUid;
+        }
+        return Boolean(teacherUid) && a.teacherUid === teacherUid;
+      });
     }
     return liveApprovals;
   }, [isPrincipalReviewMode, overrideApprovals, liveApprovals, classId, teacherUid]);
@@ -153,11 +162,18 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
       const matchingType = effectiveApprovals.filter((a) => a.reportType === reportType);
       if (matchingType.length === 0) return null;
 
+      const byClass = classId
+        ? matchingType.filter((a) => a.classId === classId)
+        : matchingType;
+      const prioritized = byClass.length > 0 ? byClass : matchingType;
+
       if (periodKey) {
         const cleanKey = periodKey.replace(/[^a-zA-Z0-9_-]/g, '_');
-        const exact = matchingType.find((a) => a.periodKey === cleanKey);
-        if (exact) return exact;
-        const exactSigned = matchingType
+        const exactInClass = byClass.find((a) => a.periodKey === cleanKey);
+        if (exactInClass) return exactInClass;
+        const exactAny = prioritized.find((a) => a.periodKey === cleanKey);
+        if (exactAny) return exactAny;
+        const exactSigned = prioritized
           .filter((a) => a.principalSigned)
           .sort((a, b) => b.updatedAtMs - a.updatedAtMs);
         if (exactSigned.length > 0 && cleanKey.startsWith('annual-')) {
@@ -167,7 +183,7 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
 
       return null;
     },
-    [effectiveApprovals]
+    [effectiveApprovals, classId]
   );
 
   const syncTeacherSignature = useCallback(
@@ -179,12 +195,29 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
       teacherSignatureDataUrl?: string;
     }) => {
       if (isPrincipalReviewMode || !enabled || !schoolId || !teacherUid) return;
-      const targetClassId = resolvedClass.id;
+      let targetClassId = resolvedClass.id;
+      let targetClassName = resolvedClass.name || fallbackClassName;
+      if (!targetClassId) {
+        try {
+          const found = await resolveTeacherSchoolClassId(
+            schoolId,
+            teacherUid,
+            fallbackClassName
+          );
+          if (found) {
+            targetClassId = found.id;
+            targetClassName = found.name || fallbackClassName;
+            setResolvedClass(found);
+          }
+        } catch {
+          // Non-fatal
+        }
+      }
       if (!targetClassId) return;
       await syncTeacherSignatureToSchoolApproval({
         schoolId,
         classId: targetClassId,
-        className: resolvedClass.name || fallbackClassName,
+        className: targetClassName,
         teacherUid,
         teacherName,
         reportType: params.reportType,
@@ -207,6 +240,7 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
       teacherUid,
       teacherName,
       approvals: effectiveApprovals,
+      approvalsLoaded: isPrincipalReviewMode ? true : liveApprovalsLoaded,
       isPrincipalReviewMode,
       isPrincipalSigning,
       initialPeriodType,
@@ -224,6 +258,7 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
       teacherUid,
       teacherName,
       effectiveApprovals,
+      liveApprovalsLoaded,
       isPrincipalReviewMode,
       isPrincipalSigning,
       initialPeriodType,

@@ -3417,7 +3417,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             signed={docConfig.teacherSigned}
             reportType="ranking"
             periodKey={approvalPeriodKey}
-            onToggleSigned={(next) => {
+            onToggleSigned={(next, savedDataUrl) => {
               updateDocConfig('teacherSigned', next);
               void syncTeacherSignature({
                 reportType: 'ranking',
@@ -3425,7 +3425,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 periodLabel: periodSubtitleLabel,
                 teacherSigned: next,
                 teacherSignatureDataUrl: next
-                  ? teacherProfile?.signatureDataUrl
+                  ? savedDataUrl || teacherProfile?.signatureDataUrl
                   : '',
               });
             }}
@@ -3983,7 +3983,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             signed={honorDocConfig.teacherSigned}
             reportType="honor"
             periodKey={approvalPeriodKey}
-            onToggleSigned={(next) => {
+            onToggleSigned={(next, savedDataUrl) => {
               updateHonorDocConfig('teacherSigned', next);
               void syncTeacherSignature({
                 reportType: 'honor',
@@ -3991,7 +3991,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 periodLabel: periodSubtitleLabel,
                 teacherSigned: next,
                 teacherSignatureDataUrl: next
-                  ? teacherProfile?.signatureDataUrl
+                  ? savedDataUrl || teacherProfile?.signatureDataUrl
                   : '',
               });
             }}
