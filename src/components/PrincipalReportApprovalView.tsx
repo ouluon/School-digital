@@ -66,10 +66,21 @@ interface PrincipalReportApprovalViewProps {
   onShowToast: (text: string) => void;
 }
 
-function formatIsoDateKhmer(isoDate?: string): string {
-  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '—';
-  const [y, m, d] = isoDate.split('-');
-  return toKhmerDigits(`${d}/${m}/${y}`);
+function formatIsoDateKhmer(isoDate?: string, fallbackMs?: number): string {
+  if (isoDate && /^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
+    const [y, m, d] = isoDate.split('-');
+    return toKhmerDigits(`${d}/${m}/${y}`);
+  }
+  if (fallbackMs && Number.isFinite(fallbackMs)) {
+    const dt = new Date(fallbackMs);
+    if (!Number.isNaN(dt.getTime())) {
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const d = String(dt.getDate()).padStart(2, '0');
+      return toKhmerDigits(`${d}/${m}/${y}`);
+    }
+  }
+  return '—';
 }
 
 function formatClassLabel(className?: string): string {
@@ -766,43 +777,6 @@ export const PrincipalReportApprovalView: React.FC<
 
         {/* Rounded Filter Bar */}
         <div className="rounded-2xl bg-slate-100/90 dark:bg-slate-800/70 p-3.5 grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="min-w-0">
-            <label className="block text-[11.5px] font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-              កម្រិតថ្នាក់
-            </label>
-            <div className="relative">
-              <select
-                value={gradeFilter}
-                onChange={(e) => setGradeFilter(e.target.value)}
-                className="w-full h-10 pl-3.5 pr-9 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-700 dark:text-slate-100 appearance-none focus:outline-none focus:ring-2 focus:ring-[#0B3566]/30 cursor-pointer"
-              >
-                <option value="all">ទាំងអស់</option>
-                {gradeOptions.map((g) => (
-                  <option key={g} value={String(g)}>
-                    ថ្នាក់ទី {toKhmerDigits(g)}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                aria-hidden="true"
-                className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              />
-            </div>
-          </div>
-
-          <div className="min-w-0">
-            <label className="block text-[11.5px] font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-              ស្វែងរក
-            </label>
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ស្វែងរកថ្នាក់ ឬគ្រូ..."
-              className="w-full h-10 px-3.5 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0B3566]/30"
-            />
-          </div>
-
           <div className="col-span-2 sm:col-span-1 lg:col-span-1 min-w-0">
             <label className="block text-[11.5px] font-bold text-slate-600 dark:text-slate-300 mb-1.5">
               ប្រភេទរបាយការណ៍
@@ -855,10 +829,47 @@ export const PrincipalReportApprovalView: React.FC<
               </div>
             </div>
           )}
+
+          <div className="min-w-0">
+            <label className="block text-[11.5px] font-bold text-slate-600 dark:text-slate-300 mb-1.5">
+              កម្រិតថ្នាក់
+            </label>
+            <div className="relative">
+              <select
+                value={gradeFilter}
+                onChange={(e) => setGradeFilter(e.target.value)}
+                className="w-full h-10 pl-3.5 pr-9 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-700 dark:text-slate-100 appearance-none focus:outline-none focus:ring-2 focus:ring-[#0B3566]/30 cursor-pointer"
+              >
+                <option value="all">ទាំងអស់</option>
+                {gradeOptions.map((g) => (
+                  <option key={g} value={String(g)}>
+                    ថ្នាក់ទី {toKhmerDigits(g)}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              />
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <label className="block text-[11.5px] font-bold text-slate-600 dark:text-slate-300 mb-1.5">
+              ស្វែងរក
+            </label>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="ស្វែងរកថ្នាក់ ឬគ្រូ..."
+              className="w-full h-10 px-3.5 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0B3566]/30"
+            />
+          </div>
         </div>
 
         {/* Centered Moul Title */}
-        <h2 className="text-center font-['Moul','Hanuman',serif] text-lg sm:text-xl text-slate-800 dark:text-slate-100 pt-1">
+        <h2 className="text-center font-['Moul','Hanuman',serif] font-normal text-lg sm:text-xl text-slate-800 dark:text-slate-100 pt-1">
           របាយការណ៍ ៖ &nbsp;{activeMeta.label}
         </h2>
 
@@ -967,7 +978,10 @@ export const PrincipalReportApprovalView: React.FC<
                       </div>
                       <div className="text-xs font-semibold text-slate-700 dark:text-slate-200 mt-0.5">
                         {row.approval?.teacherSigned
-                          ? formatIsoDateKhmer(row.approval.teacherSignedAt)
+                          ? formatIsoDateKhmer(
+                              row.approval.teacherSignedAt,
+                              row.approval.updatedAtMs
+                            )
                           : '—'}
                       </div>
                     </div>
@@ -977,7 +991,10 @@ export const PrincipalReportApprovalView: React.FC<
                       </div>
                       <div className="text-xs font-semibold text-slate-700 dark:text-slate-200 mt-0.5">
                         {row.approval?.principalSigned
-                          ? formatIsoDateKhmer(row.approval.principalSignedAt)
+                          ? formatIsoDateKhmer(
+                              row.approval.principalSignedAt,
+                              row.approval.updatedAtMs
+                            )
                           : '—'}
                       </div>
                     </div>
@@ -1051,12 +1068,18 @@ export const PrincipalReportApprovalView: React.FC<
                         </td>
                         <td className="py-3.5 px-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                           {row.approval?.teacherSigned
-                            ? formatIsoDateKhmer(row.approval.teacherSignedAt)
+                            ? formatIsoDateKhmer(
+                                row.approval.teacherSignedAt,
+                                row.approval.updatedAtMs
+                              )
                             : '—'}
                         </td>
                         <td className="py-3.5 px-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                           {row.approval?.principalSigned
-                            ? formatIsoDateKhmer(row.approval.principalSignedAt)
+                            ? formatIsoDateKhmer(
+                                row.approval.principalSignedAt,
+                                row.approval.updatedAtMs
+                              )
                             : '—'}
                         </td>
                         <td className="py-3.5 px-4 text-center">
