@@ -52,6 +52,7 @@ import {
 } from './PrincipalApprovalSlot';
 import {
   DEFAULT_SIGNATURE_STAMP_ADJUST,
+  PrincipalSignatureStampFields,
   SignatureStampAdjustValues,
   SignatureStampPositionControls,
   normalizeSignatureStampAdjust,
@@ -380,9 +381,21 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
     syncTeacherSignature,
     isPrincipalReviewMode,
     principalStampConfig,
+    isPrincipalStampEditorOpen,
+    onTogglePrincipalStampEditor,
+    onClosePrincipalStampEditor,
+    onUpdatePrincipalStampConfig,
+    onResetPrincipalStampConfig,
     initialMonth,
   } = useReportApprovalContext();
   const activePrincipalCfg = isPrincipalReviewMode ? principalStampConfig : undefined;
+  const showPrincipalStampEditor = Boolean(
+    isPrincipalReviewMode &&
+      isPrincipalStampEditorOpen &&
+      activePrincipalCfg &&
+      onUpdatePrincipalStampConfig &&
+      onResetPrincipalStampConfig
+  );
   const isPortrait = reportType === 'monthly-extract';
   const initialAtt = getAttendanceMonthYear(settings);
   const [selectedMonth, setSelectedMonth] = useState<number>(
@@ -3058,19 +3071,35 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
             </div>
           )}
 
-          {!isPrincipalReviewMode && (
+          {isPrincipalReviewMode && onTogglePrincipalStampEditor ? (
             <button
               type="button"
-              onClick={() => setDocEditorOpen((v) => !v)}
+              onClick={onTogglePrincipalStampEditor}
+              aria-expanded={Boolean(isPrincipalStampEditorOpen)}
               className={`h-10 px-3.5 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer ${
-                docEditorOpen
+                isPrincipalStampEditorOpen
                   ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-400 dark:border-blue-600 text-blue-700 dark:text-blue-300'
                   : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
               }`}
             >
               <SlidersHorizontal className="w-4 h-4" />
-              <span>កែប្រែឯកសារ</span>
+              <span>កែប្រែ</span>
             </button>
+          ) : (
+            !isPrincipalReviewMode && (
+              <button
+                type="button"
+                onClick={() => setDocEditorOpen((v) => !v)}
+                className={`h-10 px-3.5 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer ${
+                  docEditorOpen
+                    ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-400 dark:border-blue-600 text-blue-700 dark:text-blue-300'
+                    : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                <SlidersHorizontal className="w-4 h-4" />
+                <span>កែប្រែឯកសារ</span>
+              </button>
+            )
           )}
 
           <button
@@ -3096,7 +3125,9 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
           className={`w-full min-w-0 flex-1 pb-2 ${
             isPortrait ? 'overflow-hidden' : 'overflow-x-auto'
           } ${
-            docEditorOpen ? 'max-h-[42vh] overflow-y-auto lg:max-h-none lg:overflow-y-visible' : ''
+            (isPrincipalReviewMode ? showPrincipalStampEditor : docEditorOpen)
+              ? 'max-h-[42vh] overflow-y-auto lg:max-h-none lg:overflow-y-visible'
+              : ''
           }`}
         >
           {isPortrait ? (
@@ -3106,8 +3137,38 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
           )}
         </div>
 
+        {/* Desktop Right Side Editor (Principal Stamp/Signature) */}
+        {showPrincipalStampEditor &&
+          activePrincipalCfg &&
+          onUpdatePrincipalStampConfig &&
+          onResetPrincipalStampConfig && (
+            <aside className="hidden lg:block w-[340px] shrink-0 sticky top-4 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-lg p-4 max-h-[calc(100vh-110px)] overflow-y-auto">
+              <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200/80 dark:border-slate-700/80">
+                <div className="flex items-center gap-2 min-w-0">
+                  <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                    កែប្រែត្រា និងហត្ថលេខា
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={onClosePrincipalStampEditor}
+                  aria-label="បិទផ្ទាំងកែប្រែ"
+                  className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <PrincipalSignatureStampFields
+                config={activePrincipalCfg}
+                onChange={onUpdatePrincipalStampConfig}
+                onReset={onResetPrincipalStampConfig}
+              />
+            </aside>
+          )}
+
         {/* Desktop Right Side Editor */}
-        {docEditorOpen && (
+        {!isPrincipalReviewMode && docEditorOpen && (
           <aside className="hidden lg:block w-[340px] shrink-0 sticky top-4 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-lg p-4 max-h-[calc(100vh-110px)] overflow-y-auto">
             <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200/80 dark:border-slate-700/80">
               <div className="flex items-center gap-2 min-w-0">
@@ -3130,8 +3191,44 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
         )}
       </div>
 
+      {/* Mobile Bottom-Half Editor Sheet (Principal Stamp/Signature) */}
+      {showPrincipalStampEditor &&
+        activePrincipalCfg &&
+        onUpdatePrincipalStampConfig &&
+        onResetPrincipalStampConfig &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="lg:hidden fixed inset-x-0 bottom-0 z-[100] h-[52vh] bg-white dark:bg-slate-900 rounded-t-3xl border-t border-slate-200 dark:border-slate-700 shadow-2xl flex flex-col">
+            <div className="px-4 py-3 border-b border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                  កែប្រែត្រា និងហត្ថលេខា
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={onClosePrincipalStampEditor}
+                aria-label="បិទ"
+                className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              <PrincipalSignatureStampFields
+                config={activePrincipalCfg}
+                onChange={onUpdatePrincipalStampConfig}
+                onReset={onResetPrincipalStampConfig}
+              />
+            </div>
+          </div>,
+          document.body
+        )}
+
       {/* Mobile Bottom-Half Editor Sheet */}
-      {docEditorOpen &&
+      {!isPrincipalReviewMode &&
+        docEditorOpen &&
         typeof document !== 'undefined' &&
         createPortal(
           <div className="lg:hidden fixed inset-x-0 bottom-0 z-[100] h-[52vh] bg-white dark:bg-slate-900 rounded-t-3xl border-t border-slate-200 dark:border-slate-700 shadow-2xl flex flex-col">

@@ -55,6 +55,7 @@ import {
 } from './PrincipalApprovalSlot';
 import {
   DEFAULT_SIGNATURE_STAMP_ADJUST,
+  PrincipalSignatureStampFields,
   SignatureStampAdjustValues,
   SignatureStampPositionControls,
   normalizeSignatureStampAdjust,
@@ -449,10 +450,22 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
     syncTeacherSignature,
     isPrincipalReviewMode,
     principalStampConfig,
+    isPrincipalStampEditorOpen,
+    onTogglePrincipalStampEditor,
+    onClosePrincipalStampEditor,
+    onUpdatePrincipalStampConfig,
+    onResetPrincipalStampConfig,
     initialPeriodType,
     initialMonth,
   } = useReportApprovalContext();
   const activePrincipalCfg = isPrincipalReviewMode ? principalStampConfig : undefined;
+  const showPrincipalStampEditor = Boolean(
+    isPrincipalReviewMode &&
+      isPrincipalStampEditorOpen &&
+      activePrincipalCfg &&
+      onUpdatePrincipalStampConfig &&
+      onResetPrincipalStampConfig
+  );
   const defaultMonthly = getMonthlyScoresMonthYear(settings);
   const [periodType, setPeriodType] = useState<ScoreSheetPeriodType>(
     initialPeriodType === 'semester1' || initialPeriodType === 'semester2'
@@ -2848,21 +2861,37 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
             ជ្រើសរើស ប្រចាំខែ ឆមាសទី១ ឬឆមាសទី២ និងប្រចាំឆ្នាំ
           </label>
           <div className="flex items-center gap-1.5 shrink-0">
-            {!isPrincipalReviewMode && (
+            {isPrincipalReviewMode && onTogglePrincipalStampEditor ? (
               <button
                 type="button"
-                onClick={() => setIsDocEditorOpen((v) => !v)}
-                aria-expanded={isDocEditorOpen}
+                onClick={onTogglePrincipalStampEditor}
+                aria-expanded={Boolean(isPrincipalStampEditorOpen)}
                 className={`h-7 sm:h-8 px-2.5 sm:px-3 rounded-full border text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-colors whitespace-nowrap cursor-pointer ${
-                  isDocEditorOpen
+                  isPrincipalStampEditorOpen
                     ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-200'
                     : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
                 }`}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span className="sm:hidden">កែប្រែ</span>
-                <span className="hidden sm:inline">កែប្រែឯកសារ</span>
+                <span>កែប្រែ</span>
               </button>
+            ) : (
+              !isPrincipalReviewMode && (
+                <button
+                  type="button"
+                  onClick={() => setIsDocEditorOpen((v) => !v)}
+                  aria-expanded={isDocEditorOpen}
+                  className={`h-7 sm:h-8 px-2.5 sm:px-3 rounded-full border text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-colors whitespace-nowrap cursor-pointer ${
+                    isDocEditorOpen
+                      ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-200'
+                      : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span className="sm:hidden">កែប្រែ</span>
+                  <span className="hidden sm:inline">កែប្រែឯកសារ</span>
+                </button>
+              )
             )}
             <button
               type="button"
@@ -2916,7 +2945,7 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
       {/* Main Sheet Preview + Desktop Right-Side Editor */}
       <div
         className={
-          isDocEditorOpen
+          (isPrincipalReviewMode ? showPrincipalStampEditor : isDocEditorOpen)
             ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_350px] xl:grid-cols-[minmax(0,1fr)_380px] lg:gap-4 lg:items-start'
             : ''
         }
@@ -2928,7 +2957,37 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
         </div>
 
         {/* Desktop Right-Side Sticky Editor */}
-        {isDocEditorOpen && (
+        {showPrincipalStampEditor &&
+          activePrincipalCfg &&
+          onUpdatePrincipalStampConfig &&
+          onResetPrincipalStampConfig && (
+            <aside className="hidden lg:flex lg:flex-col surface-card rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-sm lg:sticky lg:top-4 max-h-[calc(100dvh-2rem)] overflow-hidden">
+              <div className="px-3.5 py-3 border-b border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                    កែប្រែត្រា និងហត្ថលេខា
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={onClosePrincipalStampEditor}
+                  aria-label="បិទផ្ទាំងកែប្រែ"
+                  className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-500 flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-3.5">
+                <PrincipalSignatureStampFields
+                  config={activePrincipalCfg}
+                  onChange={onUpdatePrincipalStampConfig}
+                  onReset={onResetPrincipalStampConfig}
+                />
+              </div>
+            </aside>
+          )}
+        {!isPrincipalReviewMode && isDocEditorOpen && (
           <aside className="hidden lg:flex lg:flex-col surface-card rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-sm lg:sticky lg:top-4 max-h-[calc(100dvh-2rem)] overflow-hidden">
             <div className="px-3.5 pt-3.5 pb-2.5 border-b border-slate-200/80 dark:border-slate-700/80 space-y-2.5 shrink-0">
               <div className="flex items-center justify-between gap-2">
@@ -2964,8 +3023,53 @@ export const ScoreSheetReportView: React.FC<ScoreSheetReportViewProps> = ({
         )}
       </div>
 
+      {/* Mobile Split-Screen Live Editor (Principal Stamp/Signature) */}
+      {showPrincipalStampEditor &&
+        activePrincipalCfg &&
+        onUpdatePrincipalStampConfig &&
+        onResetPrincipalStampConfig &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="lg:hidden fixed inset-0 z-[105] flex flex-col bg-slate-900/60 backdrop-blur-xs">
+            <div className="flex-1 min-h-0 flex flex-col justify-center p-2 overflow-auto">
+              <div className="w-full max-w-lg mx-auto bg-white rounded-xl shadow-lg overflow-hidden p-1">
+                <ScaledLandscapeSheet>{liveSheetPaper}</ScaledLandscapeSheet>
+              </div>
+            </div>
+            <div className="h-[52dvh] bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border-t border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden">
+              <div className="px-3.5 pt-2.5 pb-2 border-b border-slate-200 dark:border-slate-800 shrink-0">
+                <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto mb-2" />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      កែប្រែត្រា និងហត្ថលេខា
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onClosePrincipalStampEditor}
+                    className="h-7 px-2.5 rounded-lg bg-blue-600 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    រួចរាល់
+                  </button>
+                </div>
+              </div>
+              <div className="flex-1 overflow-y-auto p-3.5 pb-6">
+                <PrincipalSignatureStampFields
+                  config={activePrincipalCfg}
+                  onChange={onUpdatePrincipalStampConfig}
+                  onReset={onResetPrincipalStampConfig}
+                />
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
       {/* Mobile Split-Screen Live Editor */}
-      {isDocEditorOpen &&
+      {!isPrincipalReviewMode &&
+        isDocEditorOpen &&
         typeof document !== 'undefined' &&
         createPortal(
           <div className="lg:hidden fixed inset-0 z-[105] flex flex-col bg-slate-900/60 backdrop-blur-xs">

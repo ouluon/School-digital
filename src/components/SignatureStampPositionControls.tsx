@@ -451,3 +451,59 @@ export const SignatureStampPositionControls: React.FC<
     </div>
   );
 };
+
+interface PrincipalSignatureStampFieldsProps {
+  config: PrincipalSignatureStampConfig;
+  onChange: <K extends keyof PrincipalSignatureStampConfig>(
+    key: K,
+    value: PrincipalSignatureStampConfig[K]
+  ) => void;
+  onReset: () => void;
+}
+
+export const PrincipalSignatureStampFields: React.FC<
+  PrincipalSignatureStampFieldsProps
+> = ({ config, onChange, onReset }) => (
+  <SignatureStampPositionControls
+    values={{
+      stampScale: config.stampScale,
+      stampOffsetX: config.stampOffsetX,
+      stampOffsetY: config.stampOffsetY,
+      principalSigScale: config.principalSigScale,
+      principalSigOffsetX: config.principalSigOffsetX,
+      principalSigOffsetY: config.principalSigOffsetY,
+      teacherSigScale: 100,
+      teacherSigOffsetX: 0,
+      teacherSigOffsetY: 0,
+      directorNameScale: config.directorNameScale,
+    }}
+    defaultValues={DEFAULT_PRINCIPAL_SIGNATURE_STAMP_CONFIG}
+    showDirectorControls
+    showTeacherControls={false}
+    onChange={(key, value) => {
+      if (
+        key === 'stampScale' ||
+        key === 'stampOffsetX' ||
+        key === 'stampOffsetY' ||
+        key === 'principalSigScale' ||
+        key === 'principalSigOffsetX' ||
+        key === 'principalSigOffsetY' ||
+        key === 'directorNameScale'
+      ) {
+        onChange(key, value);
+      }
+    }}
+    onReset={onReset}
+    nameControls={{
+      directorNameGapPx: config.directorNameGapPx,
+      directorNameOffsetX: config.directorNameOffsetX,
+      defaultDirectorGapPx:
+        DEFAULT_PRINCIPAL_SIGNATURE_STAMP_CONFIG.directorNameGapPx,
+      defaultDirectorOffsetX:
+        DEFAULT_PRINCIPAL_SIGNATURE_STAMP_CONFIG.directorNameOffsetX,
+      onChangeDirectorGap: (v) => onChange('directorNameGapPx', v),
+      onChangeDirectorOffsetX: (v) => onChange('directorNameOffsetX', v),
+    }}
+  />
+);
+

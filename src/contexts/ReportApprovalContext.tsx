@@ -25,6 +25,14 @@ interface ReportApprovalContextValue {
   isPrincipalReviewMode: boolean;
   isPrincipalSigning: boolean;
   principalStampConfig?: PrincipalSignatureStampConfig;
+  isPrincipalStampEditorOpen?: boolean;
+  onTogglePrincipalStampEditor?: () => void;
+  onClosePrincipalStampEditor?: () => void;
+  onUpdatePrincipalStampConfig?: <K extends keyof PrincipalSignatureStampConfig>(
+    key: K,
+    value: PrincipalSignatureStampConfig[K]
+  ) => void;
+  onResetPrincipalStampConfig?: () => void;
   initialPeriodType?: 'monthly' | 'semester1' | 'semester2' | 'annual';
   initialMonth?: number;
   getApproval: (
@@ -67,6 +75,14 @@ interface ReportApprovalProviderProps {
   overrideApprovals?: ReportApprovalRecord[];
   isPrincipalSigning?: boolean;
   principalStampConfig?: PrincipalSignatureStampConfig;
+  isPrincipalStampEditorOpen?: boolean;
+  onTogglePrincipalStampEditor?: () => void;
+  onClosePrincipalStampEditor?: () => void;
+  onUpdatePrincipalStampConfig?: <K extends keyof PrincipalSignatureStampConfig>(
+    key: K,
+    value: PrincipalSignatureStampConfig[K]
+  ) => void;
+  onResetPrincipalStampConfig?: () => void;
   initialPeriodType?: 'monthly' | 'semester1' | 'semester2' | 'annual';
   initialMonth?: number;
   onPrincipalSign?: (params: PrincipalSignActionParams) => Promise<void>;
@@ -85,6 +101,11 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
   overrideApprovals,
   isPrincipalSigning = false,
   principalStampConfig,
+  isPrincipalStampEditorOpen,
+  onTogglePrincipalStampEditor,
+  onClosePrincipalStampEditor,
+  onUpdatePrincipalStampConfig,
+  onResetPrincipalStampConfig,
   initialPeriodType,
   initialMonth,
   onPrincipalSign,
@@ -248,6 +269,11 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
       isPrincipalReviewMode,
       isPrincipalSigning,
       principalStampConfig,
+      isPrincipalStampEditorOpen,
+      onTogglePrincipalStampEditor,
+      onClosePrincipalStampEditor,
+      onUpdatePrincipalStampConfig,
+      onResetPrincipalStampConfig,
       initialPeriodType,
       initialMonth,
       getApproval,
@@ -267,6 +293,11 @@ export const ReportApprovalProvider: React.FC<ReportApprovalProviderProps> = ({
       isPrincipalReviewMode,
       isPrincipalSigning,
       principalStampConfig,
+      isPrincipalStampEditorOpen,
+      onTogglePrincipalStampEditor,
+      onClosePrincipalStampEditor,
+      onUpdatePrincipalStampConfig,
+      onResetPrincipalStampConfig,
       initialPeriodType,
       initialMonth,
       getApproval,
