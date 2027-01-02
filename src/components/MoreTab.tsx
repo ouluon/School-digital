@@ -33,6 +33,7 @@ import {
   KHMER_MONTHS,
   MonthlyScoresByMonth,
   RemarksMap,
+  SEMESTER_EXAM_SUBJECTS,
   ScoreMap,
   Student,
   getMonthlyScoresMonthYear,
@@ -135,11 +136,65 @@ interface MoreTabProps {
 interface RankedStudentRow {
   index: number;
   student: Student;
+  total: number | null;
   average: number;
   rank: number;
   grade: string;
   passed: boolean;
   remark: string;
+}
+
+const SINGLE_TABLE_MAX_STUDENTS = 22;
+
+function splitKhmerFullName(rawName: string): { surname: string; given: string } | null {
+  const parts = rawName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return null;
+  return {
+    surname: parts[0],
+    given: parts.slice(1).join(' '),
+  };
+}
+
+function formatTotalScoreCell(total: number | null): string {
+  return total !== null ? total.toFixed(2) : '—';
+}
+
+function getRankingGradeHexColor(grade: string): string {
+  switch ((grade || '').trim().toUpperCase()) {
+    case 'A':
+      return '#15803d'; // Green
+    case 'B':
+      return '#1d4ed8'; // Blue
+    case 'C':
+      return '#c2410c'; // Orange
+    case 'D':
+      return '#7e22ce'; // Purple
+    case 'E':
+      return '#a16207'; // Dark Amber / Brown
+    case 'F':
+      return '#dc2626'; // Red
+    default:
+      return '#0f172a';
+  }
+}
+
+function getRankingGradeTextClass(grade: string): string {
+  switch ((grade || '').trim().toUpperCase()) {
+    case 'A':
+      return 'text-green-700';
+    case 'B':
+      return 'text-blue-700';
+    case 'C':
+      return 'text-orange-700';
+    case 'D':
+      return 'text-purple-700';
+    case 'E':
+      return 'text-yellow-700';
+    case 'F':
+      return 'text-red-600';
+    default:
+      return 'text-slate-900';
+  }
 }
 
 interface RankingDocConfig extends SignatureStampAdjustValues {
@@ -1079,6 +1134,21 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   // Compute student rows for the active period
   const computedRows = useMemo<RankedStudentRow[]>(() => {
     const passThreshold = settings.maxScore === 100 ? 50 : 5;
+    const sumSemesterExamScores = (
+      scores: Record<string, number | undefined> | undefined
+    ): number | null => {
+      if (!scores) return null;
+      let sum = 0;
+      let count = 0;
+      for (const sub of SEMESTER_EXAM_SUBJECTS) {
+        const val = scores[sub.key];
+        if (typeof val === 'number' && !Number.isNaN(val)) {
+          sum += val;
+          count++;
+        }
+      }
+      return count > 0 ? sum : null;
+    };
 
     if (periodType === 'monthly') {
       const targetYear = getCalendarYearForAcademicMonth(
@@ -1094,6 +1164,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         return {
           index: idx,
           student: stu,
+          total: res?.total ?? 0,
           average: avg,
           rank: res?.rank ?? 1,
           grade: res?.grade ?? 'F',
@@ -1125,6 +1196,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         return {
           index: idx,
           student: stu,
+          total: sumSemesterExamScores(semester1Scores[stu.id]),
           average: avg,
           rank: res?.rank ?? 1,
           grade: res?.grade ?? 'F',
@@ -1156,6 +1228,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         return {
           index: idx,
           student: stu,
+          total: sumSemesterExamScores(semester2Scores[stu.id]),
           average: avg,
           rank: res?.rank ?? 1,
           grade: res?.grade ?? 'F',
@@ -1178,6 +1251,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       return {
         index: idx,
         student: stu,
+        total: null,
         average: avg,
         rank: res?.rank ?? 1,
         grade: res?.grade ?? 'F',
@@ -1226,6 +1300,23 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     const femaleTotal = computedRows.filter((r) => r.student.gender === 'ស្រី').length;
     const passedRows = computedRows.filter((r) => r.passed);
     const failedRows = computedRows.filter((r) => !r.passed);
+    const gradeCounts: Record<'A' | 'B' | 'C' | 'D' | 'E' | 'F', { total: number; female: number }> = {
+      A: { total: 0, female: 0 },
+      B: { total: 0, female: 0 },
+      C: { total: 0, female: 0 },
+      D: { total: 0, female: 0 },
+      E: { total: 0, female: 0 },
+      F: { total: 0, female: 0 },
+    };
+    for (const r of computedRows) {
+      const g = (r.grade || 'F').trim().toUpperCase() as 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+      if (g in gradeCounts) {
+        gradeCounts[g].total += 1;
+        if (r.student.gender === 'ស្រី') {
+          gradeCounts[g].female += 1;
+        }
+      }
+    }
     return {
       total,
       femaleTotal,
@@ -1233,9 +1324,12 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       passFemale: passedRows.filter((r) => r.student.gender === 'ស្រី').length,
       failTotal: failedRows.length,
       failFemale: failedRows.filter((r) => r.student.gender === 'ស្រី').length,
+      gradeCounts,
     };
   }, [computedRows]);
 
+  const useSingleRankingTable =
+    rankingRows.length > 0 && rankingRows.length <= SINGLE_TABLE_MAX_STUDENTS;
   const splitIndex = Math.ceil(rankingRows.length / 2);
   const leftRankingRows = rankingRows.slice(0, splitIndex);
   const rightRankingRows = rankingRows.slice(splitIndex);
@@ -1296,7 +1390,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           </tr>`;
         }
         const avgColor = row.passed ? '#0f172a' : '#dc2626';
-        const gradeColor = row.grade === 'F' ? '#dc2626' : '#0f172a';
+        const gradeColor = getRankingGradeHexColor(row.grade);
         return `<tr>
           <td style="border:1px solid #000000;padding:${padY}px 1px;vertical-align:middle;text-align:center;font-size:${rankingTdFontPx}px;">${wrapTd(
             String(orderNum)
@@ -1337,9 +1431,92 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       `;
     };
 
+    const buildSingleFullTable = (rows: RankedStudentRow[]): string => {
+      const singlePadY = Math.max(4, padY + 2);
+      const singleThFontPx = Math.max(10.5, Number((rankingThFontPx + 1.5).toFixed(1)));
+      const singleTdFontPx = Math.max(10.5, Number((rankingTdFontPx + 0.5).toFixed(1)));
+      const sThOffset = -(singleThFontPx * tableOffsetFactor);
+      const sTdOffset = -(singleTdFontPx * tableOffsetFactor);
+      const wrapSingleTh = (label: string) =>
+        `<div data-pdf-aligned="1" data-pdf-offset-factor="${tableOffsetFactor}" style="position:relative;top:${sThOffset.toFixed(2)}px;line-height:1.35;">${label}</div>`;
+      const wrapSingleTd = (content: string) =>
+        `<div data-pdf-aligned="1" data-pdf-offset-factor="${tableOffsetFactor}" style="position:relative;top:${sTdOffset.toFixed(2)}px;line-height:1.35;overflow-wrap:break-word;word-break:break-word;">${content}</div>`;
+
+      const rowsHtml = rows
+        .map((row, idx) => {
+          const avgColor = row.passed ? '#0f172a' : '#dc2626';
+          const gradeColor = getRankingGradeHexColor(row.grade);
+          const splitName = splitKhmerFullName(row.student.name);
+          const nameHtml = splitName
+            ? `<div style="display:flex;align-items:center;gap:8px;"><span style="display:inline-block;min-width:62px;">${escapeHtml(
+                splitName.surname
+              )}</span><span>${escapeHtml(splitName.given)}</span></div>`
+            : escapeHtml(row.student.name);
+          return `<tr>
+            <td style="border:1px solid #000000;padding:${singlePadY}px 2px;vertical-align:middle;text-align:center;font-size:${singleTdFontPx}px;">${wrapSingleTd(
+              String(idx + 1)
+            )}</td>
+            <td style="border:1px solid #000000;padding:${singlePadY}px 8px;vertical-align:middle;text-align:left;font-size:${singleTdFontPx}px;">${wrapSingleTd(
+              nameHtml
+            )}</td>
+            <td style="border:1px solid #000000;padding:${singlePadY}px 2px;vertical-align:middle;text-align:center;font-size:${singleTdFontPx}px;">${wrapSingleTd(
+              escapeHtml(row.student.gender)
+            )}</td>
+            <td style="border:1px solid #000000;padding:${singlePadY}px 2px;vertical-align:middle;text-align:center;font-size:${singleTdFontPx}px;color:#0f172a;">${wrapSingleTd(
+              formatTotalScoreCell(row.total)
+            )}</td>
+            <td style="border:1px solid #000000;padding:${singlePadY}px 2px;vertical-align:middle;text-align:center;font-size:${singleTdFontPx}px;color:${avgColor};">${wrapSingleTd(
+              row.average.toFixed(2)
+            )}</td>
+            <td style="border:1px solid #000000;padding:${singlePadY}px 2px;vertical-align:middle;text-align:center;font-size:${singleTdFontPx}px;font-weight:700;color:#dc2626;">${wrapSingleTd(
+              String(row.rank)
+            )}</td>
+            <td style="border:1px solid #000000;padding:${singlePadY}px 2px;vertical-align:middle;text-align:center;font-size:${singleTdFontPx}px;font-weight:700;color:${gradeColor};">${wrapSingleTd(
+              escapeHtml(row.grade)
+            )}</td>
+            <td style="border:1px solid #000000;padding:${singlePadY}px 6px;vertical-align:middle;text-align:left;font-size:${singleThFontPx - 0.5}px;">${wrapSingleTd(
+              escapeHtml(row.remark)
+            )}</td>
+          </tr>`;
+        })
+        .join('');
+
+      return `
+        <table style="width:100%;table-layout:fixed;border-collapse:collapse;">
+          <colgroup>
+            <col style="width:6%;" />
+            <col style="width:26%;" />
+            <col style="width:8%;" />
+            <col style="width:11%;" />
+            <col style="width:11%;" />
+            <col style="width:12%;" />
+            <col style="width:10%;" />
+            <col style="width:16%;" />
+          </colgroup>
+          <thead>
+            <tr style="background:${rankingHeaderBgHex};">
+              <th style="border:1px solid #000000;padding:${singlePadY}px 2px;vertical-align:middle;text-align:center;font-size:${singleThFontPx}px;font-weight:700;">${wrapSingleTh('ល.រ')}</th>
+              <th style="border:1px solid #000000;padding:${singlePadY}px 6px;vertical-align:middle;text-align:center;font-size:${singleThFontPx}px;font-weight:700;">${wrapSingleTh('គោត្តនាម និងនាម')}</th>
+              <th style="border:1px solid #000000;padding:${singlePadY}px 2px;vertical-align:middle;text-align:center;font-size:${singleThFontPx}px;font-weight:700;">${wrapSingleTh('ភេទ')}</th>
+              <th style="border:1px solid #000000;padding:${singlePadY}px 2px;vertical-align:middle;text-align:center;font-size:${singleThFontPx}px;font-weight:700;">${wrapSingleTh('ពិន្ទុសរុប')}</th>
+              <th style="border:1px solid #000000;padding:${singlePadY}px 2px;vertical-align:middle;text-align:center;font-size:${singleThFontPx}px;font-weight:700;">${wrapSingleTh('មធ្យមភាគ')}</th>
+              <th style="border:1px solid #000000;padding:${singlePadY}px 2px;vertical-align:middle;text-align:center;font-size:${singleThFontPx}px;font-weight:700;">${wrapSingleTh('ចំណាត់ថ្នាក់')}</th>
+              <th style="border:1px solid #000000;padding:${singlePadY}px 2px;vertical-align:middle;text-align:center;font-size:${singleThFontPx}px;font-weight:700;">${wrapSingleTh('និទ្ទេស')}</th>
+              <th style="border:1px solid #000000;padding:${singlePadY}px 4px;vertical-align:middle;text-align:center;font-size:${singleThFontPx}px;font-weight:700;">${wrapSingleTh('ផ្សេងៗ')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+      `;
+    };
+
     const tablesSectionHtml =
       rankingRows.length === 0
         ? `<div style="border:1px solid #000000;padding:18px;text-align:center;font-size:12px;color:#64748b;">មិនទាន់មានទិន្នន័យសិស្សទេ</div>`
+        : useSingleRankingTable
+        ? `<div style="width:100%;">${buildSingleFullTable(rankingRows)}</div>`
         : `<div style="display:flex;align-items:flex-start;gap:${docConfig.tableGapPx}px;width:100%;">
             <div style="flex:1;min-width:0;">${buildHalfTable(
               leftRankingRows,
@@ -1353,26 +1530,29 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             )}</div>
           </div>`;
 
+    const gradePairs: Array<['A' | 'B' | 'C', 'D' | 'E' | 'F']> = [
+      ['A', 'D'],
+      ['B', 'E'],
+      ['C', 'F'],
+    ];
+
     const summaryHtml = docConfig.showSummary
       ? `
-        <div class="pdf-keep-together" style="margin-top:16px;font-size:${rankingSummaryFontPx}px;line-height:1.9;padding-left:4px;">
-          <div style="display:flex;gap:44px;">
-            <span style="min-width:245px;">- សិស្សសរុប &nbsp;&nbsp; ${pad2(
-              rankingSummary.total
-            )} &nbsp; នាក់</span>
-            <span>ស្រី &nbsp;&nbsp; ${pad2(rankingSummary.femaleTotal)} &nbsp; នាក់</span>
+        <div class="pdf-keep-together" style="margin-top:14px;font-size:${Math.max(10.5, Number((rankingSummaryFontPx - 0.5).toFixed(1)))}px;line-height:1.9;padding-left:4px;color:#0f172a;">
+          <div style="font-weight:700;margin-bottom:2px;">
+            សិស្សសរុបចំនួន ${pad2(rankingSummary.total)} នាក់ ស្រី ${pad2(rankingSummary.femaleTotal)} នាក់
           </div>
-          <div style="display:flex;gap:44px;">
-            <span style="min-width:245px;">- សិស្សជាប់មធ្យមភាគសរុប &nbsp; ${pad2(
-              rankingSummary.passTotal
-            )} &nbsp; នាក់</span>
-            <span>ស្រី &nbsp;&nbsp; ${pad2(rankingSummary.passFemale)} &nbsp; នាក់</span>
-          </div>
-          <div style="display:flex;gap:44px;">
-            <span style="min-width:245px;">- សិស្សធ្លាក់មធ្យមភាគសរុប &nbsp; ${pad2(
-              rankingSummary.failTotal
-            )} &nbsp; នាក់</span>
-            <span>ស្រី &nbsp;&nbsp; ${pad2(rankingSummary.failFemale)} &nbsp; នាក់</span>
+          <div style="display:flex;flex-direction:column;gap:1px;">
+            ${gradePairs
+              .map(([leftG, rightG]) => {
+                const l = rankingSummary.gradeCounts[leftG];
+                const r = rankingSummary.gradeCounts[rightG];
+                return `<div style="display:flex;align-items:center;gap:28px;white-space:nowrap;">
+                  <span style="min-width:255px;">សិស្សនិទ្ទេស ${leftG} មានចំនួន ${pad2(l.total)} នាក់ ស្រីចំនួន ${pad2(l.female)} នាក់</span>
+                  <span>សិស្សនិទ្ទេស ${rightG} មានចំនួន ${pad2(r.total)} នាក់ ស្រីចំនួន ${pad2(r.female)} នាក់</span>
+                </div>`;
+              })
+              .join('')}
           </div>
         </div>
       `
@@ -3230,11 +3410,167 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         </div>
       </div>
 
-      {/* 2 Separate Side-by-Side Ranking Tables (Portrait Fit with Gap) */}
+      {/* Single Full-Width Official Table (Small Classes) OR 2 Side-by-Side Tables (Larger Classes) */}
       {rankingRows.length === 0 ? (
         <div className="mt-3 border border-slate-700 px-4 py-8 text-center text-xs text-slate-500">
           មិនទាន់មានទិន្នន័យសិស្សទេ
         </div>
+      ) : useSingleRankingTable ? (
+        (() => {
+          const singlePadStyle = {
+            paddingTop: `${Math.max(4, docConfig.rowPaddingY + 1)}px`,
+            paddingBottom: `${Math.max(5, docConfig.rowPaddingY + 3)}px`,
+          };
+          const singleThFontPx = Math.max(10.5, Number((rankingThFontPx + 1.5).toFixed(1)));
+          const singleTdFontPx = Math.max(10.5, Number((rankingTdFontPx + 0.5).toFixed(1)));
+          const sThStyle = {
+            ...singlePadStyle,
+            fontSize: `${singleThFontPx}px`,
+          };
+          const sTdStyle = {
+            ...singlePadStyle,
+            fontSize: `${singleTdFontPx}px`,
+          };
+          return (
+            <table className="w-full table-fixed border-collapse text-slate-900 mt-3">
+              <colgroup>
+                <col style={{ width: '6%' }} />
+                <col style={{ width: '26%' }} />
+                <col style={{ width: '8%' }} />
+                <col style={{ width: '11%' }} />
+                <col style={{ width: '11%' }} />
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '16%' }} />
+              </colgroup>
+              <thead>
+                <tr style={{ backgroundColor: rankingHeaderBgHex }}>
+                  <th
+                    style={sThStyle}
+                    className="border border-slate-700 px-1 align-middle text-center font-bold break-words"
+                  >
+                    ល.រ
+                  </th>
+                  <th
+                    style={sThStyle}
+                    className="border border-slate-700 px-2 align-middle text-center font-bold break-words"
+                  >
+                    គោត្តនាម និងនាម
+                  </th>
+                  <th
+                    style={sThStyle}
+                    className="border border-slate-700 px-1 align-middle text-center font-bold break-words"
+                  >
+                    ភេទ
+                  </th>
+                  <th
+                    style={sThStyle}
+                    className="border border-slate-700 px-1 align-middle text-center font-bold break-words"
+                  >
+                    ពិន្ទុសរុប
+                  </th>
+                  <th
+                    style={sThStyle}
+                    className="border border-slate-700 px-1 align-middle text-center font-bold break-words"
+                  >
+                    មធ្យមភាគ
+                  </th>
+                  <th
+                    style={sThStyle}
+                    className="border border-slate-700 px-1 align-middle text-center font-bold break-words"
+                  >
+                    ចំណាត់ថ្នាក់
+                  </th>
+                  <th
+                    style={sThStyle}
+                    className="border border-slate-700 px-1 align-middle text-center font-bold break-words"
+                  >
+                    និទ្ទេស
+                  </th>
+                  <th
+                    style={sThStyle}
+                    className="border border-slate-700 px-1.5 align-middle text-center font-bold break-words"
+                  >
+                    ផ្សេងៗ
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rankingRows.map((row, idx) => {
+                  const splitName = splitKhmerFullName(row.student.name);
+                  return (
+                    <tr key={`single-${row.student.id}`}>
+                      <td
+                        style={sTdStyle}
+                        className="border border-slate-700 px-1 align-middle text-center font-mono-num tabular-nums"
+                      >
+                        {idx + 1}
+                      </td>
+                      <td
+                        style={sTdStyle}
+                        className="border border-slate-700 px-2 align-middle text-left break-words"
+                      >
+                        {splitName ? (
+                          <div className="flex items-center gap-2">
+                            <span className="inline-block min-w-[62px]">
+                              {splitName.surname}
+                            </span>
+                            <span>{splitName.given}</span>
+                          </div>
+                        ) : (
+                          row.student.name
+                        )}
+                      </td>
+                      <td
+                        style={sTdStyle}
+                        className="border border-slate-700 px-1 align-middle text-center break-words"
+                      >
+                        {row.student.gender}
+                      </td>
+                      <td
+                        style={sTdStyle}
+                        className="border border-slate-700 px-1 align-middle text-center font-mono-num tabular-nums text-slate-900"
+                      >
+                        {formatTotalScoreCell(row.total)}
+                      </td>
+                      <td
+                        style={sTdStyle}
+                        className={`border border-slate-700 px-1 align-middle text-center font-mono-num tabular-nums ${
+                          row.passed ? 'text-slate-900' : 'text-red-600'
+                        }`}
+                      >
+                        {row.average.toFixed(2)}
+                      </td>
+                      <td
+                        style={sTdStyle}
+                        className="border border-slate-700 px-1 align-middle text-center font-bold font-mono-num tabular-nums text-red-600"
+                      >
+                        {row.rank}
+                      </td>
+                      <td
+                        style={sTdStyle}
+                        className={`border border-slate-700 px-1 align-middle text-center font-bold ${
+                          getRankingGradeTextClass(row.grade)
+                        }`}
+                      >
+                        {row.grade}
+                      </td>
+                      <td
+                        style={{
+                          ...singlePadStyle,
+                          fontSize: `${Math.max(10, singleThFontPx - 0.5)}px`,
+                        }}
+                        className="border border-slate-700 px-1.5 align-middle text-left break-words"
+                      >
+                        {row.remark}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          );
+        })()
       ) : (
         <div
           style={{ gap: `${docConfig.tableGapPx}px` }}
@@ -3394,7 +3730,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                         <td
                           style={tdStyle}
                           className={`border border-slate-700 px-0.5 align-middle text-center font-bold ${
-                            row.grade === 'F' ? 'text-red-600' : 'text-slate-900'
+                            getRankingGradeTextClass(row.grade)
                           }`}
                         >
                           {row.grade}
@@ -3418,32 +3754,38 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       {/* Summary Footer */}
       {docConfig.showSummary && (
         <div
-          style={{ fontSize: `${rankingSummaryFontPx}px` }}
-          className="mt-4 leading-[1.9] space-y-0.5 pl-1"
+          style={{
+            fontSize: `${Math.max(10.5, Number((rankingSummaryFontPx - 0.5).toFixed(1)))}px`,
+          }}
+          className="mt-3.5 leading-[1.9] pl-1 text-slate-900"
         >
-          <div className="flex items-center gap-11">
-            <span className="min-w-[245px] font-mono-num tabular-nums">
-              - សិស្សសរុប &nbsp;&nbsp; {pad2(rankingSummary.total)} &nbsp; នាក់
-            </span>
-            <span className="font-mono-num tabular-nums">
-              ស្រី &nbsp;&nbsp; {pad2(rankingSummary.femaleTotal)} &nbsp; នាក់
-            </span>
+          <div className="font-bold font-mono-num tabular-nums mb-0.5">
+            សិស្សសរុបចំនួន {pad2(rankingSummary.total)} នាក់ ស្រី {pad2(rankingSummary.femaleTotal)} នាក់
           </div>
-          <div className="flex items-center gap-11">
-            <span className="min-w-[245px] font-mono-num tabular-nums">
-              - សិស្សជាប់មធ្យមភាគសរុប &nbsp; {pad2(rankingSummary.passTotal)} &nbsp; នាក់
-            </span>
-            <span className="font-mono-num tabular-nums">
-              ស្រី &nbsp;&nbsp; {pad2(rankingSummary.passFemale)} &nbsp; នាក់
-            </span>
-          </div>
-          <div className="flex items-center gap-11">
-            <span className="min-w-[245px] font-mono-num tabular-nums">
-              - សិស្សធ្លាក់មធ្យមភាគសរុប &nbsp; {pad2(rankingSummary.failTotal)} &nbsp; នាក់
-            </span>
-            <span className="font-mono-num tabular-nums">
-              ស្រី &nbsp;&nbsp; {pad2(rankingSummary.failFemale)} &nbsp; នាក់
-            </span>
+          <div className="space-y-0.5">
+            {(
+              [
+                ['A', 'D'],
+                ['B', 'E'],
+                ['C', 'F'],
+              ] as Array<['A' | 'B' | 'C', 'D' | 'E' | 'F']>
+            ).map(([leftG, rightG]) => {
+              const l = rankingSummary.gradeCounts[leftG];
+              const r = rankingSummary.gradeCounts[rightG];
+              return (
+                <div
+                  key={`${leftG}-${rightG}`}
+                  className="flex flex-wrap items-center gap-x-7 gap-y-0.5 font-mono-num tabular-nums"
+                >
+                  <span className="min-w-[255px] whitespace-nowrap">
+                    សិស្សនិទ្ទេស {leftG} មានចំនួន {pad2(l.total)} នាក់ ស្រីចំនួន {pad2(l.female)} នាក់
+                  </span>
+                  <span className="whitespace-nowrap">
+                    សិស្សនិទ្ទេស {rightG} មានចំនួន {pad2(r.total)} នាក់ ស្រីចំនួន {pad2(r.female)} នាក់
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
