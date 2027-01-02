@@ -684,7 +684,9 @@ export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
 
   const attendanceApproval = getApproval(cloudConfigId, approvalPeriodKey);
   const resolvedDirectorName =
-    docConfig.directorName.trim() || settings.directorName?.trim() || '';
+    typeof settings.directorName === 'string'
+      ? settings.directorName.trim()
+      : docConfig.directorName.trim();
   const resolvedTeacherTitle = docConfig.teacherTitle.trim() || 'គ្រូបន្ទុកថ្នាក់';
   const resolvedSignTeacherName = docConfig.customTeacherName.trim() || baseTeacherName;
 

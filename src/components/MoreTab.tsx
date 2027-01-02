@@ -1015,7 +1015,9 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     return settings.directorTitle?.trim() || custom || 'នាយកសាលា';
   })();
   const resolvedHonorDirectorName =
-    honorDocConfig.directorName.trim() || settings.directorName?.trim() || '';
+    typeof settings.directorName === 'string'
+      ? settings.directorName.trim()
+      : honorDocConfig.directorName.trim();
   const resolvedHonorTeacherTitle = honorDocConfig.teacherTitle.trim() || 'គ្រូបន្ទុកថ្នាក់';
   const resolvedHonorTeacherName =
     honorDocConfig.customTeacherName.trim() || resolvedTeacherName;
@@ -1036,7 +1038,9 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     return settings.directorTitle?.trim() || custom || 'នាយកសាលា';
   })();
   const resolvedDirectorName =
-    docConfig.directorName.trim() || settings.directorName?.trim() || '';
+    typeof settings.directorName === 'string'
+      ? settings.directorName.trim()
+      : docConfig.directorName.trim();
   const resolvedTeacherTitle = docConfig.teacherTitle.trim() || 'គ្រូបន្ទុកថ្នាក់';
   const resolvedSignTeacherName = docConfig.customTeacherName.trim() || resolvedTeacherName;
 

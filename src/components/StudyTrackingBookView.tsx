@@ -673,7 +673,9 @@ export const StudyTrackingBookView: React.FC<StudyTrackingBookViewProps> = ({
     return settings.directorTitle?.trim() || custom || 'នាយកសាលា';
   })();
   const resolvedDirectorName =
-    docConfig.directorName.trim() || settings.directorName?.trim() || '';
+    typeof settings.directorName === 'string'
+      ? settings.directorName.trim()
+      : docConfig.directorName.trim();
   const resolvedLunarDate = docConfig.customLunarDate.trim() || officialDate.lunarLine;
   const resolvedSolarDate =
     docConfig.customSolarDate.trim() ||
