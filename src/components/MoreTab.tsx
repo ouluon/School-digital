@@ -2383,111 +2383,147 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             ជ្រើសរើសប្រភេទតារាង
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
             {/* Button 1: តារាងចំណាត់ថ្នាក់ */}
             <button
               type="button"
               onClick={() => onChangeViewMode('ranking')}
-              className="group w-full rounded-2xl border-2 border-sky-400/90 dark:border-sky-500/75 bg-white dark:bg-slate-900 hover:bg-sky-50/40 dark:hover:bg-sky-950/25 p-4 sm:p-5 text-left shadow-sm transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
+              className="group relative w-full overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-gradient-to-r from-sky-100/65 via-white to-white dark:from-sky-950/45 dark:via-slate-900 dark:to-slate-900 hover:border-sky-200/90 dark:hover:border-sky-800/80 px-4 py-4 sm:px-5 sm:py-5 pl-5 sm:pl-6 text-left shadow-[0_2px_10px_rgba(15,23,42,0.04)] dark:shadow-none transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(14,165,233,0.10)] active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
             >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-12 h-12 rounded-2xl bg-sky-100/90 dark:bg-sky-950/70 border border-sky-200/80 dark:border-sky-800/70 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-3.5 left-0 w-1.5 rounded-r-full bg-sky-500/90 dark:bg-sky-400/90"
+              />
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-sky-100/85 dark:bg-sky-900/50 text-sky-600 dark:text-sky-300 flex items-center justify-center shrink-0">
                   <ListOrdered className="w-6 h-6" />
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-1.5">
                   <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug truncate">
                     តារាងចំណាត់ថ្នាក់
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                    ប្រចាំខែ ប្រចាំឆមាស និងប្រចាំឆ្នាំ
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {['ខែ', 'ឆមាស', 'ឆ្នាំ'].map((period) => (
+                      <span
+                        key={period}
+                        className="inline-flex items-center rounded-full bg-slate-100/90 dark:bg-slate-800/90 px-2.5 py-0.5 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
+                      >
+                        {period}
+                      </span>
+                    ))}
                   </div>
                 </div>
               </div>
 
-              <span className="w-9 h-9 rounded-full border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5">
-                <ChevronRight className="w-4 h-4" />
-              </span>
+              <ChevronRight className="w-5 h-5 text-slate-400 dark:text-slate-500 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-sky-600 dark:group-hover:text-sky-400" />
             </button>
 
             {/* Button 2: តារាងកិត្តិយស */}
             <button
               type="button"
               onClick={() => onChangeViewMode('honor')}
-              className="group w-full rounded-2xl border-2 border-amber-400/90 dark:border-amber-500/75 bg-white dark:bg-slate-900 hover:bg-amber-50/40 dark:hover:bg-amber-950/25 p-4 sm:p-5 text-left shadow-sm transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
+              className="group relative w-full overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-gradient-to-r from-amber-100/70 via-white to-white dark:from-amber-950/45 dark:via-slate-900 dark:to-slate-900 hover:border-amber-200/90 dark:hover:border-amber-800/80 px-4 py-4 sm:px-5 sm:py-5 pl-5 sm:pl-6 text-left shadow-[0_2px_10px_rgba(15,23,42,0.04)] dark:shadow-none transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(245,158,11,0.12)] active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
             >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-12 h-12 rounded-2xl bg-amber-100/90 dark:bg-amber-950/70 border border-amber-200/80 dark:border-amber-800/70 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-3.5 left-0 w-1.5 rounded-r-full bg-amber-500/90 dark:bg-amber-400/90"
+              />
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-amber-100/85 dark:bg-amber-900/50 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
                   <Trophy className="w-6 h-6" />
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-1.5">
                   <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug truncate">
                     តារាងកិត្តិយស
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                    ប្រចាំខែ ប្រចាំឆមាស និងប្រចាំឆ្នាំ
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {['ខែ', 'ឆមាស', 'ឆ្នាំ'].map((period) => (
+                      <span
+                        key={period}
+                        className="inline-flex items-center rounded-full bg-slate-100/90 dark:bg-slate-800/90 px-2.5 py-0.5 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
+                      >
+                        {period}
+                      </span>
+                    ))}
                   </div>
                 </div>
               </div>
 
-              <span className="w-9 h-9 rounded-full border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5">
-                <ChevronRight className="w-4 h-4" />
-              </span>
+              <ChevronRight className="w-5 h-5 text-slate-400 dark:text-slate-500 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-amber-600 dark:group-hover:text-amber-400" />
             </button>
 
             {/* Button 3: តារាងស្រង់ពិន្ទុ */}
             <button
               type="button"
               onClick={() => onChangeViewMode('score-sheet')}
-              className="group w-full rounded-2xl border-2 border-emerald-400/90 dark:border-emerald-500/75 bg-white dark:bg-slate-900 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/25 p-4 sm:p-5 text-left shadow-sm transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
+              className="group relative w-full overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-gradient-to-r from-emerald-100/65 via-white to-white dark:from-emerald-950/45 dark:via-slate-900 dark:to-slate-900 hover:border-emerald-200/90 dark:hover:border-emerald-800/80 px-4 py-4 sm:px-5 sm:py-5 pl-5 sm:pl-6 text-left shadow-[0_2px_10px_rgba(15,23,42,0.04)] dark:shadow-none transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(16,185,129,0.12)] active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
             >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-100/90 dark:bg-emerald-950/70 border border-emerald-200/80 dark:border-emerald-800/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-3.5 left-0 w-1.5 rounded-r-full bg-emerald-500/90 dark:bg-emerald-400/90"
+              />
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-emerald-100/85 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
                   <Table2 className="w-6 h-6" />
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-1.5">
                   <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug truncate">
                     តារាងស្រង់ពិន្ទុ
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                    ប្រចាំខែ ឆមាសទី១ ឆមាសទី២ និងប្រចាំឆ្នាំ
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {['ខែ', 'ឆមាស ១', 'ឆមាស ២', 'ឆ្នាំ'].map((period) => (
+                      <span
+                        key={period}
+                        className="inline-flex items-center rounded-full bg-slate-100/90 dark:bg-slate-800/90 px-2.5 py-0.5 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
+                      >
+                        {period}
+                      </span>
+                    ))}
                   </div>
                 </div>
               </div>
 
-              <span className="w-9 h-9 rounded-full border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5">
-                <ChevronRight className="w-4 h-4" />
-              </span>
+              <ChevronRight className="w-5 h-5 text-slate-400 dark:text-slate-500 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-emerald-600 dark:group-hover:text-emerald-400" />
             </button>
 
             {/* Button 4: សៀវភៅតាមដានការសិក្សា */}
             <button
               type="button"
               onClick={() => onChangeViewMode('study-tracking-book')}
-              className="group w-full rounded-2xl border-2 border-indigo-400/90 dark:border-indigo-500/75 bg-white dark:bg-slate-900 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/25 p-4 sm:p-5 text-left shadow-sm transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
+              className="group relative w-full overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-gradient-to-r from-indigo-100/65 via-white to-white dark:from-indigo-950/45 dark:via-slate-900 dark:to-slate-900 hover:border-indigo-200/90 dark:hover:border-indigo-800/80 px-4 py-4 sm:px-5 sm:py-5 pl-5 sm:pl-6 text-left shadow-[0_2px_10px_rgba(15,23,42,0.04)] dark:shadow-none transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(99,102,241,0.12)] active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
             >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-12 h-12 rounded-2xl bg-indigo-100/90 dark:bg-indigo-950/70 border border-indigo-200/80 dark:border-indigo-800/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-3.5 left-0 w-1.5 rounded-r-full bg-indigo-500/90 dark:bg-indigo-400/90"
+              />
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-indigo-100/85 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shrink-0">
                   <BookOpen className="w-6 h-6" />
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-1.5">
                   <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug truncate">
                     សៀវភៅតាមដានការសិក្សា
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                    ប្រចាំខែ ឆមាសទី១ និងឆមាសទី២
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {['ខែ', 'ឆមាស ១', 'ឆមាស ២'].map((period) => (
+                      <span
+                        key={period}
+                        className="inline-flex items-center rounded-full bg-slate-100/90 dark:bg-slate-800/90 px-2.5 py-0.5 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
+                      >
+                        {period}
+                      </span>
+                    ))}
                   </div>
                 </div>
               </div>
 
-              <span className="w-9 h-9 rounded-full border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5">
-                <ChevronRight className="w-4 h-4" />
-              </span>
+              <ChevronRight className="w-5 h-5 text-slate-400 dark:text-slate-500 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-indigo-600 dark:group-hover:text-indigo-400" />
             </button>
           </div>
         </div>
 
         {/* Auto-calc Info Banner */}
-        <div className="rounded-2xl bg-blue-50/90 dark:bg-blue-950/35 border border-blue-200/75 dark:border-blue-800/60 px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm text-blue-800 dark:text-blue-200">
+        <div className="rounded-2xl bg-slate-100/80 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
           <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
           <span>ទិន្នន័យគណនាដោយស្វ័យប្រវត្តិពីពិន្ទុដែលបានស្រង់រួច</span>
         </div>
@@ -2561,86 +2597,113 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             ជ្រើសរើសប្រភេទតារាងវត្តមាន
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
             {/* Button 1: តារាងសរុបវត្តមានប្រចាំខែ (attendance-monthly-extract) */}
             <button
               type="button"
               onClick={() => onChangeViewMode('attendance-monthly-extract')}
-              className="group w-full rounded-2xl border-2 border-amber-400/90 dark:border-amber-500/75 bg-white dark:bg-slate-900 hover:bg-amber-50/40 dark:hover:bg-amber-950/25 p-4 sm:p-5 text-left shadow-sm transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
+              className="group relative w-full overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-gradient-to-r from-amber-100/70 via-white to-white dark:from-amber-950/45 dark:via-slate-900 dark:to-slate-900 hover:border-amber-200/90 dark:hover:border-amber-800/80 px-4 py-4 sm:px-5 sm:py-5 pl-5 sm:pl-6 text-left shadow-[0_2px_10px_rgba(15,23,42,0.04)] dark:shadow-none transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(245,158,11,0.12)] active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
             >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-12 h-12 rounded-2xl bg-amber-100/90 dark:bg-amber-950/70 border border-amber-200/80 dark:border-amber-800/70 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-3.5 left-0 w-1.5 rounded-r-full bg-amber-500/90 dark:bg-amber-400/90"
+              />
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-amber-100/85 dark:bg-amber-900/50 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
                   <CalendarDays className="w-6 h-6" />
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-1.5">
                   <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug truncate">
                     តារាងសរុបវត្តមានប្រចាំខែ
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                    សង្ខេបវត្តមានតាមខែនីមួយៗ
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {['ប្រចាំខែ', 'សង្ខេបតាមខែ'].map((period) => (
+                      <span
+                        key={period}
+                        className="inline-flex items-center rounded-full bg-slate-100/90 dark:bg-slate-800/90 px-2.5 py-0.5 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
+                      >
+                        {period}
+                      </span>
+                    ))}
                   </div>
                 </div>
               </div>
 
-              <span className="w-9 h-9 rounded-full border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5">
-                <ChevronRight className="w-4 h-4" />
-              </span>
+              <ChevronRight className="w-5 h-5 text-slate-400 dark:text-slate-500 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-amber-600 dark:group-hover:text-amber-400" />
             </button>
 
             {/* Button 2: តារាងស្រង់វត្តមានប្រចាំខែ (attendance-monthly-summary) */}
             <button
               type="button"
               onClick={() => onChangeViewMode('attendance-monthly-summary')}
-              className="group w-full rounded-2xl border-2 border-sky-400/90 dark:border-sky-500/75 bg-white dark:bg-slate-900 hover:bg-sky-50/40 dark:hover:bg-sky-950/25 p-4 sm:p-5 text-left shadow-sm transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
+              className="group relative w-full overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-gradient-to-r from-sky-100/65 via-white to-white dark:from-sky-950/45 dark:via-slate-900 dark:to-slate-900 hover:border-sky-200/90 dark:hover:border-sky-800/80 px-4 py-4 sm:px-5 sm:py-5 pl-5 sm:pl-6 text-left shadow-[0_2px_10px_rgba(15,23,42,0.04)] dark:shadow-none transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(14,165,233,0.10)] active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
             >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-12 h-12 rounded-2xl bg-sky-100/90 dark:bg-sky-950/70 border border-sky-200/80 dark:border-sky-800/70 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-3.5 left-0 w-1.5 rounded-r-full bg-sky-500/90 dark:bg-sky-400/90"
+              />
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-sky-100/85 dark:bg-sky-900/50 text-sky-600 dark:text-sky-300 flex items-center justify-center shrink-0">
                   <ClipboardList className="w-6 h-6" />
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-1.5">
                   <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug truncate">
                     តារាងស្រង់វត្តមានប្រចាំខែ
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                    បញ្ជីហៅឈ្មោះសិស្ស និងសរុបប្រចាំខែ
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {['បញ្ជីហៅឈ្មោះ', 'សរុបខែ'].map((period) => (
+                      <span
+                        key={period}
+                        className="inline-flex items-center rounded-full bg-slate-100/90 dark:bg-slate-800/90 px-2.5 py-0.5 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
+                      >
+                        {period}
+                      </span>
+                    ))}
                   </div>
                 </div>
               </div>
 
-              <span className="w-9 h-9 rounded-full border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5">
-                <ChevronRight className="w-4 h-4" />
-              </span>
+              <ChevronRight className="w-5 h-5 text-slate-400 dark:text-slate-500 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-sky-600 dark:group-hover:text-sky-400" />
             </button>
 
             {/* Button 3: តារាងស្រង់វត្តមានប្រចាំឆ្នាំ */}
             <button
               type="button"
               onClick={() => onChangeViewMode('attendance-annual')}
-              className="group w-full rounded-2xl border-2 border-emerald-400/90 dark:border-emerald-500/75 bg-white dark:bg-slate-900 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/25 p-4 sm:p-5 text-left shadow-sm transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
+              className="group relative w-full overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-gradient-to-r from-emerald-100/65 via-white to-white dark:from-emerald-950/45 dark:via-slate-900 dark:to-slate-900 hover:border-emerald-200/90 dark:hover:border-emerald-800/80 px-4 py-4 sm:px-5 sm:py-5 pl-5 sm:pl-6 text-left shadow-[0_2px_10px_rgba(15,23,42,0.04)] dark:shadow-none transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(16,185,129,0.12)] active:scale-[0.99] flex items-center justify-between gap-3.5 cursor-pointer"
             >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-100/90 dark:bg-emerald-950/70 border border-emerald-200/80 dark:border-emerald-800/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-3.5 left-0 w-1.5 rounded-r-full bg-emerald-500/90 dark:bg-emerald-400/90"
+              />
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-emerald-100/85 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
                   <FileSpreadsheet className="w-6 h-6" />
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-1.5">
                   <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug truncate">
                     តារាងស្រង់វត្តមានប្រចាំឆ្នាំ
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                    ចំនួនអវត្តមានសិស្សតាមខែនីមួយៗ
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {['ប្រចាំឆ្នាំ', 'អវត្តមានតាមខែ'].map((period) => (
+                      <span
+                        key={period}
+                        className="inline-flex items-center rounded-full bg-slate-100/90 dark:bg-slate-800/90 px-2.5 py-0.5 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
+                      >
+                        {period}
+                      </span>
+                    ))}
                   </div>
                 </div>
               </div>
 
-              <span className="w-9 h-9 rounded-full border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5">
-                <ChevronRight className="w-4 h-4" />
-              </span>
+              <ChevronRight className="w-5 h-5 text-slate-400 dark:text-slate-500 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-emerald-600 dark:group-hover:text-emerald-400" />
             </button>
           </div>
         </div>
 
         {/* Auto-calc Info Banner */}
-        <div className="rounded-2xl bg-teal-50/90 dark:bg-teal-950/35 border border-teal-200/75 dark:border-teal-800/60 px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm text-teal-800 dark:text-teal-200">
+        <div className="rounded-2xl bg-slate-100/80 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
           <FileText className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
           <span>ទិន្នន័យគណនាដោយស្វ័យប្រវត្តិពីបញ្ជីវត្តមានដែលបានស្រង់រួច</span>
         </div>
