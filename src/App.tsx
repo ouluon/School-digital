@@ -4040,7 +4040,7 @@ export default function App() {
           {/* Right Workspace Header Bar */}
           <div className="flex items-center justify-end lg:justify-between gap-2 lg:flex-1 lg:min-w-0 lg:px-6 shrink-0">
             {/* Desktop Active Page Title */}
-            <h1 className="hidden lg:block text-lg xl:text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate">
+            <h1 className="hidden lg:block text-lg xl:text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-[1.6] py-0.5 truncate">
               {activeTabHeader.title}
             </h1>
 
@@ -4180,7 +4180,7 @@ export default function App() {
                 >
                   <LayoutDashboard className="w-4.5 h-4.5" />
                 </span>
-                <span className="truncate">ផ្ទាំងគ្រប់គ្រង</span>
+                <span className="leading-[1.65] py-0.5 truncate">ផ្ទាំងគ្រប់គ្រង</span>
               </button>
 
               <button
@@ -4202,7 +4202,7 @@ export default function App() {
                 >
                   <CalendarCheck className="w-4.5 h-4.5" />
                 </span>
-                <span className="truncate">វត្តមាន</span>
+                <span className="leading-[1.65] py-0.5 truncate">វត្តមាន</span>
               </button>
 
               <button
@@ -4227,7 +4227,7 @@ export default function App() {
                 >
                   <ClipboardList className="w-4.5 h-4.5" />
                 </span>
-                <span className="truncate">ស្រង់ពិន្ទុ</span>
+                <span className="leading-[1.65] py-0.5 truncate">ស្រង់ពិន្ទុ</span>
               </button>
 
               <button
@@ -4249,7 +4249,7 @@ export default function App() {
                 >
                   <Users className="w-4.5 h-4.5" />
                 </span>
-                <span className="truncate">ព័ត៌មានសិស្ស</span>
+                <span className="leading-[1.65] py-0.5 truncate">ព័ត៌មានសិស្ស</span>
               </button>
 
               <button
@@ -4274,7 +4274,7 @@ export default function App() {
                 >
                   <LayoutGrid className="w-4.5 h-4.5" />
                 </span>
-                <span className="truncate">ផ្សេងៗ</span>
+                <span className="leading-[1.65] py-0.5 truncate">ផ្សេងៗ</span>
               </button>
             </nav>
           </div>
@@ -4311,7 +4311,7 @@ export default function App() {
               >
                 <ActiveTabIcon className="w-5 h-5 sm:w-6 sm:h-6" />
               </div>
-              <h1 className="text-lg sm:text-2xl md:text-[26px] font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-snug text-balance min-w-0">
+              <h1 className="text-lg sm:text-2xl md:text-[26px] font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-[1.6] py-0.5 text-balance min-w-0">
                 {activeTabHeader.title}
               </h1>
             </div>
@@ -4811,20 +4811,20 @@ export default function App() {
         <button
           type="button"
           onClick={() => setActiveTab('dashboard')}
-          className={`h-12 mx-0.5 px-0.5 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 min-w-0 ${
+          className={`h-[54px] mx-0.5 px-0.5 pt-1 pb-0.5 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all active:scale-95 min-w-0 ${
             activeTab === 'dashboard'
               ? 'text-indigo-700 dark:text-indigo-300 bg-indigo-50/90 dark:bg-indigo-950/60 shadow-[inset_0_0_0_1px_rgba(99,102,241,0.2)] dark:shadow-[inset_0_0_0_1px_rgba(129,140,248,0.3)]'
               : 'text-slate-600 dark:text-slate-400'
           }`}
         >
           <LayoutDashboard
-            className={`w-5 h-5 ${
+            className={`w-5 h-5 shrink-0 ${
               activeTab === 'dashboard'
                 ? 'text-indigo-600 dark:text-indigo-300'
                 : 'text-indigo-500 dark:text-indigo-400'
             }`}
           />
-          <span className="text-[9.5px] min-[400px]:text-[11px] font-semibold leading-none whitespace-nowrap truncate max-w-full">
+          <span className="text-[9.5px] min-[400px]:text-[11px] font-semibold leading-[1.65] py-0.5 whitespace-nowrap max-w-full">
             ផ្ទាំងគ្រប់គ្រង
           </span>
         </button>
@@ -4832,20 +4832,20 @@ export default function App() {
         <button
           type="button"
           onClick={() => setActiveTab('attendance')}
-          className={`h-12 mx-0.5 px-0.5 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 min-w-0 ${
+          className={`h-[54px] mx-0.5 px-0.5 pt-1 pb-0.5 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all active:scale-95 min-w-0 ${
             activeTab === 'attendance'
               ? 'text-blue-700 dark:text-blue-300 bg-blue-50/90 dark:bg-blue-950/60 shadow-[inset_0_0_0_1px_rgba(59,130,246,0.18)] dark:shadow-[inset_0_0_0_1px_rgba(96,165,250,0.3)]'
               : 'text-slate-600 dark:text-slate-400'
           }`}
         >
           <CalendarCheck
-            className={`w-5 h-5 ${
+            className={`w-5 h-5 shrink-0 ${
               activeTab === 'attendance'
                 ? 'text-blue-600 dark:text-blue-300'
                 : 'text-blue-500 dark:text-blue-400'
             }`}
           />
-          <span className="text-[9.5px] min-[400px]:text-[11px] font-semibold leading-none whitespace-nowrap truncate max-w-full">
+          <span className="text-[9.5px] min-[400px]:text-[11px] font-semibold leading-[1.65] py-0.5 whitespace-nowrap max-w-full">
             វត្តមាន
           </span>
         </button>
@@ -4856,20 +4856,20 @@ export default function App() {
             setScoresViewMode('overview');
             setActiveTab('scores');
           }}
-          className={`h-12 mx-0.5 px-0.5 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 min-w-0 ${
+          className={`h-[54px] mx-0.5 px-0.5 pt-1 pb-0.5 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all active:scale-95 min-w-0 ${
             activeTab === 'scores'
               ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/60 shadow-[inset_0_0_0_1px_rgba(16,185,129,0.2)] dark:shadow-[inset_0_0_0_1px_rgba(52,211,153,0.3)]'
               : 'text-slate-600 dark:text-slate-400'
           }`}
         >
           <ClipboardList
-            className={`w-5 h-5 ${
+            className={`w-5 h-5 shrink-0 ${
               activeTab === 'scores'
                 ? 'text-emerald-600 dark:text-emerald-300'
                 : 'text-emerald-500 dark:text-emerald-400'
             }`}
           />
-          <span className="text-[9.5px] min-[400px]:text-[11px] font-semibold leading-none whitespace-nowrap truncate max-w-full">
+          <span className="text-[9.5px] min-[400px]:text-[11px] font-semibold leading-[1.65] py-0.5 whitespace-nowrap max-w-full">
             ស្រង់ពិន្ទុ
           </span>
         </button>
@@ -4877,20 +4877,20 @@ export default function App() {
         <button
           type="button"
           onClick={() => setActiveTab('roster')}
-          className={`h-12 mx-0.5 px-0.5 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 min-w-0 ${
+          className={`h-[54px] mx-0.5 px-0.5 pt-1 pb-0.5 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all active:scale-95 min-w-0 ${
             activeTab === 'roster'
               ? 'text-violet-700 dark:text-violet-300 bg-violet-50/90 dark:bg-violet-950/60 shadow-[inset_0_0_0_1px_rgba(139,92,246,0.2)] dark:shadow-[inset_0_0_0_1px_rgba(167,139,250,0.3)]'
               : 'text-slate-600 dark:text-slate-400'
           }`}
         >
           <Users
-            className={`w-5 h-5 ${
+            className={`w-5 h-5 shrink-0 ${
               activeTab === 'roster'
                 ? 'text-violet-600 dark:text-violet-300'
                 : 'text-violet-500 dark:text-violet-400'
             }`}
           />
-          <span className="text-[9.5px] min-[400px]:text-[11px] font-semibold leading-none whitespace-nowrap truncate max-w-full">
+          <span className="text-[9.5px] min-[400px]:text-[11px] font-semibold leading-[1.65] py-0.5 whitespace-nowrap max-w-full">
             ព័ត៌មានសិស្ស
           </span>
         </button>
@@ -4901,20 +4901,20 @@ export default function App() {
             setMoreViewMode('overview');
             setActiveTab('more');
           }}
-          className={`h-12 mx-0.5 px-0.5 rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 min-w-0 ${
+          className={`h-[54px] mx-0.5 px-0.5 pt-1 pb-0.5 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all active:scale-95 min-w-0 ${
             activeTab === 'more'
               ? 'text-purple-700 dark:text-purple-300 bg-purple-50/90 dark:bg-purple-950/60 shadow-[inset_0_0_0_1px_rgba(147,51,234,0.2)] dark:shadow-[inset_0_0_0_1px_rgba(192,132,252,0.3)]'
               : 'text-slate-600 dark:text-slate-400'
           }`}
         >
           <LayoutGrid
-            className={`w-5 h-5 ${
+            className={`w-5 h-5 shrink-0 ${
               activeTab === 'more'
                 ? 'text-purple-600 dark:text-purple-300'
                 : 'text-purple-500 dark:text-purple-400'
             }`}
           />
-          <span className="text-[9.5px] min-[400px]:text-[11px] font-semibold leading-none whitespace-nowrap truncate max-w-full">
+          <span className="text-[9.5px] min-[400px]:text-[11px] font-semibold leading-[1.65] py-0.5 whitespace-nowrap max-w-full">
             ផ្សេងៗ
           </span>
         </button>

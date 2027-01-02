@@ -2403,7 +2403,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                     តារាងចំណាត់ថ្នាក់
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {['ខែ', 'ឆមាស', 'ឆ្នាំ'].map((period) => (
+                    {['ខែ', 'ឆមាស', 'ប្រចាំឆ្នាំ'].map((period) => (
                       <span
                         key={period}
                         className="inline-flex items-center rounded-full bg-slate-100/90 dark:bg-slate-800/90 px-2.5 py-0.5 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
@@ -2437,7 +2437,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                     តារាងកិត្តិយស
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {['ខែ', 'ឆមាស', 'ឆ្នាំ'].map((period) => (
+                    {['ខែ', 'ឆមាស', 'ប្រចាំឆ្នាំ'].map((period) => (
                       <span
                         key={period}
                         className="inline-flex items-center rounded-full bg-slate-100/90 dark:bg-slate-800/90 px-2.5 py-0.5 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
@@ -2471,7 +2471,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                     តារាងស្រង់ពិន្ទុ
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {['ខែ', 'ឆមាស ១', 'ឆមាស ២', 'ឆ្នាំ'].map((period) => (
+                    {['ខែ', 'ឆមាស', 'ប្រចាំឆ្នាំ'].map((period) => (
                       <span
                         key={period}
                         className="inline-flex items-center rounded-full bg-slate-100/90 dark:bg-slate-800/90 px-2.5 py-0.5 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
@@ -2505,7 +2505,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                     សៀវភៅតាមដានការសិក្សា
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {['ខែ', 'ឆមាស ១', 'ឆមាស ២'].map((period) => (
+                    {['ខែ', 'ឆមាស', 'ប្រចាំឆ្នាំ'].map((period) => (
                       <span
                         key={period}
                         className="inline-flex items-center rounded-full bg-slate-100/90 dark:bg-slate-800/90 px-2.5 py-0.5 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
