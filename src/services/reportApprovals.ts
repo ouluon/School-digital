@@ -239,6 +239,7 @@ export async function signReportAsPrincipal(params: {
   principalName: string;
   principalSignatureDataUrl: string;
   principalStampDataUrl?: string;
+  existingApproval?: ReportApprovalRecord | null;
 }): Promise<ReportApprovalRecord> {
   if (
     !isValidId(params.schoolId) ||
@@ -268,14 +269,31 @@ export async function signReportAsPrincipal(params: {
 
   let exists = false;
   let existingRaw: Record<string, unknown> | null = null;
-  try {
-    const snap = await getDoc(docRef);
-    if (snap.exists()) {
-      exists = true;
-      existingRaw = snap.data() as Record<string, unknown>;
+  const knownExisting =
+    params.existingApproval && params.existingApproval.id === approvalId
+      ? params.existingApproval
+      : null;
+
+  if (knownExisting) {
+    exists = true;
+    existingRaw = {
+      teacherSigned: knownExisting.teacherSigned,
+      teacherSignedAt: knownExisting.teacherSignedAt,
+      teacherSignatureDataUrl: knownExisting.teacherSignatureDataUrl,
+      createdAt: knownExisting.createdAtMs
+        ? Timestamp.fromMillis(knownExisting.createdAtMs)
+        : undefined,
+    };
+  } else {
+    try {
+      const snap = await getDoc(docRef);
+      if (snap.exists()) {
+        exists = true;
+        existingRaw = snap.data() as Record<string, unknown>;
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.GET, docPath);
     }
-  } catch (err) {
-    handleFirestoreError(err, OperationType.GET, docPath);
   }
 
   if (exists) {
@@ -313,7 +331,13 @@ export async function signReportAsPrincipal(params: {
         status: 'approved',
       });
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, docPath);
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      if (!knownExisting || code !== 'not-found') {
+        handleFirestoreError(err, OperationType.UPDATE, docPath);
+      }
     }
   }
 

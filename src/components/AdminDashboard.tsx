@@ -127,6 +127,17 @@ function formatClockTime(ms?: number): string {
   });
 }
 
+interface AdminDashboardCacheEntry {
+  teachers: TeacherDirectoryEntry[];
+  invites: TeacherInvite[];
+  schools: SchoolRecord[];
+  auditLogs: AuditLogEntry[];
+  securityConfig: SystemSecurityConfig;
+  updatedAtMs: number;
+}
+
+const adminDashboardCacheByUid = new Map<string, AdminDashboardCacheEntry>();
+
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   user,
   userProfile,
@@ -146,17 +157,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [teacherFilter, setTeacherFilter] = useState<TeacherFilter>('all');
   const [teacherSearch, setTeacherSearch] = useState('');
 
-  const [isLoading, setIsLoading] = useState(true);
+  const initialCache = adminDashboardCacheByUid.get(user.uid);
+  const [isLoading, setIsLoading] = useState(() => !initialCache);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  const [teachers, setTeachers] = useState<TeacherDirectoryEntry[]>([]);
-  const [invites, setInvites] = useState<TeacherInvite[]>([]);
-  const [schools, setSchools] = useState<SchoolRecord[]>([]);
-  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
-  const [securityConfig, setSecurityConfig] =
-    useState<SystemSecurityConfig>(DEFAULT_SECURITY_CONFIG);
+  const [teachers, setTeachers] = useState<TeacherDirectoryEntry[]>(
+    () => initialCache?.teachers || []
+  );
+  const [invites, setInvites] = useState<TeacherInvite[]>(
+    () => initialCache?.invites || []
+  );
+  const [schools, setSchools] = useState<SchoolRecord[]>(
+    () => initialCache?.schools || []
+  );
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(
+    () => initialCache?.auditLogs || []
+  );
+  const [securityConfig, setSecurityConfig] = useState<SystemSecurityConfig>(
+    () => initialCache?.securityConfig || DEFAULT_SECURITY_CONFIG
+  );
+
+  const isMountedRef = useRef(true);
+  const loadReqIdRef = useRef(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      loadReqIdRef.current += 1;
+    };
+  }, []);
 
   // Action menus & modals
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -223,42 +255,60 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return () => document.removeEventListener('click', close);
   }, [openMenuId]);
 
-  const loadAllAdminData = useCallback(async (silent = false) => {
-    if (silent) {
-      setIsRefreshing(true);
-    } else {
-      setIsLoading(true);
-    }
-    setErrorMsg(null);
-    try {
-      const [dirList, inviteList, schoolList, logList, secCfg] = await Promise.all([
-        listTeacherDirectory(),
-        listAllInvites(),
-        listSchools(),
-        listAuditLogs(50),
-        getSystemSecurityConfig(),
-      ]);
-      setTeachers(dirList);
-      void syncRegisteredAccountChecksForEmails([
-        ...dirList.map((t) => t.email),
-        ...SYSTEM_ADMIN_EMAILS,
-      ]);
-      setInvites(inviteList);
-      setSchools(schoolList);
-      setAuditLogs(logList);
-      setSecurityConfig(secCfg);
-      onSecurityConfigUpdatedRef.current?.(secCfg);
-    } catch (err: unknown) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : 'មិនអាចផ្ទុកទិន្នន័យ Admin បានទេ។ សូមព្យាយាមម្តងទៀត។'
-      );
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, []);
+  const loadAllAdminData = useCallback(
+    async (silent = false) => {
+      const reqId = ++loadReqIdRef.current;
+      const hasCache = adminDashboardCacheByUid.has(user.uid);
+      if (silent) {
+        setIsRefreshing(true);
+      } else if (!hasCache) {
+        setIsLoading(true);
+      }
+      setErrorMsg(null);
+      try {
+        const [dirList, inviteList, schoolList, logList, secCfg] = await Promise.all([
+          listTeacherDirectory(),
+          listAllInvites(),
+          listSchools(),
+          listAuditLogs(50),
+          getSystemSecurityConfig(),
+        ]);
+        if (!isMountedRef.current || reqId !== loadReqIdRef.current) return;
+
+        setTeachers(dirList);
+        void syncRegisteredAccountChecksForEmails([
+          ...dirList.map((t) => t.email),
+          ...SYSTEM_ADMIN_EMAILS,
+        ]);
+        setInvites(inviteList);
+        setSchools(schoolList);
+        setAuditLogs(logList);
+        setSecurityConfig(secCfg);
+        adminDashboardCacheByUid.set(user.uid, {
+          teachers: dirList,
+          invites: inviteList,
+          schools: schoolList,
+          auditLogs: logList,
+          securityConfig: secCfg,
+          updatedAtMs: Date.now(),
+        });
+        onSecurityConfigUpdatedRef.current?.(secCfg);
+      } catch (err: unknown) {
+        if (!isMountedRef.current || reqId !== loadReqIdRef.current) return;
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : 'មិនអាចផ្ទុកទិន្នន័យ Admin បានទេ។ សូមព្យាយាមម្តងទៀត។'
+        );
+      } finally {
+        if (isMountedRef.current && reqId === loadReqIdRef.current) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
+      }
+    },
+    [user.uid]
+  );
 
   useEffect(() => {
     void loadAllAdminData(false);

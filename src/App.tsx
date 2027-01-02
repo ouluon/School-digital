@@ -764,8 +764,10 @@ export default function App() {
   };
 
   const handleChangeWorkspaceMode = (nextMode: 'teacher' | 'principal' | 'admin') => {
-    setWorkspaceMode(nextMode);
     saveWorkspaceMode(user?.uid, nextMode);
+    React.startTransition(() => {
+      setWorkspaceMode(nextMode);
+    });
   };
 
   const { month: attendanceMonth, year: attendanceYear } = getAttendanceMonthYear(settings);

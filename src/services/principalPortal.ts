@@ -491,15 +491,66 @@ export async function pullSchoolTeachersToPrincipal(params: {
   return { approvedCount, boundCount };
 }
 
+const TEACHER_PHOTOS_CACHE_TTL_MS = 5 * 60 * 1000;
+const teacherPhotosCache = new Map<
+  string,
+  { photos: StudentPhotosMap; fetchedAtMs: number }
+>();
+
+export function clearTeacherPhotosCache(): void {
+  teacherPhotosCache.clear();
+}
+
+export async function loadTeacherStudentPhotos(
+  teacherUid: string,
+  forceRefresh = false
+): Promise<StudentPhotosMap> {
+  if (!isValidId(teacherUid)) return {};
+  const cached = teacherPhotosCache.get(teacherUid);
+  if (
+    !forceRefresh &&
+    cached &&
+    Date.now() - cached.fetchedAtMs < TEACHER_PHOTOS_CACHE_TTL_MS
+  ) {
+    return cached.photos;
+  }
+  try {
+    const pSnap = await getDocs(
+      query(
+        collection(db, 'users', teacherUid, 'studentPhotos'),
+        where('userId', '==', teacherUid),
+        limit(200)
+      )
+    );
+    const map: StudentPhotosMap = {};
+    for (const d of pSnap.docs) {
+      const raw = d.data();
+      if (typeof raw.photoDataUrl === 'string' && raw.photoDataUrl) {
+        map[d.id] = raw.photoDataUrl;
+      }
+    }
+    if (teacherPhotosCache.size >= 30) {
+      const oldestKey = teacherPhotosCache.keys().next().value;
+      if (oldestKey) teacherPhotosCache.delete(oldestKey);
+    }
+    teacherPhotosCache.set(teacherUid, { photos: map, fetchedAtMs: Date.now() });
+    return map;
+  } catch {
+    return cached?.photos || {};
+  }
+}
+
 export async function loadTeacherGradebookSnapshots(
-  teacherUids: string[]
+  teacherUids: string[],
+  options?: { includePhotos?: boolean }
 ): Promise<Record<string, TeacherGradebookSnapshot>> {
   const unique = Array.from(new Set(teacherUids.filter((u) => isValidId(u))));
+  const includePhotos = options?.includePhotos === true;
   const out: Record<string, TeacherGradebookSnapshot> = {};
   await Promise.all(
     unique.map(async (uid) => {
       let gradebook: LoadedCloudGradebook | null = null;
-      let photos: StudentPhotosMap = {};
+      let photos: StudentPhotosMap = teacherPhotosCache.get(uid)?.photos || {};
       try {
         const gbSnap = await getDoc(doc(db, 'users', uid, 'gradebooks', 'default'));
         if (gbSnap.exists()) {
@@ -522,24 +573,8 @@ export async function loadTeacherGradebookSnapshots(
       } catch {
         // Teacher may not have created gradebook yet or access temporarily unavailable
       }
-      try {
-        const pSnap = await getDocs(
-          query(
-            collection(db, 'users', uid, 'studentPhotos'),
-            where('userId', '==', uid),
-            limit(200)
-          )
-        );
-        const map: StudentPhotosMap = {};
-        for (const d of pSnap.docs) {
-          const raw = d.data();
-          if (typeof raw.photoDataUrl === 'string' && raw.photoDataUrl) {
-            map[d.id] = raw.photoDataUrl;
-          }
-        }
-        photos = map;
-      } catch {
-        // No student photos or non-critical read
+      if (includePhotos) {
+        photos = await loadTeacherStudentPhotos(uid);
       }
       out[uid] = { uid, gradebook, photos };
     })

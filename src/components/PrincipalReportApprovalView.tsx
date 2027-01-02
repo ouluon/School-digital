@@ -20,6 +20,7 @@ import {
   SchoolClassRecord,
   SchoolStudentRecord,
   TeacherGradebookSnapshot,
+  loadTeacherStudentPhotos,
 } from '../services/principalPortal';
 import {
   REPORT_TYPE_META,
@@ -140,12 +141,37 @@ interface TeacherReportBundle {
  * MoreTab (ranking / honor), ScoreSheetReportView, AttendanceReportView,
  * and StudyTrackingBookView so the Principal sees the identical document.
  */
+const APPROVAL_ACTION_TIMEOUT_MS = 15000;
+
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms = APPROVAL_ACTION_TIMEOUT_MS,
+  message = 'ការភ្ជាប់អ៊ីនធឺណិតយឺត សូមព្យាយាមម្តងទៀត។'
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(new Error(message));
+    }, ms);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 function buildTeacherReportBundle(params: {
   classRecord: SchoolClassRecord;
   school: SchoolRecord;
   teachers: TeacherDirectoryEntry[];
   principalStudents: SchoolStudentRecord[];
   gradebooksByTeacher: Record<string, TeacherGradebookSnapshot>;
+  lazyPhotosByTeacher?: Record<string, StudentPhotosMap>;
   selectedYear: number;
   selectedMonth: number;
 }): TeacherReportBundle {
@@ -155,6 +181,7 @@ function buildTeacherReportBundle(params: {
     teachers,
     principalStudents,
     gradebooksByTeacher,
+    lazyPhotosByTeacher,
     selectedYear,
     selectedMonth,
   } = params;
@@ -202,7 +229,12 @@ function buildTeacherReportBundle(params: {
   const students: Student[] = [];
   const seenIds = new Set<string>();
   const seenNames = new Set<string>();
-  const studentPhotos: StudentPhotosMap = { ...(snap?.photos || {}) };
+  const studentPhotos: StudentPhotosMap = {
+    ...(snap?.photos || {}),
+    ...(classRecord.teacherUid && lazyPhotosByTeacher?.[classRecord.teacherUid]
+      ? lazyPhotosByTeacher[classRecord.teacherUid]
+      : {}),
+  };
 
   if (gb && Array.isArray(gb.students)) {
     for (const gs of gb.students) {
@@ -321,6 +353,17 @@ export const PrincipalReportApprovalView: React.FC<
       loadPrincipalSignatureStampConfig(user.uid)
     );
   const stampSaveTimerRef = useRef<number | null>(null);
+  const [lazyPhotosByTeacher, setLazyPhotosByTeacher] = useState<
+    Record<string, StudentPhotosMap>
+  >({});
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!school.id) return;
@@ -426,12 +469,33 @@ export const PrincipalReportApprovalView: React.FC<
     return `ខែ ${getMonthLabelKhmer(selectedMonth)} ${toKhmerDigits(selectedYear)}`;
   }, [selectedReportType, selectedMonth, selectedYear, activeAcademicYear]);
 
-  const approvalById = useMemo(() => {
-    const map = new Map<string, ReportApprovalRecord>();
-    for (const rec of reportApprovals) {
-      map.set(rec.id, rec);
+  const teacherByUid = useMemo(() => {
+    const map = new Map<string, TeacherDirectoryEntry>();
+    for (const t of teachers) {
+      map.set(t.uid, t);
     }
     return map;
+  }, [teachers]);
+
+  const { approvalById, approvalByClassPeriod, approvalByTeacherPeriod } = useMemo(() => {
+    const byId = new Map<string, ReportApprovalRecord>();
+    const byClassPeriod = new Map<string, ReportApprovalRecord>();
+    const byTeacherPeriod = new Map<string, ReportApprovalRecord>();
+    for (const rec of reportApprovals) {
+      byId.set(rec.id, rec);
+      byClassPeriod.set(`${rec.classId}__${rec.reportType}__${rec.periodKey}`, rec);
+      if (rec.teacherUid) {
+        byTeacherPeriod.set(
+          `${rec.teacherUid}__${rec.reportType}__${rec.periodKey}`,
+          rec
+        );
+      }
+    }
+    return {
+      approvalById: byId,
+      approvalByClassPeriod: byClassPeriod,
+      approvalByTeacherPeriod: byTeacherPeriod,
+    };
   }, [reportApprovals]);
 
   const academicCount = useMemo(
@@ -478,7 +542,7 @@ export const PrincipalReportApprovalView: React.FC<
         }
         if (q) {
           const tName = (
-            teachers.find((t) => t.uid === cls.teacherUid)?.displayName ||
+            teacherByUid.get(cls.teacherUid)?.displayName ||
             cls.teacherName ||
             ''
           ).toLowerCase();
@@ -493,7 +557,7 @@ export const PrincipalReportApprovalView: React.FC<
         return true;
       })
       .map((cls) => {
-        const teacher = teachers.find((t) => t.uid === cls.teacherUid);
+        const teacher = cls.teacherUid ? teacherByUid.get(cls.teacherUid) : undefined;
         const teacherName = teacher?.displayName || cls.teacherName || 'មិនទាន់ចាត់គ្រូ';
         const approvalId = buildReportApprovalId(
           cls.id,
@@ -502,13 +566,14 @@ export const PrincipalReportApprovalView: React.FC<
         );
         const approval =
           approvalById.get(approvalId) ||
-          reportApprovals.find(
-            (r) =>
-              r.reportType === selectedReportType &&
-              r.periodKey === currentPeriodKey &&
-              (r.classId === cls.id ||
-                (Boolean(cls.teacherUid) && r.teacherUid === cls.teacherUid))
+          approvalByClassPeriod.get(
+            `${cls.id}__${selectedReportType}__${currentPeriodKey}`
           ) ||
+          (cls.teacherUid
+            ? approvalByTeacherPeriod.get(
+                `${cls.teacherUid}__${selectedReportType}__${currentPeriodKey}`
+              )
+            : undefined) ||
           null;
         const status: 'approved' | 'pending' | 'unsent' = approval?.principalSigned
           ? 'approved'
@@ -524,13 +589,14 @@ export const PrincipalReportApprovalView: React.FC<
       });
   }, [
     classes,
-    teachers,
+    teacherByUid,
     gradeFilter,
     searchQuery,
     selectedReportType,
     currentPeriodKey,
     approvalById,
-    reportApprovals,
+    approvalByClassPeriod,
+    approvalByTeacherPeriod,
   ]);
 
   const kpiCounts = useMemo(() => {
@@ -550,6 +616,25 @@ export const PrincipalReportApprovalView: React.FC<
     [classes, selectedClassId]
   );
 
+  // Lazy-load student photos ONLY when viewing the Honor Roll report for a specific teacher
+  useEffect(() => {
+    if (selectedReportType !== 'honor' || !selectedClassRecord?.teacherUid) {
+      return;
+    }
+    const uid = selectedClassRecord.teacherUid;
+    if (lazyPhotosByTeacher[uid]) return;
+    let cancelled = false;
+    void loadTeacherStudentPhotos(uid).then((photos) => {
+      if (cancelled || !isMountedRef.current) return;
+      setLazyPhotosByTeacher((prev) =>
+        prev[uid] ? prev : { ...prev, [uid]: photos }
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedReportType, selectedClassRecord?.teacherUid, lazyPhotosByTeacher]);
+
   const activeApproval = useMemo(() => {
     if (!selectedClassRecord) return null;
     const id = buildReportApprovalId(
@@ -559,17 +644,24 @@ export const PrincipalReportApprovalView: React.FC<
     );
     return (
       approvalById.get(id) ||
-      reportApprovals.find(
-        (r) =>
-          r.reportType === selectedReportType &&
-          r.periodKey === currentPeriodKey &&
-          (r.classId === selectedClassRecord.id ||
-            (Boolean(selectedClassRecord.teacherUid) &&
-              r.teacherUid === selectedClassRecord.teacherUid))
+      approvalByClassPeriod.get(
+        `${selectedClassRecord.id}__${selectedReportType}__${currentPeriodKey}`
       ) ||
+      (selectedClassRecord.teacherUid
+        ? approvalByTeacherPeriod.get(
+            `${selectedClassRecord.teacherUid}__${selectedReportType}__${currentPeriodKey}`
+          )
+        : undefined) ||
       null
     );
-  }, [selectedClassRecord, selectedReportType, currentPeriodKey, approvalById, reportApprovals]);
+  }, [
+    selectedClassRecord,
+    selectedReportType,
+    currentPeriodKey,
+    approvalById,
+    approvalByClassPeriod,
+    approvalByTeacherPeriod,
+  ]);
 
   const activeBundle = useMemo(() => {
     if (!selectedClassRecord) return null;
@@ -579,6 +671,7 @@ export const PrincipalReportApprovalView: React.FC<
       teachers,
       principalStudents,
       gradebooksByTeacher,
+      lazyPhotosByTeacher,
       selectedYear,
       selectedMonth,
     });
@@ -588,6 +681,7 @@ export const PrincipalReportApprovalView: React.FC<
     teachers,
     principalStudents,
     gradebooksByTeacher,
+    lazyPhotosByTeacher,
     selectedYear,
     selectedMonth,
   ]);
@@ -618,37 +712,50 @@ export const PrincipalReportApprovalView: React.FC<
     const rType = target?.reportType || selectedReportType;
     const pKey = target?.periodKey || currentPeriodKey;
     const pLabel = target?.periodLabel || currentPeriodLabel;
+    const targetId = buildReportApprovalId(selectedClassRecord.id, rType, pKey);
+    const existingApproval =
+      approvalById.get(targetId) ||
+      (rType === selectedReportType && pKey === currentPeriodKey
+        ? activeApproval
+        : null);
 
     setIsSigning(true);
     try {
-      const updated = await signReportAsPrincipal({
-        schoolId: school.id,
-        classId: selectedClassRecord.id,
-        className: selectedClassRecord.name,
-        teacherUid: selectedClassRecord.teacherUid,
-        teacherName: activeBundle.teacherDisplayName || '—',
-        reportType: rType,
-        periodKey: pKey,
-        periodLabel: pLabel,
-        principalUid: user.uid,
-        principalName:
-          userProfile?.displayName ||
-          user.displayName ||
-          user.email?.split('@')[0] ||
-          'នាយកសាលា',
-        principalSignatureDataUrl: savedSig,
-        principalStampDataUrl: includeStamp ? savedStamp : '',
-      });
+      const updated = await withTimeout(
+        signReportAsPrincipal({
+          schoolId: school.id,
+          classId: selectedClassRecord.id,
+          className: selectedClassRecord.name,
+          teacherUid: selectedClassRecord.teacherUid,
+          teacherName: activeBundle.teacherDisplayName || '—',
+          reportType: rType,
+          periodKey: pKey,
+          periodLabel: pLabel,
+          principalUid: user.uid,
+          principalName:
+            userProfile?.displayName ||
+            user.displayName ||
+            user.email?.split('@')[0] ||
+            'នាយកសាលា',
+          principalSignatureDataUrl: savedSig,
+          principalStampDataUrl: includeStamp ? savedStamp : '',
+          existingApproval,
+        })
+      );
+      if (!isMountedRef.current) return;
       onApprovalChanged(updated);
       onShowToast('បានចុះហត្ថលេខា និងអនុម័តរបាយការណ៍រួចរាល់។');
     } catch (err) {
+      if (!isMountedRef.current) return;
       onShowToast(
         err instanceof Error
           ? err.message
           : 'មិនអាចចុះហត្ថលេខាលើរបាយការណ៍បានទេ។'
       );
     } finally {
-      setIsSigning(false);
+      if (isMountedRef.current) {
+        setIsSigning(false);
+      }
     }
   };
 
@@ -657,18 +764,24 @@ export const PrincipalReportApprovalView: React.FC<
     if (!approvalToUnsign || isUnsigning) return;
     setIsUnsigning(true);
     try {
-      const updated = await unsignReportAsPrincipal({
-        schoolId: school.id,
-        approval: approvalToUnsign,
-      });
+      const updated = await withTimeout(
+        unsignReportAsPrincipal({
+          schoolId: school.id,
+          approval: approvalToUnsign,
+        })
+      );
+      if (!isMountedRef.current) return;
       onApprovalChanged(updated);
       onShowToast('បានដកហត្ថលេខានាយកសាលាចេញពីរបាយការណ៍រួចរាល់។');
     } catch (err) {
+      if (!isMountedRef.current) return;
       onShowToast(
         err instanceof Error ? err.message : 'មិនអាចដកហត្ថលេខាបានទេ។'
       );
     } finally {
-      setIsUnsigning(false);
+      if (isMountedRef.current) {
+        setIsUnsigning(false);
+      }
     }
   };
 

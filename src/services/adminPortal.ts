@@ -252,14 +252,10 @@ export async function syncRegisteredAccountChecksForEmails(
     if (uniqueNormalized.length === 0) return;
 
     const cache = loadSyncedHashCache();
-    const pendingHashes: string[] = [];
-
-    for (const email of uniqueNormalized) {
-      const emailHash = await hashEmailSha256(email);
-      if (SHA256_HEX_REGEX.test(emailHash) && !cache[emailHash]) {
-        pendingHashes.push(emailHash);
-      }
-    }
+    const hashes = await Promise.all(uniqueNormalized.map((email) => hashEmailSha256(email)));
+    const pendingHashes = hashes.filter(
+      (emailHash) => SHA256_HEX_REGEX.test(emailHash) && !cache[emailHash]
+    );
 
     if (pendingHashes.length === 0) return;
 

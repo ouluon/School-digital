@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   AlertCircle,
@@ -220,6 +220,38 @@ function getTaskDueDiffDays(dueDate: string): number {
   return Math.round((dueUtc - todayUtc) / 86400000);
 }
 
+interface PrincipalDashboardCacheEntry {
+  schools: SchoolRecord[];
+  selectedSchoolId: string;
+  bySchool: Record<
+    string,
+    {
+      classes: SchoolClassRecord[];
+      principalStudents: SchoolStudentRecord[];
+      teachers: TeacherDirectoryEntry[];
+      schoolInvites: TeacherInvite[];
+      tasks: SchoolTaskRecord[];
+      reportApprovals: ReportApprovalRecord[];
+      gradebooksByTeacher: Record<string, TeacherGradebookSnapshot>;
+      updatedAtMs: number;
+    }
+  >;
+}
+
+const principalDashboardCacheByUid = new Map<string, PrincipalDashboardCacheEntry>();
+
+function getOrCreatePrincipalCache(uid: string): PrincipalDashboardCacheEntry {
+  const existing = principalDashboardCacheByUid.get(uid);
+  if (existing) return existing;
+  const fresh: PrincipalDashboardCacheEntry = {
+    schools: [],
+    selectedSchoolId: '',
+    bySchool: {},
+  };
+  principalDashboardCacheByUid.set(uid, fresh);
+  return fresh;
+}
+
 export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
   user,
   userProfile,
@@ -240,12 +272,12 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
   const [activeTab, setActiveTab] = useState<PrincipalTabKey>('overview');
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
 
-  // School & data state
-  const [schools, setSchools] = useState<SchoolRecord[]>([]);
-  const [selectedSchoolId, setSelectedSchoolId] = useState<string>(() => {
+  const initialSchoolId = useMemo(() => {
     if (!isSystemAdmin && directoryEntry?.schoolId) {
       return directoryEntry.schoolId;
     }
+    const cached = principalDashboardCacheByUid.get(user.uid);
+    if (cached?.selectedSchoolId) return cached.selectedSchoolId;
     try {
       return (
         localStorage.getItem(getSelectedSchoolStorageKey(user.uid)) ||
@@ -255,24 +287,62 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
     } catch {
       return directoryEntry?.schoolId || '';
     }
-  });
-  const [classes, setClasses] = useState<SchoolClassRecord[]>([]);
-  const [principalStudents, setPrincipalStudents] = useState<SchoolStudentRecord[]>([]);
-  const [teachers, setTeachers] = useState<TeacherDirectoryEntry[]>([]);
-  const [schoolInvites, setSchoolInvites] = useState<TeacherInvite[]>([]);
-  const [tasks, setTasks] = useState<SchoolTaskRecord[]>([]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user.uid, isSystemAdmin, directoryEntry?.schoolId]);
+
+  const initialCache = principalDashboardCacheByUid.get(user.uid);
+  const initialSchoolData = initialSchoolId
+    ? initialCache?.bySchool[initialSchoolId]
+    : undefined;
+
+  // School & data state (hydrated immediately from in-memory cache when switching back)
+  const [schools, setSchools] = useState<SchoolRecord[]>(
+    () => initialCache?.schools || []
+  );
+  const [selectedSchoolId, setSelectedSchoolId] = useState<string>(initialSchoolId);
+  const [classes, setClasses] = useState<SchoolClassRecord[]>(
+    () => initialSchoolData?.classes || []
+  );
+  const [principalStudents, setPrincipalStudents] = useState<SchoolStudentRecord[]>(
+    () => initialSchoolData?.principalStudents || []
+  );
+  const [teachers, setTeachers] = useState<TeacherDirectoryEntry[]>(
+    () => initialSchoolData?.teachers || []
+  );
+  const [schoolInvites, setSchoolInvites] = useState<TeacherInvite[]>(
+    () => initialSchoolData?.schoolInvites || []
+  );
+  const [tasks, setTasks] = useState<SchoolTaskRecord[]>(
+    () => initialSchoolData?.tasks || []
+  );
   const [reportApprovals, setReportApprovals] = useState<ReportApprovalRecord[]>(
-    []
+    () => initialSchoolData?.reportApprovals || []
   );
   const [tasksSubTab, setTasksSubTab] = useState<'approvals' | 'teacher_tasks'>(
     'approvals'
   );
   const [gradebooksByTeacher, setGradebooksByTeacher] = useState<
     Record<string, TeacherGradebookSnapshot>
-  >({});
+  >(() => initialSchoolData?.gradebooksByTeacher || {});
 
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => !initialSchoolData);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const isMountedRef = useRef(true);
+  const refreshReqIdRef = useRef(0);
+  const selectedSchoolIdRef = useRef(selectedSchoolId);
+  selectedSchoolIdRef.current = selectedSchoolId;
+  const reportApprovalsRef = useRef(reportApprovals);
+  reportApprovalsRef.current = reportApprovals;
+  const gradebooksByTeacherRef = useRef(gradebooksByTeacher);
+  gradebooksByTeacherRef.current = gradebooksByTeacher;
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      refreshReqIdRef.current += 1;
+    };
+  }, []);
   const [isPullingTeachers, setIsPullingTeachers] = useState(false);
   const [approvingUid, setApprovingUid] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -340,7 +410,18 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
 
   const refreshSchoolData = useCallback(
     async (explicitSchoolId?: string, showSpinner = false) => {
-      if (showSpinner) setIsRefreshing(true);
+      const reqId = ++refreshReqIdRef.current;
+      const cacheEntry = getOrCreatePrincipalCache(user.uid);
+      const currentSelected = explicitSchoolId || selectedSchoolIdRef.current;
+      const hasCachedTarget = Boolean(
+        currentSelected && cacheEntry.bySchool[currentSelected]
+      );
+
+      if (showSpinner) {
+        setIsRefreshing(true);
+      } else if (!hasCachedTarget) {
+        setIsLoading(true);
+      }
       setErrorMsg(null);
       try {
         const schoolList = await loadManagedSchoolsForPrincipal({
@@ -350,7 +431,9 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
           directorySchoolCode: directoryEntry?.schoolCode,
           directorySchoolName: directoryEntry?.schoolName,
         });
+        if (!isMountedRef.current || reqId !== refreshReqIdRef.current) return;
         setSchools(schoolList);
+        cacheEntry.schools = schoolList;
 
         const dirSchoolIdValid =
           directoryEntry?.schoolId &&
@@ -358,8 +441,9 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
             ? directoryEntry.schoolId
             : '';
         const selectedValid =
-          selectedSchoolId && schoolList.some((s) => s.id === selectedSchoolId)
-            ? selectedSchoolId
+          selectedSchoolIdRef.current &&
+          schoolList.some((s) => s.id === selectedSchoolIdRef.current)
+            ? selectedSchoolIdRef.current
             : '';
 
         const targetId =
@@ -374,6 +458,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
           schoolList.find((s) => s.id === targetId) || schoolList[0] || null;
 
         setSelectedSchoolId(targetId);
+        cacheEntry.selectedSchoolId = targetId;
         if (targetId) {
           try {
             localStorage.setItem(getSelectedSchoolStorageKey(user.uid), targetId);
@@ -390,7 +475,22 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
           setTasks([]);
           setReportApprovals([]);
           setGradebooksByTeacher({});
+          setIsLoading(false);
+          setIsRefreshing(false);
           return;
+        }
+
+        // Hydrate immediately if switching to a cached school
+        const cachedSchool = cacheEntry.bySchool[targetId];
+        if (cachedSchool && explicitSchoolId) {
+          setClasses(cachedSchool.classes);
+          setPrincipalStudents(cachedSchool.principalStudents);
+          setTeachers(cachedSchool.teachers);
+          setSchoolInvites(cachedSchool.schoolInvites);
+          setTasks(cachedSchool.tasks);
+          setReportApprovals(cachedSchool.reportApprovals);
+          setGradebooksByTeacher(cachedSchool.gradebooksByTeacher);
+          setIsLoading(false);
         }
 
         const canListInvites =
@@ -398,22 +498,49 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
           (directoryEntry?.schoolId === targetId &&
             directoryEntry?.status === 'active');
 
-        const [clsList, stuList, tchList, invList, tskList, approvalList] =
+        // Only run one-shot listSchoolReportApprovals on explicit manual refresh;
+        // onSnapshot below already streams approvals in real time without double downloads.
+        const [clsList, stuList, tchList, invList, tskList, manualApprovals] =
           await Promise.all([
             listSchoolClasses(targetId),
             listSchoolStudents(targetId),
             listSchoolTeachers(targetId, resolvedSchool?.code),
             canListInvites ? listSchoolInvites(targetId) : Promise.resolve([]),
             listSchoolTasks(targetId),
-            listSchoolReportApprovals(targetId).catch(() => []),
+            showSpinner
+              ? listSchoolReportApprovals(targetId).catch(() => null)
+              : Promise.resolve(null),
           ]);
+
+        if (!isMountedRef.current || reqId !== refreshReqIdRef.current) return;
 
         setClasses(clsList);
         setPrincipalStudents(stuList);
         setTeachers(tchList);
         setSchoolInvites(invList);
         setTasks(tskList);
-        setReportApprovals(approvalList);
+        const nextApprovals =
+          manualApprovals !== null
+            ? manualApprovals
+            : cachedSchool?.reportApprovals || reportApprovalsRef.current;
+        if (manualApprovals !== null) {
+          setReportApprovals(manualApprovals);
+        }
+
+        cacheEntry.bySchool[targetId] = {
+          classes: clsList,
+          principalStudents: stuList,
+          teachers: tchList,
+          schoolInvites: invList,
+          tasks: tskList,
+          reportApprovals: nextApprovals,
+          gradebooksByTeacher:
+            cachedSchool?.gradebooksByTeacher || gradebooksByTeacherRef.current,
+          updatedAtMs: Date.now(),
+        };
+
+        // Unblock dashboard UI immediately once core school data arrives
+        setIsLoading(false);
 
         const teacherUids = Array.from(
           new Set([
@@ -421,17 +548,30 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
             ...tchList.map((t) => t.uid).filter(Boolean),
           ])
         );
-        const snapshots = await loadTeacherGradebookSnapshots(teacherUids);
+
+        // Fetch teacher gradebooks without blocking dashboard paint and without eager student photos
+        const snapshots = await loadTeacherGradebookSnapshots(teacherUids, {
+          includePhotos: false,
+        });
+        if (!isMountedRef.current || reqId !== refreshReqIdRef.current) return;
+
         setGradebooksByTeacher(snapshots);
+        if (cacheEntry.bySchool[targetId]) {
+          cacheEntry.bySchool[targetId].gradebooksByTeacher = snapshots;
+          cacheEntry.bySchool[targetId].updatedAtMs = Date.now();
+        }
       } catch (err) {
+        if (!isMountedRef.current || reqId !== refreshReqIdRef.current) return;
         setErrorMsg(
           err instanceof Error
             ? err.message
             : 'មិនអាចផ្ទុកទិន្នន័យសាលាបានទេ។'
         );
       } finally {
-        setIsLoading(false);
-        setIsRefreshing(false);
+        if (isMountedRef.current && reqId === refreshReqIdRef.current) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
       }
     },
     [
@@ -441,7 +581,6 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
       directoryEntry?.schoolCode,
       directoryEntry?.schoolName,
       directoryEntry?.status,
-      selectedSchoolId,
     ]
   );
 
@@ -458,6 +597,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
 
   useEffect(() => {
     void refreshSchoolData(undefined, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     user.uid,
     directoryEntry?.schoolId,
@@ -470,17 +610,43 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
     if (!targetSchoolId) return;
     const unsub = subscribeSchoolReportApprovals(
       targetSchoolId,
-      (list) => setReportApprovals(list),
+      (list) => {
+        if (!isMountedRef.current) return;
+        setReportApprovals(list);
+        const entry = principalDashboardCacheByUid.get(user.uid);
+        if (entry?.bySchool[targetSchoolId]) {
+          entry.bySchool[targetSchoolId].reportApprovals = list;
+        }
+      },
       () => {
         // Keep current approvals on transient errors
       }
     );
     return () => unsub();
-  }, [activeSchool?.id]);
+  }, [activeSchool?.id, user.uid]);
+
+  const handleApprovalChanged = useCallback(
+    (next: ReportApprovalRecord) => {
+      setReportApprovals((prev) => {
+        const exists = prev.some((r) => r.id === next.id);
+        const updated = exists
+          ? prev.map((r) => (r.id === next.id ? next : r))
+          : [...prev, next];
+        const entry = principalDashboardCacheByUid.get(user.uid);
+        if (entry?.bySchool[next.schoolId]) {
+          entry.bySchool[next.schoolId].reportApprovals = updated;
+        }
+        return updated;
+      });
+    },
+    [user.uid]
+  );
 
   const handleSelectSchool = (nextId: string) => {
     setSelectedSchoolId(nextId);
     setSelectedClassId(null);
+    const entry = getOrCreatePrincipalCache(user.uid);
+    entry.selectedSchoolId = nextId;
     try {
       localStorage.setItem(getSelectedSchoolStorageKey(user.uid), nextId);
     } catch {
@@ -556,8 +722,23 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
       (r) => r.status === 'pending' || (r.teacherSigned && !r.principalSigned)
     );
     const approvalMap = new Map<string, ReportApprovalRecord>();
+    const approvalByKey = new Map<string, ReportApprovalRecord>();
+    const pendingClassIdSet = new Set<string>();
     for (const rec of reportApprovals) {
       approvalMap.set(rec.id, rec);
+      approvalByKey.set(`${rec.classId}__${rec.reportType}__${rec.periodKey}`, rec);
+      if (
+        !rec.principalSigned &&
+        rec.status !== 'approved' &&
+        (rec.status === 'pending' || rec.teacherSigned)
+      ) {
+        pendingClassIdSet.add(rec.classId);
+      }
+    }
+
+    const activeClassNameById = new Map<string, string>();
+    for (const c of activeClassSummaries) {
+      activeClassNameById.set(c.classRecord.id, c.classRecord.name);
     }
 
     const nowDate = new Date();
@@ -585,13 +766,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
     for (const clsSummary of activeClassSummaries) {
       const clsId = clsSummary.classRecord.id;
       const clsName = clsSummary.classRecord.name;
-      const hasPendingOrUnapprovedRec = reportApprovals.some(
-        (r) =>
-          r.classId === clsId &&
-          !r.principalSigned &&
-          r.status !== 'approved' &&
-          (r.status === 'pending' || r.teacherSigned)
-      );
+      const hasPendingOrUnapprovedRec = pendingClassIdSet.has(clsId);
       const allCurrentReportsApproved = REPORT_TYPE_META.every((meta) => {
         const periodKey =
           meta.type === 'attendance_annual'
@@ -600,12 +775,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
         const expectedId = buildReportApprovalId(clsId, meta.type, periodKey);
         const rec =
           approvalMap.get(expectedId) ||
-          reportApprovals.find(
-            (r) =>
-              r.classId === clsId &&
-              r.reportType === meta.type &&
-              r.periodKey === periodKey
-          );
+          approvalByKey.get(`${clsId}__${meta.type}__${periodKey}`);
         return Boolean(rec && (rec.status === 'approved' || rec.principalSigned));
       });
 
@@ -616,23 +786,15 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
 
     // Also include any pending report whose class wasn't matched in activeClassSummaries
     for (const rec of pendingReportApprovals) {
-      const matchedClass = activeClassSummaries.find(
-        (c) => c.classRecord.id === rec.classId
-      );
-      pushUnapproved(matchedClass?.classRecord.name || rec.className);
+      pushUnapproved(activeClassNameById.get(rec.classId) || rec.className);
     }
 
     const pendingReportClassNames = Array.from(
       new Set(
         pendingReportApprovals
-          .map((r) => {
-            const matchedClass = activeClassSummaries.find(
-              (c) => c.classRecord.id === r.classId
-            );
-            return (
-              matchedClass?.classRecord.name?.trim() || r.className?.trim() || ''
-            );
-          })
+          .map((r) =>
+            (activeClassNameById.get(r.classId) || r.className || '').trim()
+          )
           .filter(Boolean)
       )
     );
@@ -2897,17 +3059,7 @@ export const PrincipalDashboard: React.FC<PrincipalDashboardProps> = ({
                         teachers={teachers}
                         gradebooksByTeacher={gradebooksByTeacher}
                         reportApprovals={reportApprovals}
-                        onApprovalChanged={(next) => {
-                          setReportApprovals((prev) => {
-                            const exists = prev.some((r) => r.id === next.id);
-                            if (exists) {
-                              return prev.map((r) =>
-                                r.id === next.id ? next : r
-                              );
-                            }
-                            return [...prev, next];
-                          });
-                        }}
+                        onApprovalChanged={handleApprovalChanged}
                         onShowToast={showToast}
                       />
                     ) : (
